@@ -1,4 +1,4 @@
-package folders
+package access
 
 import (
 	"path/filepath"
@@ -47,4 +47,13 @@ func isInside(folder, path string) bool {
 	path = filepath.Clean(path)
 	return len(path) >= len(folder) && strings.EqualFold(path[:len(folder)], folder) &&
 		(len(path) == len(folder) || path[len(folder)] == '/')
+}
+
+// IsGuarded reports whether opening path could wait for someone to answer macOS.
+func (a *Access) IsGuarded(path string) bool {
+	if !a.IsMac {
+		return false
+	}
+	_, found := guardOf(a.Home, path)
+	return found
 }

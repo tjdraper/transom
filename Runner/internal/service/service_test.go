@@ -142,7 +142,7 @@ func TestTheLogHoldsNoPathsOrNames(t *testing.T) {
 	// Arrange
 	folder := shortFolder(t)
 	project := filepath.Join(folder, "client-work")
-	if err := os.WriteFile(project, nil, 0o600); err != nil {
+	if err := os.Mkdir(project, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	var log safeBuffer
@@ -153,12 +153,24 @@ func TestTheLogHoldsNoPathsOrNames(t *testing.T) {
 	if _, err := command.Status(t.Context(), SocketPath(folder), name); err != nil {
 		t.Fatal(err)
 	}
+	client, err := openProject(t.Context(), SocketPath(folder), project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(project); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(300 * time.Millisecond)
+	_ = client.Close()
 	if err := stop(); err != nil {
 		t.Fatal(err)
 	}
 
 	// Assert
 	text := log.text.String()
+	if !strings.Contains(text, "started watching a project") || !strings.Contains(text, "a project's folder is gone") {
+		t.Errorf("the log lacks what happened to the project: %s", text)
+	}
 	if !strings.Contains(text, "the runner started") || !strings.Contains(text, "a client connected") {
 		t.Errorf("the log lacks what happened: %s", text)
 	}

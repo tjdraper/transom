@@ -29,6 +29,8 @@
     {"on": "script", "runner": {"method": "projects/changed", "params": {"projects": [{"projectId": "p_1", "path": "/home/sam/shop", "name": "shop", "openedAt": "2026-12-11T15:04:05Z", "state": "ready"}]}}},
     {"on": "mac", "client": {"id": 9, "method": "projects/open", "params": {"projectId": "p_1"}}},
     {"on": "mac", "runner": {"id": 9, "result": {"project": {"projectId": "p_1", "path": "/home/sam/shop", "name": "shop", "openedAt": "2026-12-11T15:04:05Z", "state": "ready"}, "unsaved": [{"path": "/home/sam/shop/notes.txt", "documentId": "doc_4", "version": 7, "conflicts": 0, "changedAt": "2026-12-11T15:04:05Z"}]}}},
+    {"on": "mac", "runner": {"method": "projects/changed", "params": {"projects": [{"projectId": "p_1", "path": "/home/sam/shop", "name": "shop", "openedAt": "2026-12-11T15:04:05Z", "state": "ready", "notWatched": {"reason": "tooMany", "setting": "fs.inotify.max_user_watches"}}]}}},
+    {"on": "script", "runner": {"method": "projects/changed", "params": {"projects": [{"projectId": "p_1", "path": "/home/sam/shop", "name": "shop", "openedAt": "2026-12-11T15:04:05Z", "state": "ready", "notWatched": {"reason": "tooMany", "setting": "fs.inotify.max_user_watches"}}]}}},
     {"on": "mac", "client": {"id": 10, "method": "projects/remove", "params": {"projectId": "p_1"}}},
     {"on": "mac", "runner": {"id": 10, "error": {"code": 1033, "message": "The project has files with unsaved edits."}}},
     {"on": "mac", "runner": {"method": "documents/unsaved", "params": {"projectId": "p_1", "documents": []}}},

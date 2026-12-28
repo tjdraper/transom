@@ -3,12 +3,15 @@ package service
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"os"
 	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"runtime/debug"
 	"syscall"
 	"testing"
@@ -16,6 +19,7 @@ import (
 
 	"github.com/tjdraper/transom/Runner/internal/addresses"
 	"github.com/tjdraper/transom/Runner/internal/command"
+	"github.com/tjdraper/transom/Runner/internal/protocol"
 )
 
 const (
@@ -44,27 +48,28 @@ func TestMain(m *testing.M) {
 
 func TestAnIdleRunnerWakesNoMoreThanGoItself(t *testing.T) {
 	t.Parallel()
-	var idle, runner, ticking int
+	var idle, runner, watching, ticking int
 	for try := range idleTries {
 		// Arrange
 		folder := shortFolder(t)
 
 		// Act
-		counts := make(chan map[string]int, 3)
-		for _, kind := range []string{"nothing", "runner", "ticking"} {
-			go func() { counts <- map[string]int{kind: switchesWhileIdle(t, kind, folder)} }()
+		counts := make(chan map[string]int, 4)
+		for _, kind := range []string{"nothing", "runner", "watching", "ticking"} {
+			go func() { counts <- map[string]int{kind: switchesWhileIdle(t, kind, filepath.Join(folder, kind))} }()
 		}
 		found := map[string]int{}
-		for range 3 {
+		for range 4 {
 			for kind, count := range <-counts {
 				found[kind] = count
 			}
 		}
-		idle, runner, ticking = found["nothing"], found["runner"], found["ticking"]
-		t.Logf("try %d: Go alone switched %d times, the runner %d, and one with a timer %d", try+1, idle, runner, ticking)
+		idle, runner, watching, ticking = found["nothing"], found["runner"], found["watching"], found["ticking"]
+		t.Logf("try %d: Go alone switched %d times, the runner %d, one watching a project %d, and one with a timer %d",
+			try+1, idle, runner, watching, ticking)
 
 		// Assert
-		if ticking-idle > extraSwitches && runner-idle <= extraSwitches {
+		if ticking-idle > extraSwitches && runner-idle <= extraSwitches && watching-idle <= extraSwitches {
 			return
 		}
 	}
@@ -73,6 +78,9 @@ func TestAnIdleRunnerWakesNoMoreThanGoItself(t *testing.T) {
 	}
 	if runner-idle > extraSwitches {
 		t.Errorf("the runner switched %d times while idle, and Go alone %d", runner, idle)
+	}
+	if watching-idle > extraSwitches {
+		t.Errorf("watching a project, the runner switched %d times while idle, and Go alone %d", watching, idle)
 	}
 }
 
@@ -127,10 +135,16 @@ func beIdle(kind, folder string) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	switch kind {
-	case "runner":
-		if err := startIdleRunner(ctx, folder); err != nil {
+	case "runner", "watching":
+		client, err := startIdleRunner(ctx, folder)
+		if err != nil {
 			_, _ = fmt.Fprintln(os.Stderr, err)
 			return 1
+		}
+		if kind == "runner" {
+			_ = client.Close()
+		} else {
+			defer func() { _ = client.Close() }()
 		}
 	case "ticking":
 		go func() {
@@ -147,20 +161,80 @@ func beIdle(kind, folder string) int {
 	return 0
 }
 
-// startIdleRunner also watches addresses, as a runner with an address chosen does, and has had a
-// client that left.
-func startIdleRunner(ctx context.Context, folder string) error {
+// startIdleRunner also watches addresses, as a runner with an address chosen does. It returns a client
+// that has a project open, and follows folders in it.
+func startIdleRunner(ctx context.Context, folder string) (net.Conn, error) {
+	project := filepath.Join(folder, "project")
+	if err := os.MkdirAll(filepath.Join(project, "src"), 0o700); err != nil { //nolint:gosec // G703: the test's own folder.
+		return nil, err //nolint:wrapcheck // It says what failed.
+	}
 	go func() {
 		_ = Run(ctx, Options{DataFolder: folder, Version: "1.0", Log: slog.New(slog.DiscardHandler)})
 	}()
 	if _, err := addresses.Watch(ctx); err != nil {
-		return err //nolint:wrapcheck // It says what failed.
+		return nil, err //nolint:wrapcheck // The same.
 	}
 	for range 500 {
 		if _, err := command.Status(ctx, SocketPath(folder), self); err == nil {
-			return nil
+			return openProject(ctx, SocketPath(folder), project)
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	return command.ErrNotRunning
+	return nil, command.ErrNotRunning
+}
+
+func openProject(ctx context.Context, socket, folder string) (net.Conn, error) {
+	conn, err := (&net.Dialer{}).DialContext(ctx, "unix", socket)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // The same.
+	}
+	if _, err := ask(conn, 1, "hello", protocol.Hello{Protocol: protocol.Current, Features: []string{}, Client: self}); err != nil {
+		return nil, err
+	}
+	answer, err := ask(conn, 2, "projects/add", protocol.Path{Path: folder})
+	if err != nil {
+		return nil, err
+	}
+	var added protocol.AddProjectResult
+	if err := json.Unmarshal(answer, &added); err != nil {
+		return nil, err //nolint:wrapcheck // The same.
+	}
+	if _, err := ask(conn, 3, "projects/open", protocol.ProjectID{ProjectID: added.Project.ProjectID}); err != nil {
+		return nil, err
+	}
+	_, err = ask(conn, 4, "folders/list", protocol.ListFolders{
+		Folders: []protocol.KnownFolder{{Path: folder}, {Path: filepath.Join(folder, "src")}}, Follow: true,
+	})
+	return conn, err
+}
+
+// ask makes one request, and passes over any notification before its answer.
+func ask(conn net.Conn, id int64, method string, params any) (json.RawMessage, error) {
+	encoded, err := json.Marshal(params)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // The same.
+	}
+	message, err := json.Marshal(protocol.Envelope{JSONRPC: "2.0", ID: &id, Method: method, Params: encoded})
+	if err != nil {
+		return nil, err //nolint:wrapcheck // The same.
+	}
+	if err := protocol.WriteMessage(conn, message); err != nil {
+		return nil, err //nolint:wrapcheck // The same.
+	}
+	for {
+		body, err := protocol.ReadMessage(conn, protocol.MaxMessageSize)
+		if err != nil {
+			return nil, err //nolint:wrapcheck // The same.
+		}
+		answer, err := protocol.DecodeEnvelope(body)
+		if err != nil {
+			return nil, err //nolint:wrapcheck // The same.
+		}
+		if answer.ID != nil && answer.IsRefused() {
+			return nil, answer.Error
+		}
+		if answer.ID != nil {
+			return answer.Result, nil
+		}
+	}
 }

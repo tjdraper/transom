@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/tjdraper/transom/Runner/internal/protocol"
@@ -19,9 +20,11 @@ type connection struct {
 	server *Server
 	conn   *net.UnixConn
 	outbox *outbox
+	// watching is what this client wants to hear of.
+	watching *watchingFor
 
-	// Only the goroutine that reads uses greeted.
-	greeted bool
+	// greeted is set by the goroutine that reads, and never unset.
+	greeted atomic.Bool
 
 	ctx     context.Context
 	cancel  context.CancelFunc
@@ -37,6 +40,7 @@ func newConnection(server *Server, conn *net.UnixConn) *connection {
 		server: server, conn: conn, outbox: newOutbox(server.waitingAtMost), asked: map[int64]context.CancelFunc{},
 	}
 	c.ctx, c.cancel = context.WithCancel(context.Background())
+	c.watching = newWatchingFor(c)
 	return c
 }
 
@@ -57,11 +61,12 @@ func (c *connection) serve() {
 
 	c.cancel()
 	c.running.Wait()
+	c.watching.stop()
 	_ = c.conn.SetWriteDeadline(time.Now().Add(closingTakes))
 	c.outbox.close(nil)
 	<-written
 	_ = c.conn.Close()
-	if c.greeted {
+	if c.greeted.Load() {
 		c.server.Log.Info("a client left", "after", time.Since(started).Round(time.Millisecond))
 	}
 }
@@ -97,7 +102,7 @@ func (c *connection) takeOne() bool {
 		c.server.Log.Warn("closed a connection that sent a malformed message")
 		return false
 	}
-	if !c.greeted {
+	if !c.greeted.Load() {
 		return c.greet(envelope)
 	}
 	if envelope.ID == nil {
@@ -136,7 +141,7 @@ func (c *connection) greet(envelope protocol.Envelope) bool {
 		c.server.Log.Warn("closed a client of a version this runner can't work with", "agreement", string(agreement))
 		return false
 	}
-	c.greeted = true
+	c.greeted.Store(true)
 	c.server.Log.Info("a client connected", "kind", knownKind(hello.Client.Kind))
 	return true
 }
@@ -190,7 +195,7 @@ func (c *connection) takeRequest(id int64, envelope protocol.Envelope) {
 	}
 	c.running.Go(func() {
 		defer stop()
-		result, refusal := handle(ctx, c.server, params)
+		result, refusal := handle(ctx, c, params)
 		c.finish(id)
 		c.answer(id, result, refusal)
 	})
@@ -227,6 +232,24 @@ func (c *connection) answer(id int64, result any, refusal *protocol.Error) {
 		// A refusal always encodes.
 		body, _ = json.Marshal(protocol.Envelope{JSONRPC: "2.0", ID: &id, Error: protocol.Failed()})
 	}
+	c.send(body)
+}
+
+// notify tells the client something it didn't ask for just now.
+func (c *connection) notify(method string, params any) {
+	encoded, err := json.Marshal(params)
+	var body []byte
+	if err == nil {
+		body, err = json.Marshal(protocol.Envelope{JSONRPC: "2.0", Method: method, Params: encoded})
+	}
+	if err != nil || len(body) > protocol.MaxMessageSize {
+		c.server.Log.Error("a notification couldn't be sent", "method", method, "tooLarge", err == nil)
+		return
+	}
+	c.send(body)
+}
+
+func (c *connection) send(body []byte) {
 	if !c.outbox.add(body) {
 		c.server.Log.Warn("closed a client that wasn't taking its messages")
 		c.outbox.replace(closing("tooSlow"))

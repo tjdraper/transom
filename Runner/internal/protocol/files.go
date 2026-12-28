@@ -2,13 +2,16 @@ package protocol
 
 import "time"
 
-// Project is a folder on the runner's computer.
+// Project is a folder on the runner's computer. NotWatched is there while it's open and the runner
+// can't notice what changes in it.
 type Project struct {
 	ProjectID string    `json:"projectId"`
 	Path      string    `json:"path"`
 	Name      string    `json:"name"`
 	OpenedAt  time.Time `json:"openedAt"`
 	State     string    `json:"state"`
+
+	NotWatched *NotWatched `json:"notWatched,omitempty"`
 }
 
 // ProjectList is every project, the most recently opened first.
@@ -63,7 +66,7 @@ type Entry struct {
 	Unusable bool   `json:"unusable,omitempty"`
 }
 
-// NotWatched says why a folder can't be followed.
+// NotWatched says why a folder can't be followed, or a project can't be watched.
 type NotWatched struct {
 	Reason  string `json:"reason"`
 	Setting string `json:"setting,omitempty"`

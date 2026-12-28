@@ -18,7 +18,7 @@ Check off a slice here when its "done when" is true.
 ### Phase B: The runner
 
 - [ ] [B1. The runner as a service](05-B1-TheRunnerAsAService.md): Engine, 1–2 sessions, installed build
-- [ ] [B2. Projects, files, and watching](06-B2-ProjectsFilesAndWatching.md): Engine, 2–3 sessions
+- [x] [B2. Projects, files, and watching](06-B2-ProjectsFilesAndWatching.md): Engine, 2–3 sessions
 - [ ] [B3. Open documents](07-B3-OpenDocuments.md): Engine, 3–4 sessions
 - [ ] [B4. TLS and pairing](08-B4-TLSAndPairing.md): Engine, 2 sessions, needs you
 - [ ] [B5. File and text search](09-B5-FileAndTextSearch.md): Engine, 1 session

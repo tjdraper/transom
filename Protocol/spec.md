@@ -118,12 +118,12 @@ A failed proof gets `presenceFailed`, and so does any kind but the one the runne
 
 ## 7. Projects
 
-A project is a folder on the runner's computer: `{"projectId", "path", "name", "openedAt", "state"}`. `state` is `ready`, `missing`, or `needsAccess` (§16).
+A project is a folder on the runner's computer: `{"projectId", "path", "name", "openedAt", "state"}`. `state` is `ready`, `missing`, or `needsAccess` (§16). It also has `notWatched`, as a folder does (§8), while it's open and the runner can't watch all of it. Followed folders are still watched then.
 
 - **`projects/list`** answers with `projects`, the most recently opened first.
-- **`projects/add`,** with `path`, answers with the `project`, which is the existing one when there is one.
+- **`projects/add`,** with `path`, answers with the `project`, which is the existing one when there is one. Its `path` is the folder's real one, after any symlinks.
 - **`projects/remove`,** with `projectId`, forgets it, and never touches its files. It's refused with `hasUnsavedEdits` while any of its files have some.
-- **`projects/open`,** with `projectId`, starts watching it for this connection, and answers with the `project` and its `unsaved` files, as `documents/listUnsaved` does (§10). **`projects/close`** stops.
+- **`projects/open`,** with `projectId`, starts watching it for this connection, and answers with the `project` and its `unsaved` files, as `documents/listUnsaved` does (§10). **`projects/close`** stops. A project whose `state` is `needsAccess` isn't watched, so the client opens it again once it's allowed.
 - **`projects/changed`** goes to every signed-in connection, with the whole list, when it changes.
 
 A connection watches only the projects it has opened, and the runner watches only what some connection does.
@@ -140,11 +140,13 @@ A connection watches only the projects it has opened, and the runner watches onl
 ```
 
 - **A folder too large for one message** gets `unreadable`, with the reason `tooLarge`.
+- **A `revision` depends only on what's listed,** so it still tells whether a folder changed after the runner restarts. That's how a client that was away learns what changed: it opens its projects and lists its folders again.
+- **`ignored`** is by Git's rules, from the `.gitignore` files at every level, the repository's own excludes, and the user's. `.git` is ignored too. A file that's committed all the same can still say `ignored`.
 - **A folder that hasn't changed** has `"unchanged": true` in place of `entries`. One that can't be listed has an `error` (§16), and the others are still answered.
 - **`kind`** is `file`, `folder`, or `other`, such as a socket. A symlink has the kind of what it leads to, and `"link": true`. One that leads nowhere, or back to a folder it's in, is `other`.
 - **A name that isn't valid UTF-8** can't be sent exactly, so it has replacement characters and `"unusable": true`. It's shown, and can't be opened.
-- **With `"follow": true`,** the client gets **`folders/changed`** with the `paths` of followed folders whose entries change, and lists again the ones it's showing. When thousands change at once, that's still one notification. `folders/unfollow`, with `paths`, stops. Followed folders are watched even when they're ignored (§7 of the plan).
-- **When a folder can't be watched,** such as past Linux's limit, the answer has `"notWatched"` with a `reason` and the name of the `setting` to raise.
+- **With `"follow": true`,** the client gets **`folders/changed`** with the `paths` of followed folders whose entries change, and lists again the ones it's showing. A followed folder that can no longer be listed is named once, and then no longer followed. When thousands change at once, that's still one notification. `folders/unfollow`, with `paths`, stops. Followed folders are watched even when they're ignored (§7 of the plan).
+- **When a folder can't be watched,** such as past Linux's limit, the answer has `"notWatched"` with a `reason`, `tooMany` or `unavailable`, and for `tooMany` the name of the `setting` to raise.
 
 The folder picker for adding a project uses the same request, without `follow`.
 
@@ -153,7 +155,7 @@ The folder picker for adding a project uses the same request, without `follow`.
 - **`files/create`,** with `path` and `kind`, `file` or `folder`, makes any folders missing above it.
 - **`files/move`,** with `from` and `to`, renames or moves. Open documents and unsaved edits follow it.
 - **`files/duplicate`,** with `from` and `to`, copies what's on disk.
-- **`files/delete`,** with `paths`, moves them to the trash. It answers with `files` in the same order, each with an `error` if it's still there. A runner with no trash refuses with `noTrash`, and the client asks the person before sending `"permanently": true`. Unsaved edits to a deleted file are kept (§9).
+- **`files/delete`,** with `paths`, moves them to the trash. It answers with `files` in the same order, each with an `error` if it's still there. A runner with no trash refuses with `noTrash`, and the client asks the person before sending `"permanently": true`. A single file gets `noTrash` when only its disk has none. The user's home folder, and any folder it's in, get `invalidParams`. Unsaved edits to a deleted file are kept (§9).
 
 **Bytes,** for images and other files that aren't text: `files/read`, with `path`, `offset`, and `length` of at most 1 MiB, answers with `data`, the file's `size`, and its `revision`. Later requests give that `revision`, and get `outOfDate` if the file has changed since.
 
@@ -396,9 +398,10 @@ Nothing more arrives about a search once it's answered, cancelled ones included.
 | `noRepository` | It isn't in a repository, or there's no commit yet |
 | `filtered` | What's committed isn't the file's own text, as with Git LFS |
 | `tooLarge` | It's over 2 MiB, so it gets no marks |
+| `unavailable` | The repository can't be read, such as a partial clone that doesn't have the file's text |
 
 - **The runner never runs anything a repository names** to answer this. It decodes the text as it does the file's, and does Git's own line ending conversion itself.
-- **`git/changed`,** with `projectId`, comes when the last commit may be a different one, such as after a commit or a change of branch. The client asks again for the files it's showing.
+- **`git/changed`,** with `projectId`, comes when the last commit may be a different one, such as after a commit or a change of branch. The client asks again for the files it's showing. It comes only for repositories the client has asked for a file from, in a project it has open. After reconnecting, the client asks again too.
 
 ## 14. Questions for a person
 

@@ -8,26 +8,49 @@ import (
 	"github.com/tjdraper/transom/Runner/internal/protocol"
 )
 
-type handler func(ctx context.Context, server *Server, params any) (any, *protocol.Error)
+type handler func(ctx context.Context, client *connection, params any) (any, *protocol.Error)
 
 // handlers are the requests a client can make once it has said hello.
 var handlers = map[string]handler{
-	"health":        handled(nothing),
-	"ping":          handled(nothing),
-	"runner/status": handled(status),
-	"folders/list":  handled(listFolders),
+	"health":           handled(nothing),
+	"ping":             handled(nothing),
+	"runner/status":    handled(status),
+	"projects/list":    handled(listProjects),
+	"projects/add":     handled(addProject),
+	"projects/remove":  handled(removeProject),
+	"projects/open":    handled(openProject),
+	"projects/close":   handled(closeProject),
+	"folders/list":     handled(listFolders),
+	"folders/unfollow": handled(unfollowFolders),
+	"files/create":     changing(createFile),
+	"files/move":       changing(moveFile),
+	"files/duplicate":  changing(duplicateFile),
+	"files/delete":     changing(deleteFiles),
+	"files/read":       handled(readFile),
+	"git/committed":    handled(readCommitted),
 }
 
 // handled gives a request's handler its own type of parameters, which protocol.Messages decides.
 func handled[Params, Result any](
-	handle func(context.Context, *Server, *Params) (Result, *protocol.Error),
+	handle func(context.Context, *connection, *Params) (Result, *protocol.Error),
 ) handler {
-	return func(ctx context.Context, server *Server, params any) (any, *protocol.Error) {
+	return func(ctx context.Context, client *connection, params any) (any, *protocol.Error) {
 		typed, ok := params.(*Params)
 		if !ok {
 			return nil, protocol.Failed()
 		}
-		return handle(ctx, server, typed)
+		return handle(ctx, client, typed)
+	}
+}
+
+// changing is for a request that changes files, which goes on once it has started, even when the client
+// cancels it or leaves.
+func changing[Params, Result any](
+	handle func(context.Context, *connection, *Params) (Result, *protocol.Error),
+) handler {
+	inner := handled(handle)
+	return func(ctx context.Context, client *connection, params any) (any, *protocol.Error) {
+		return inner(context.WithoutCancel(ctx), client, params)
 	}
 }
 
@@ -50,18 +73,70 @@ func readParams(envelope protocol.Envelope) (any, *protocol.Error) {
 	return params, nil
 }
 
-func nothing(context.Context, *Server, *protocol.Empty) (protocol.Empty, *protocol.Error) {
+func nothing(context.Context, *connection, *protocol.Empty) (protocol.Empty, *protocol.Error) {
 	return protocol.Empty{}, nil
 }
 
-func status(_ context.Context, server *Server, _ *protocol.Empty) (protocol.Status, *protocol.Error) {
+func status(_ context.Context, client *connection, _ *protocol.Empty) (protocol.Status, *protocol.Error) {
+	server := client.server
 	return protocol.Status{
 		Runner: server.Runner, Home: server.Home, Presence: server.Presence, Listeners: []protocol.Listener{},
+		HasTrash: server.Files.HasTrash(),
 	}, nil
 }
 
-func listFolders(
-	ctx context.Context, server *Server, asked *protocol.ListFolders,
-) (protocol.ListFoldersResult, *protocol.Error) {
-	return server.Folders.ListAll(ctx, *asked)
+func listProjects(ctx context.Context, client *connection, _ *protocol.Empty) (protocol.ProjectList, *protocol.Error) {
+	return protocol.ProjectList{Projects: client.server.Projects.List(ctx)}, nil
+}
+
+func addProject(ctx context.Context, client *connection, asked *protocol.Path) (protocol.AddProjectResult, *protocol.Error) {
+	added, refusal := client.server.Projects.Add(ctx, asked.Path)
+	return protocol.AddProjectResult{Project: added}, refusal
+}
+
+func removeProject(_ context.Context, client *connection, asked *protocol.ProjectID) (protocol.Empty, *protocol.Error) {
+	return protocol.Empty{}, client.server.Projects.Remove(asked.ProjectID)
+}
+
+func openProject(ctx context.Context, client *connection, asked *protocol.ProjectID) (protocol.OpenProjectResult, *protocol.Error) {
+	opened, refusal := client.watching.openProject(ctx, asked.ProjectID)
+	return protocol.OpenProjectResult{Project: opened, Unsaved: []protocol.UnsavedDocument{}}, refusal
+}
+
+func closeProject(_ context.Context, client *connection, asked *protocol.ProjectID) (protocol.Empty, *protocol.Error) {
+	client.watching.closeProject(asked.ProjectID)
+	return protocol.Empty{}, nil
+}
+
+func listFolders(ctx context.Context, client *connection, asked *protocol.ListFolders) (protocol.ListFoldersResult, *protocol.Error) {
+	return client.watching.folders.List(ctx, *asked)
+}
+
+func unfollowFolders(_ context.Context, client *connection, asked *protocol.Paths) (protocol.Empty, *protocol.Error) {
+	client.watching.folders.Unfollow(asked.Paths)
+	return protocol.Empty{}, nil
+}
+
+func createFile(ctx context.Context, client *connection, asked *protocol.CreateFile) (protocol.Empty, *protocol.Error) {
+	return protocol.Empty{}, client.server.Files.Create(ctx, *asked)
+}
+
+func moveFile(ctx context.Context, client *connection, asked *protocol.FromTo) (protocol.Empty, *protocol.Error) {
+	return protocol.Empty{}, client.server.Files.Move(ctx, *asked)
+}
+
+func duplicateFile(ctx context.Context, client *connection, asked *protocol.FromTo) (protocol.Empty, *protocol.Error) {
+	return protocol.Empty{}, client.server.Files.Duplicate(ctx, *asked)
+}
+
+func deleteFiles(ctx context.Context, client *connection, asked *protocol.DeleteFiles) (protocol.DeleteFilesResult, *protocol.Error) {
+	return client.server.Files.Delete(ctx, *asked)
+}
+
+func readFile(ctx context.Context, client *connection, asked *protocol.ReadFile) (protocol.ReadFileResult, *protocol.Error) {
+	return client.server.Files.Read(ctx, *asked)
+}
+
+func readCommitted(ctx context.Context, client *connection, asked *protocol.Path) (protocol.CommittedText, *protocol.Error) {
+	return client.watching.readCommitted(ctx, asked.Path)
 }

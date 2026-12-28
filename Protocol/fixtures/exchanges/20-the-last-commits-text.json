@@ -18,8 +18,10 @@
     {"on": "mac", "runner": {"id": 6, "result": {"state": "filtered"}}},
     {"on": "mac", "client": {"id": 7, "method": "git/committed", "params": {"path": "/home/sam/shop/large.log"}}},
     {"on": "mac", "runner": {"id": 7, "result": {"state": "tooLarge"}}},
+    {"on": "mac", "client": {"id": 8, "method": "git/committed", "params": {"path": "/home/sam/shop/partial.php"}}},
+    {"on": "mac", "runner": {"id": 8, "result": {"state": "unavailable"}}},
     {"on": "mac", "runner": {"method": "git/changed", "params": {"projectId": "p_1"}}},
-    {"on": "mac", "client": {"id": 8, "method": "git/committed", "params": {"path": "/home/sam/shop/notes.txt"}}},
-    {"on": "mac", "runner": {"id": 8, "result": {"state": "committed", "text": "one\n"}}}
+    {"on": "mac", "client": {"id": 9, "method": "git/committed", "params": {"path": "/home/sam/shop/notes.txt"}}},
+    {"on": "mac", "runner": {"id": 9, "result": {"state": "committed", "text": "one\n"}}}
   ]
 }

@@ -12,8 +12,12 @@ import (
 	"sync"
 	"time"
 
+	"github.com/tjdraper/transom/Runner/internal/files"
 	"github.com/tjdraper/transom/Runner/internal/folders"
+	"github.com/tjdraper/transom/Runner/internal/lastcommit"
+	"github.com/tjdraper/transom/Runner/internal/projects"
 	"github.com/tjdraper/transom/Runner/internal/protocol"
+	"github.com/tjdraper/transom/Runner/internal/watching"
 )
 
 const (
@@ -30,7 +34,11 @@ type Options struct {
 	Home   string
 	// Presence is the proof the runner wants that a person is there.
 	Presence string
+	Projects *projects.Store
 	Folders  *folders.Lister
+	Files    *files.Files
+	Commits  *lastcommit.Reader
+	Watcher  *watching.Watcher
 	Log      *slog.Logger
 }
 
@@ -47,13 +55,32 @@ type Server struct {
 	open     map[*connection]struct{}
 	stopping bool
 	running  sync.WaitGroup
+
+	// announcing keeps an older list of projects from being sent after a newer one.
+	announcing sync.Mutex
 }
 
 // NewServer makes a server for the user the runner runs as.
 func NewServer(options Options) *Server {
-	return &Server{
+	server := &Server{
 		Options: options, user: os.Getuid(), handlers: handlers,
 		waitingAtMost: waitingAtMost, open: map[*connection]struct{}{},
+	}
+	options.Projects.WhenChanged(func() { go server.announceProjects() })
+	return server
+}
+
+// announceProjects sends every client the whole list.
+func (s *Server) announceProjects() {
+	s.announcing.Lock()
+	defer s.announcing.Unlock()
+	list := protocol.ProjectList{Projects: s.Projects.List(context.Background())}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for client := range s.open {
+		if client.greeted.Load() {
+			client.notify("projects/changed", list)
+		}
 	}
 }
 

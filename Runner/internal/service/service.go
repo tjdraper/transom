@@ -10,9 +10,16 @@ import (
 	"strings"
 	"time"
 
+	"github.com/tjdraper/transom/Runner/internal/access"
 	"github.com/tjdraper/transom/Runner/internal/connections"
+	"github.com/tjdraper/transom/Runner/internal/files"
 	"github.com/tjdraper/transom/Runner/internal/folders"
+	"github.com/tjdraper/transom/Runner/internal/ignoring"
+	"github.com/tjdraper/transom/Runner/internal/lastcommit"
+	"github.com/tjdraper/transom/Runner/internal/projects"
 	"github.com/tjdraper/transom/Runner/internal/protocol"
+	"github.com/tjdraper/transom/Runner/internal/repositories"
+	"github.com/tjdraper/transom/Runner/internal/watching"
 )
 
 // Options are what Run needs.
@@ -50,15 +57,30 @@ func Run(ctx context.Context, options Options) error {
 	}
 	defer func() { _ = listener.Close() }()
 
+	reached := access.New(home)
+	watcher := watching.New()
+	kept, err := projects.Load(projects.Options{DataFolder: options.DataFolder, Access: reached, Watcher: watcher, Log: options.Log})
+	if err != nil {
+		return err //nolint:wrapcheck // It says what failed.
+	}
+	user := repositories.NewUser(reached)
+	rules := &ignoring.Finder{User: user, Projects: kept.Folders}
+	kept.UseRules(rules)
+
 	server := connections.NewServer(connections.Options{
 		Runner:   protocol.RunnerInfo{Name: computerName(), Version: options.Version, Platform: Platform},
 		Home:     home,
 		Presence: presence,
-		Folders:  folders.NewLister(home),
+		Projects: kept,
+		Folders:  folders.NewLister(reached, rules),
+		Files:    files.New(reached),
+		Commits:  &lastcommit.Reader{Access: reached, User: user, Rules: rules},
+		Watcher:  watcher,
 		Log:      options.Log,
 	})
 	options.Log.Info("the runner started", "version", options.Version, "took", time.Since(started).Round(time.Millisecond))
 	err = server.Serve(ctx, listener)
+	kept.Wait()
 	options.Log.Info("the runner stopped", "after", time.Since(started).Round(time.Second))
 	return err //nolint:wrapcheck // It says what failed.
 }

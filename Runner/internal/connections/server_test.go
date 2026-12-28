@@ -13,8 +13,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/tjdraper/transom/Runner/internal/access"
+	"github.com/tjdraper/transom/Runner/internal/files"
 	"github.com/tjdraper/transom/Runner/internal/folders"
+	"github.com/tjdraper/transom/Runner/internal/ignoring"
+	"github.com/tjdraper/transom/Runner/internal/lastcommit"
+	"github.com/tjdraper/transom/Runner/internal/projects"
 	"github.com/tjdraper/transom/Runner/internal/protocol"
+	"github.com/tjdraper/transom/Runner/internal/repositories"
+	"github.com/tjdraper/transom/Runner/internal/watching"
 )
 
 const hello = `{"jsonrpc":"2.0","id":1,"method":"hello","params":{"protocol":{"version":1,"oldest":1},` +
@@ -34,9 +41,19 @@ func start(t *testing.T, change func(*Server)) runningServer {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(folder) })
+	log := slog.New(slog.DiscardHandler)
+	reached, watcher := access.New("/home/sam"), watching.New()
+	kept, err := projects.Load(projects.Options{DataFolder: folder, Access: reached, Watcher: watcher, Log: log})
+	if err != nil {
+		t.Fatal(err)
+	}
+	user := repositories.NewUser(reached)
+	rules := &ignoring.Finder{User: user, Projects: kept.Folders}
+	kept.UseRules(rules)
 	server := NewServer(Options{
 		Runner: protocol.RunnerInfo{Name: "Desk", Version: "1.0", Platform: "linux"}, Home: "/home/sam",
-		Presence: "accountPassword", Folders: folders.NewLister("/home/sam"), Log: slog.New(slog.DiscardHandler),
+		Presence: "accountPassword", Projects: kept, Folders: folders.NewLister(reached, rules), Files: files.New(reached),
+		Commits: &lastcommit.Reader{Access: reached, User: user, Rules: rules}, Watcher: watcher, Log: log,
 	})
 	if change != nil {
 		change(server)
@@ -138,8 +155,9 @@ func TestAClientAsksHowTheRunnerIsSetUp(t *testing.T) {
 		t.Errorf("hello got %s", greeting.Result)
 	}
 	want = `{"runner":{"name":"Desk","version":"1.0","platform":"linux"},"keyHash":"","home":"/home/sam",` +
-		`"presence":"accountPassword","listeners":[],"hasTrash":false}`
-	if string(status.Result) != want {
+		`"presence":"accountPassword","listeners":[],"hasTrash":`
+	// Whether there's a trash is up to the computer.
+	if !strings.HasPrefix(string(status.Result), want) {
 		t.Errorf("runner/status got %s", status.Result)
 	}
 }
@@ -213,7 +231,7 @@ func TestWhatIsNotAProperRequestIsRefused(t *testing.T) {
 		code    protocol.Code
 	}{
 		"an unknown method":      {`{"jsonrpc":"2.0","id":2,"method":"made/up","params":{}}`, protocol.CodeMethodNotFound},
-		"one not built yet":      {`{"jsonrpc":"2.0","id":2,"method":"projects/list","params":{}}`, protocol.CodeMethodNotFound},
+		"one not built yet":      {`{"jsonrpc":"2.0","id":2,"method":"document/open","params":{}}`, protocol.CodeMethodNotFound},
 		"a second hello":         {strings.Replace(hello, `"id":1`, `"id":2`, 1), protocol.CodeMethodNotFound},
 		"no method":              {`{"jsonrpc":"2.0","id":2}`, protocol.CodeInvalidRequest},
 		"another kind of RPC":    {`{"jsonrpc":"1.0","id":2,"method":"ping"}`, protocol.CodeInvalidRequest},
@@ -251,7 +269,7 @@ func TestCancellingStopsARequestWithoutHoldingUpOthers(t *testing.T) {
 	server := start(t, func(s *Server) {
 		s.handlers = map[string]handler{
 			"ping": handled(nothing),
-			"projects/list": func(ctx context.Context, _ *Server, _ any) (any, *protocol.Error) {
+			"projects/list": func(ctx context.Context, _ *connection, _ any) (any, *protocol.Error) {
 				<-ctx.Done()
 				return nil, protocol.Cancelled()
 			},
@@ -301,7 +319,7 @@ func TestAClientThatTakesNothingIsClosed(t *testing.T) {
 	server := start(t, func(s *Server) {
 		s.waitingAtMost = 4 << 20
 		s.handlers = map[string]handler{
-			"projects/list": func(context.Context, *Server, any) (any, *protocol.Error) {
+			"projects/list": func(context.Context, *connection, any) (any, *protocol.Error) {
 				return strings.Repeat("x", 1<<20), nil
 			},
 		}
