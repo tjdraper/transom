@@ -16,6 +16,10 @@ struct PlaceholderView: View {
             Text("Protocol \(ProtocolVersions.current.version)")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
+            #if os(macOS)
+            RunnerOnThisMacView()
+                .padding(.top, 16)
+            #endif
         }
         .padding(40)
         .frame(minWidth: 320, minHeight: 240)

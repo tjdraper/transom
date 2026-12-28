@@ -35,7 +35,7 @@ set_part_paths() {
         scripts) part_paths=(Scripts) ;;
         runner) part_paths=(Runner Protocol Languages) ;;
         core) part_paths=(Core) ;;
-        apple) part_paths=(Apple Core Protocol Icons/Transom.icon) ;;
+        apple) part_paths=(Apple Core Protocol Icons/Transom.icon Scripts/bundle-runner.sh) ;;
         linux) part_paths=(Linux Core Protocol .clang-format .clang-tidy) ;;
         *) echo "error: no part named $1" >&2; return 1 ;;
     esac

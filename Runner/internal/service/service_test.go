@@ -1,0 +1,174 @@
+package service
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/tjdraper/transom/Runner/internal/command"
+	"github.com/tjdraper/transom/Runner/internal/protocol"
+)
+
+var self = protocol.ClientInfo{Kind: "command", Version: "1.0", Platform: Platform}
+
+// A test's own temporary folder has too long a path for a socket on a Mac.
+func shortFolder(t *testing.T) string {
+	t.Helper()
+	folder, err := os.MkdirTemp("/tmp", "transom")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(folder) })
+	return folder
+}
+
+// runIn runs the runner until the test ends, or the function it returns is called.
+func runIn(t *testing.T, folder string, log *slog.Logger) func() error {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- Run(ctx, Options{DataFolder: folder, Version: "1.0", Log: log}) }()
+	stop := sync.OnceValue(func() error { cancel(); return <-done })
+	t.Cleanup(func() { _ = stop() })
+	awaitRunner(t, folder)
+	return stop
+}
+
+func awaitRunner(t *testing.T, folder string) {
+	t.Helper()
+	for range 500 {
+		if _, err := command.Status(t.Context(), SocketPath(folder), self); err == nil {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("the runner didn't start")
+}
+
+func TestTheRunnerAnswersUntilItStops(t *testing.T) {
+	// Arrange
+	folder := filepath.Join(shortFolder(t), "runner")
+	stop := runIn(t, folder, slog.New(slog.DiscardHandler))
+
+	// Act
+	text, err := command.Status(t.Context(), SocketPath(folder), self)
+	stopped := stop()
+	_, after := command.Status(t.Context(), SocketPath(folder), self)
+
+	// Assert
+	if err != nil || !strings.Contains(text, "version 1.0") {
+		t.Errorf("status got %q, %v", text, err)
+	}
+	if stopped != nil {
+		t.Errorf("the runner ended with %v", stopped)
+	}
+	if !errors.Is(after, command.ErrNotRunning) {
+		t.Errorf("after it stopped, status got %v", after)
+	}
+}
+
+func TestOnlyItsUserCanOpenTheDataFolder(t *testing.T) {
+	// Arrange
+	folder := shortFolder(t)
+	if err := os.Chmod(folder, 0o755); err != nil { //nolint:gosec // G302: the runner has to tighten this.
+		t.Fatal(err)
+	}
+
+	// Act
+	runIn(t, folder, slog.New(slog.DiscardHandler))
+
+	// Assert
+	info, err := os.Stat(folder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o700 {
+		t.Errorf("the data folder's mode is %v", info.Mode().Perm())
+	}
+}
+
+func TestASecondRunnerRefusesAndLeavesTheFirstRunning(t *testing.T) {
+	// Arrange
+	folder := shortFolder(t)
+	runIn(t, folder, slog.New(slog.DiscardHandler))
+
+	// Act
+	err := Run(t.Context(), Options{DataFolder: folder, Version: "1.0", Log: slog.New(slog.DiscardHandler)})
+
+	// Assert
+	if !errors.Is(err, ErrAlreadyRunning) {
+		t.Errorf("got %v", err)
+	}
+	if _, err := command.Status(t.Context(), SocketPath(folder), self); err != nil {
+		t.Errorf("the first one stopped answering: %v", err)
+	}
+}
+
+func TestARunnerThatCannotStartDoesNotNameThePath(t *testing.T) {
+	// Arrange
+	file := filepath.Join(shortFolder(t), "client-work")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	// Act
+	err := Run(t.Context(), Options{DataFolder: filepath.Join(file, "runner"), Log: slog.New(slog.DiscardHandler)})
+
+	// Assert
+	if err == nil || strings.Contains(err.Error(), "client-work") {
+		t.Errorf("got %v", err)
+	}
+}
+
+type safeBuffer struct {
+	mu   sync.Mutex
+	text bytes.Buffer
+}
+
+func (b *safeBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.text.Write(p) //nolint:wrapcheck // It never fails.
+}
+
+func TestTheLogHoldsNoPathsOrNames(t *testing.T) {
+	// Arrange
+	folder := shortFolder(t)
+	project := filepath.Join(folder, "client-work")
+	if err := os.WriteFile(project, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var log safeBuffer
+	stop := runIn(t, folder, slog.New(slog.NewTextHandler(&log, nil)))
+
+	// Act
+	name := protocol.ClientInfo{Kind: "sams-laptop", Version: "1.0", Platform: Platform}
+	if _, err := command.Status(t.Context(), SocketPath(folder), name); err != nil {
+		t.Fatal(err)
+	}
+	if err := stop(); err != nil {
+		t.Fatal(err)
+	}
+
+	// Assert
+	text := log.text.String()
+	if !strings.Contains(text, "the runner started") || !strings.Contains(text, "a client connected") {
+		t.Errorf("the log lacks what happened: %s", text)
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, private := range []string{folder, home, "client-work", "sams-laptop", computerName()} {
+		if strings.Contains(text, private) {
+			t.Errorf("the log holds %q: %s", private, text)
+		}
+	}
+}

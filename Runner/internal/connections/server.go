@@ -1,0 +1,150 @@
+// Package connections serves the runner's clients, as Protocol/spec.md says.
+package connections
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"log/slog"
+	"net"
+	"os"
+	"sync"
+	"time"
+
+	"github.com/tjdraper/transom/Runner/internal/folders"
+	"github.com/tjdraper/transom/Runner/internal/protocol"
+)
+
+const (
+	// waitingAtMost is how many bytes can wait for a client before it's too slow to keep.
+	waitingAtMost = 64 << 20
+
+	// closingTakes is how long a client has to take its last messages.
+	closingTakes = 2 * time.Second
+)
+
+// Options are what a server says of its runner, and what it answers with.
+type Options struct {
+	Runner protocol.RunnerInfo
+	Home   string
+	// Presence is the proof the runner wants that a person is there.
+	Presence string
+	Folders  *folders.Lister
+	Log      *slog.Logger
+}
+
+// Server serves clients on this computer.
+type Server struct {
+	Options
+
+	// user is the only one whose connections are served.
+	user          int
+	handlers      map[string]handler
+	waitingAtMost int
+
+	mu       sync.Mutex
+	open     map[*connection]struct{}
+	stopping bool
+	running  sync.WaitGroup
+}
+
+// NewServer makes a server for the user the runner runs as.
+func NewServer(options Options) *Server {
+	return &Server{
+		Options: options, user: os.Getuid(), handlers: handlers,
+		waitingAtMost: waitingAtMost, open: map[*connection]struct{}{},
+	}
+}
+
+// Listen makes the Unix socket at path, which only its user can open. It replaces one left there,
+// so the caller has to know that no other runner is using it.
+func Listen(ctx context.Context, path string) (*net.UnixListener, error) {
+	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, fmt.Errorf("removing the socket a stopped runner left: %w", withoutPath(err))
+	}
+	listener, err := (&net.ListenConfig{}).Listen(ctx, "unix", path)
+	if err != nil {
+		return nil, fmt.Errorf("opening the runner's socket: %w", withoutPath(err))
+	}
+	// The folder it's in is private already. This keeps the socket private if that's ever loosened.
+	if err := os.Chmod(path, 0o600); err != nil {
+		_ = listener.Close()
+		return nil, fmt.Errorf("restricting the runner's socket: %w", withoutPath(err))
+	}
+	unix, ok := listener.(*net.UnixListener)
+	if !ok {
+		_ = listener.Close()
+		return nil, errors.New("opening the runner's socket: it isn't a Unix socket")
+	}
+	return unix, nil
+}
+
+// withoutPath leaves the path out of a system error, since it ends up in the log.
+func withoutPath(err error) error {
+	var path *fs.PathError
+	var network *net.OpError
+	switch {
+	case errors.As(err, &path):
+		return path.Err
+	case errors.As(err, &network):
+		return network.Err
+	default:
+		return err
+	}
+}
+
+// Serve serves connections until ctx is cancelled. It then tells every client that the runner is
+// stopping, and returns once they're all closed.
+func (s *Server) Serve(ctx context.Context, listener *net.UnixListener) error {
+	defer context.AfterFunc(ctx, func() { _ = listener.Close() })()
+	for {
+		conn, err := listener.AcceptUnix()
+		if err != nil {
+			s.stop()
+			if ctx.Err() != nil {
+				return nil
+			}
+			return fmt.Errorf("accepting a connection: %w", withoutPath(err))
+		}
+		s.running.Go(func() { s.serve(conn) })
+	}
+}
+
+func (s *Server) serve(conn *net.UnixConn) {
+	user, err := userOf(conn)
+	if err != nil || user != s.user {
+		s.Log.Warn("refused a connection from another user", "known", err == nil)
+		_ = conn.Close()
+		return
+	}
+	client := newConnection(s, conn)
+	if !s.add(client) {
+		_ = conn.Close()
+		return
+	}
+	client.serve()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.open, client)
+}
+
+func (s *Server) add(client *connection) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.stopping {
+		return false
+	}
+	s.open[client] = struct{}{}
+	return true
+}
+
+func (s *Server) stop() {
+	s.mu.Lock()
+	s.stopping = true
+	for client := range s.open {
+		client.end("runnerStopping")
+	}
+	s.mu.Unlock()
+	s.running.Wait()
+}

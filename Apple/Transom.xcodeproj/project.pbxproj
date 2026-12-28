@@ -71,6 +71,7 @@
 				7A000000000000000000000B /* Sources */,
 				7A0000000000000000000006 /* Frameworks */,
 				7A000000000000000000000C /* Resources */,
+				7A0000000000000000000028 /* Bundle the runner */,
 			);
 			buildRules = (
 			);
@@ -133,6 +134,28 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		7A0000000000000000000028 /* Bundle the runner */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Bundle the runner";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"$SRCROOT/../Scripts/bundle-runner.sh\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		7A000000000000000000000B /* Sources */ = {
@@ -219,11 +242,17 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = Transom;
 				ENABLE_APP_SANDBOX = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				"ENABLE_HARDENED_RUNTIME[sdk=macosx*]" = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Transom;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
+				INFOPLIST_KEY_NSDesktopFolderUsageDescription = "Transom opens the projects you keep there.";
+				INFOPLIST_KEY_NSDocumentsFolderUsageDescription = "Transom opens the projects you keep there.";
+				INFOPLIST_KEY_NSDownloadsFolderUsageDescription = "Transom opens the projects you keep there.";
+				INFOPLIST_KEY_NSNetworkVolumesUsageDescription = "Transom opens the projects you keep there.";
+				INFOPLIST_KEY_NSRemovableVolumesUsageDescription = "Transom opens the projects you keep there.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphone*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphone*]" = YES;
 				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphone*]" = YES;
@@ -253,11 +282,17 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = Transom;
 				ENABLE_APP_SANDBOX = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				"ENABLE_HARDENED_RUNTIME[sdk=macosx*]" = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Transom;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
+				INFOPLIST_KEY_NSDesktopFolderUsageDescription = "Transom opens the projects you keep there.";
+				INFOPLIST_KEY_NSDocumentsFolderUsageDescription = "Transom opens the projects you keep there.";
+				INFOPLIST_KEY_NSDownloadsFolderUsageDescription = "Transom opens the projects you keep there.";
+				INFOPLIST_KEY_NSNetworkVolumesUsageDescription = "Transom opens the projects you keep there.";
+				INFOPLIST_KEY_NSRemovableVolumesUsageDescription = "Transom opens the projects you keep there.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphone*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphone*]" = YES;
 				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphone*]" = YES;

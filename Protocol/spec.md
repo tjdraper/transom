@@ -25,6 +25,7 @@ The same framing runs over the Unix socket and inside TLS 1.3.
 - **The receiver checks the length before reading further.** When it's zero or over the limit, or the body isn't one JSON object in valid UTF-8, it closes the connection without answering. The same goes for an escaped surrogate with no partner, which isn't Unicode text.
 - **The sender never sends a message over the limit.** A folder, a file, or a set of changes that can't fit is refused or split, as each section says.
 - **The Unix socket** can be opened only by its user. The runner also asks the system which user is connecting, and closes a connection from any other before reading from it.
+- **The socket's path** is `~/Library/Application Support/Transom/Runner/runner.sock` on a Mac, and `~/.local/state/transom/runner/runner.sock` on Linux. `XDG_STATE_HOME` doesn't move it, since a runner started by systemd and a client started from a shell can have different ones.
 
 ## 3. Connecting
 
@@ -112,7 +113,7 @@ A failed proof gets `presenceFailed`, and so does any kind but the one the runne
 ## 6. The runner
 
 - **`runner/status`** answers with `runner` (as in `hello`), its `keyHash`, `home`, the user's home folder, `presence` (§5), `listeners`, and `hasTrash` (§8).
-- **`runner/setListeners`,** with `addresses`, replaces the addresses the runner listens on. An empty list, the default, leaves only the Unix socket. It needs a person (§14).
+- **`runner/setListeners`,** with `addresses`, replaces the addresses the runner listens on. An empty list, the default, leaves only the Unix socket. The port is 4600 unless the person chooses another. It needs a person (§14).
 - **Each listener** has its `address`, a `state` of `listening` or `failed`, and a `reason` when it failed.
 
 ## 7. Projects

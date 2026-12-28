@@ -1,0 +1,50 @@
+package folders
+
+import (
+	"path/filepath"
+	"strings"
+)
+
+// Where System Settings lets Transom into a folder.
+const (
+	filesAndFolders = "Privacy & Security > Files and Folders"
+	fullDiskAccess  = "Privacy & Security > Full Disk Access"
+)
+
+// guard is a folder macOS asks about before letting a program in, and where to allow it.
+type guard struct {
+	folder  string
+	setting string
+}
+
+// guardOf finds the folder macOS asks about that path is in, by its name or by where its links lead.
+func guardOf(home, path string) (guard, bool) {
+	if found, ok := guardNamed(home, path); ok {
+		return found, true
+	}
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return guard{}, false
+	}
+	return guardNamed(home, resolved)
+}
+
+func guardNamed(home, path string) (guard, bool) {
+	for _, name := range []string{"Desktop", "Documents", "Downloads", "Library/Mobile Documents"} {
+		if folder := filepath.Join(home, name); isInside(folder, path) {
+			return guard{folder: folder, setting: filesAndFolders}, true
+		}
+	}
+	// Everything else under /Volumes is another disk, or one on the network.
+	if parts := strings.SplitN(filepath.Clean(path), "/", 4); len(parts) >= 3 && strings.EqualFold(parts[1], "Volumes") {
+		return guard{folder: "/" + parts[1] + "/" + parts[2], setting: filesAndFolders}, true
+	}
+	return guard{}, false
+}
+
+// isInside ignores case, as a Mac's disk usually does.
+func isInside(folder, path string) bool {
+	path = filepath.Clean(path)
+	return len(path) >= len(folder) && strings.EqualFold(path[:len(folder)], folder) &&
+		(len(path) == len(folder) || path[len(folder)] == '/')
+}
