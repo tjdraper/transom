@@ -1,2 +1,20 @@
 .DS_Store
 /Plans/Local.md
+
+# Build output
+build/
+.build/
+.swiftpm/
+DerivedData/
+*.profraw
+__pycache__/
+
+# Xcode's settings for one person
+xcuserdata/
+
+# Local signing settings and secrets
+*.local.xcconfig
+.env
+
+# The Xcode project has the one that counts
+/Apple/TransomKit/Package.resolved

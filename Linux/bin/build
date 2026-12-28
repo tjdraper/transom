@@ -1,0 +1,14 @@
+#!/bin/sh
+# Builds the app, the core, and their tests into build/linux, Debug unless CMAKE_BUILD_TYPE says
+# otherwise. Any warning fails it: the compiler's, clang-tidy's, qmllint's, or clang-format's.
+set -eu
+
+ROOT="$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)"
+BUILD_DIR="$ROOT/build/linux"
+
+find "$ROOT/Core" "$ROOT/Linux" -name '*.cpp' -o -name '*.h' | xargs clang-format --dry-run --Werror
+cmake -S "$ROOT/Linux" -B "$BUILD_DIR" -G Ninja -DCMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE:-Debug}" "$@"
+# Goes on past a failure, so one run reports every problem.
+cmake --build "$BUILD_DIR" -- -k 0
+# The compile doesn't run qmllint.
+cmake --build "$BUILD_DIR" --target all_qmllint

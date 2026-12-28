@@ -1,0 +1,5 @@
+// Without Signing.local.xcconfig, the app builds and runs on this Mac, signed for it alone.
+BUNDLE_ID_PREFIX = org.example
+CODE_SIGN_IDENTITY[sdk=macosx*] = -
+
+#include? "Signing.local.xcconfig"

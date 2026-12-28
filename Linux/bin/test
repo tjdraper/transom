@@ -1,0 +1,15 @@
+#!/bin/sh
+# Builds, then runs every test with no window. Extra arguments go to ctest.
+# The core's tests run a second time with the sanitizers, which find memory errors and undefined
+# behavior. Qt's tests don't, since Qt's own leaks would fail them.
+set -eu
+
+ROOT="$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)"
+
+"$ROOT/Linux/bin/build"
+ctest --test-dir "$ROOT/build/linux" --output-on-failure --parallel 4 "$@"
+
+SANITIZED="$ROOT/build/core-sanitized"
+cmake -S "$ROOT/Core" -B "$SANITIZED" -G Ninja -DCMAKE_BUILD_TYPE=Debug -DTRANSOM_SANITIZE=ON -DTRANSOM_CLANG_TIDY=OFF
+cmake --build "$SANITIZED"
+ctest --test-dir "$SANITIZED" --output-on-failure

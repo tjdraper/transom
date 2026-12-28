@@ -117,6 +117,8 @@ Never name the user's other projects, computers, or anything else from `Plans/Lo
 
 The team ID and bundle ID prefix live only in a gitignored `.xcconfig`, with a template checked in. Never write them into the project file, a plist, or code.
 
+`Scripts/hooks` refuses a commit with a secret, a team ID, or a name to keep out in its files or message, once `git config core.hooksPath Scripts/hooks` has been run in the clone. It's a safety net that knows only common kinds of secrets, so still check by eye. It also refuses code this computer can test that hasn't passed `Scripts/build-and-test.sh`. Never get around it with `--no-verify`.
+
 ## What Transom Isn't
 
 Transom is an editor. It never gets a terminal, a Git client, AI chat, or a plugin store (§2). It shows Git's change marks in the gutter, and nothing more of Git.
@@ -172,7 +174,7 @@ Keys and secrets:
 
 Every build has zero warnings: compiler, SwiftLint, golangci-lint, `clang-tidy`, and `qmllint` alike. The app builds for macOS and iOS, TransomKit and the core for both, and the runner for macOS, with cgo allowed, and for Linux on x86_64 and arm64 with `CGO_ENABLED=0`.
 
-`Scripts/build-and-test.sh`, which A3 adds, runs every build, lint, and test the computer it runs on can, and fails on any warning. It uses its own derived data under `build/` and treats compiler warnings as errors, so a warning can't hide behind an incremental build. Run it before reporting work as complete, on a Mac and, when the work touches the core, the runner, or the Linux app, on Linux too.
+`Scripts/build-and-test.sh` runs every build, lint, and test the computer it runs on can, and fails on any warning. It uses its own derived data under `build/` and treats compiler warnings as errors, so a warning can't hide behind an incremental build. It skips a part whose files have already passed, unless given `--again`. Run it before reporting work as complete, on a Mac and, when the work touches the core, the runner, or the Linux app, on Linux too.
 
 The Xcode `BuildProject` MCP tool builds whichever scheme and destination Xcode currently has selected, and there is no reliable way to detect which platform that was. Don't rely on it; use the script or `xcodebuild` from the command line.
 
@@ -189,7 +191,8 @@ A clean build is not evidence that anything works. Launching the app and looking
 
 - `Core/` is a C++20 library that every app uses. It holds text, undo, highlighting, folding, indentation, and EditorConfig, and draws nothing. Keep AppKit, UIKit, Qt, and network code out of it.
 - Behavior that should be the same on every platform goes in the core, with its tests. A view only draws and passes on input.
-- `clang-format` and `clang-tidy` pass with no issues. A `NOLINT` comment names the check and says why.
+- `clang-format` and `clang-tidy` pass with no issues. Only a Linux computer runs them. A `NOLINT` comment names the check and says why.
+- Swift reads the public headers. It can't call a method named `begin` or `end`, or an operator the compiler derives from `<=>`, and a C++ exception that reaches it ends the app. `Core/SwiftTests/` calls the core from Swift.
 - Positions are never bare integers. The type says whether it counts bytes, UTF-16 units, or lines and columns, since Swift, Qt, and language servers each count differently.
 
 ## Go Conventions
@@ -248,4 +251,4 @@ Most of what the runner does happens while nobody is looking, so it records what
 
 ## Review Standard
 
-Before closing work, self-check against `Architecture/README.md` and `Architecture/ReviewChecklist.md`, once A3 has written them. Until then, check against this file.
+Before closing work, self-check against `Architecture/README.md` and `Architecture/ReviewChecklist.md`.

@@ -1,0 +1,36 @@
+{
+  "description": "Whether an app and a runner can work together, or which one to update. Each says the protocol version it speaks and the oldest it still understands.",
+  "current": { "version": 1, "oldest": 1 },
+  "cases": [
+    {
+      "name": "the same version",
+      "app": { "version": 1, "oldest": 1 },
+      "runner": { "version": 1, "oldest": 1 },
+      "agreement": "compatible"
+    },
+    {
+      "name": "a newer app that understands the runner",
+      "app": { "version": 4, "oldest": 2 },
+      "runner": { "version": 2, "oldest": 1 },
+      "agreement": "compatible"
+    },
+    {
+      "name": "a newer runner that understands the app",
+      "app": { "version": 2, "oldest": 1 },
+      "runner": { "version": 4, "oldest": 2 },
+      "agreement": "compatible"
+    },
+    {
+      "name": "a runner older than the app understands",
+      "app": { "version": 4, "oldest": 3 },
+      "runner": { "version": 2, "oldest": 1 },
+      "agreement": "updateRunner"
+    },
+    {
+      "name": "an app older than the runner understands",
+      "app": { "version": 2, "oldest": 1 },
+      "runner": { "version": 4, "oldest": 3 },
+      "agreement": "updateApp"
+    }
+  ]
+}

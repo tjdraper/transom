@@ -1,0 +1,11 @@
+// Copy this file to Signing.local.xcconfig in this folder and fill it in. Git ignores the copy.
+
+// Your Apple Developer team ID, shown under Membership details at developer.apple.com/account.
+DEVELOPMENT_TEAM =
+
+// The start of every bundle ID, such as com.example. The app's is <prefix>.Transom, and a Debug
+// build's is <prefix>.Transom.Debug.
+BUNDLE_ID_PREFIX =
+
+// Signs the Mac app with your team's certificate.
+CODE_SIGN_IDENTITY[sdk=macosx*] = Apple Development

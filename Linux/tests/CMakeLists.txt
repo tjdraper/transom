@@ -1,0 +1,12 @@
+function(transom_test name)
+    cmake_parse_arguments(TEST "" "" "SOURCES;LIBRARIES" ${ARGN})
+    qt_add_executable(${name} ${TEST_SOURCES})
+    target_compile_definitions(${name} PRIVATE FIXTURES="${PROJECT_SOURCE_DIR}/../Protocol/fixtures")
+    target_link_libraries(${name} PRIVATE Qt6::Test ${TEST_LIBRARIES})
+    transom_strict(${name})
+    add_test(NAME ${name} COMMAND ${name})
+    set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endfunction()
+
+transom_test(ProtocolVersionsTests SOURCES Protocol/ProtocolVersionsTests.cpp LIBRARIES TransomProtocol)
+transom_test(WindowTests SOURCES App/WindowTests.cpp LIBRARIES TransomApp TransomAppplugin)

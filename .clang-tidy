@@ -1,0 +1,47 @@
+# Core/ and Linux/ both use this file, which clang-tidy finds from the folders above each source.
+# It takes SwiftLint's place for C++. .clang-format handles line length and the order of includes.
+Checks: >
+  -*,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-narrowing-conversions,
+  -bugprone-throwing-static-initialization,
+  clang-analyzer-*,
+  -clang-analyzer-cplusplus.NewDeleteLeaks,
+  cppcoreguidelines-init-variables,
+  cppcoreguidelines-pro-type-member-init,
+  cppcoreguidelines-slicing,
+  misc-*,
+  -misc-include-cleaner,
+  -misc-non-private-member-variables-in-classes,
+  -misc-no-recursion,
+  -misc-use-anonymous-namespace,
+  -misc-use-internal-linkage,
+  -misc-const-correctness,
+  modernize-*,
+  -modernize-use-trailing-return-type,
+  -modernize-avoid-c-arrays,
+  -modernize-use-designated-initializers,
+  performance-*,
+  -performance-enum-size,
+  readability-*,
+  -readability-identifier-length,
+  -readability-function-cognitive-complexity,
+  -readability-magic-numbers,
+  -readability-implicit-bool-conversion,
+  -readability-convert-member-functions-to-static,
+  -readability-redundant-access-specifiers,
+  -readability-avoid-unconditional-preprocessor-if,
+  -readability-math-missing-parentheses,
+  -readability-redundant-member-init,
+  -readability-use-concise-preprocessor-directives,
+  -readability-trailing-comma,
+  readability-identifier-length
+WarningsAsErrors: '*'
+# Arch's Qt asks GCC for this flag, which Clang doesn't know.
+RemovedArgs: ['-mno-direct-extern-access']
+HeaderFilterRegex: '.*/(Core/(include|src|tests)|Linux/(src|tests))/.*'
+CheckOptions:
+  readability-identifier-length.IgnoredVariableNames: '^(x|y|z|id)$'
+  readability-identifier-length.IgnoredParameterNames: '^(x|y|z|id)$'
+  readability-identifier-length.MinimumLoopCounterNameLength: 1

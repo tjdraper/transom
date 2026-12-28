@@ -1,0 +1,49 @@
+#!/bin/bash
+#
+# Refuses a commit that adds a secret, a team ID, or a private name to this public repository, or
+# that changes code this computer can test and hasn't. commit-msg checks the message.
+#
+# It looks up the records Scripts/build-and-test.sh keeps, and never runs a test itself. Code only
+# another computer can test goes through with a note, and so does Markdown.
+#
+# Turn the hooks on once in each clone:
+#
+#   git config core.hooksPath Scripts/hooks
+
+set -euo pipefail
+
+cd "$(git rev-parse --show-toplevel)"
+Scripts/check-public.py staged
+
+# shellcheck source=Scripts/tested-code.sh
+source Scripts/tested-code.sh
+
+here=" $(tested_parts) "
+untested=()
+unstaged=
+for part in $all_parts; do
+    staged="$(code_hash "$part" staged)"
+    if git rev-parse --verify --quiet HEAD > /dev/null && [[ $staged == "$(code_hash "$part" HEAD)" ]]; then
+        continue
+    fi
+    if [[ $here != *" $part "* ]]; then
+        echo "note: this computer can't test $(part_title "$part"). Run Scripts/build-and-test.sh on one that can." >&2
+    elif ! has_record "$part" "$staged"; then
+        untested+=("$part")
+        [[ $staged == "$(code_hash "$part" worktree)" ]] || unstaged=1
+    fi
+done
+[[ ${#untested[@]} -gt 0 ]] || exit 0
+
+{
+    echo "error: this commit changes code that hasn't passed its tests:"
+    for part in "${untested[@]}"; do
+        echo "  $(part_title "$part")"
+    done
+    echo "Run Scripts/build-and-test.sh, then commit again."
+    # The tests run on the working tree, so a pass counts for what's staged only when the two match.
+    if [[ -n $unstaged ]]; then
+        echo "The working tree has changes there that aren't staged, and they'd be tested too. Stage them or set them aside first."
+    fi
+} >&2
+exit 1

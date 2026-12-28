@@ -1,0 +1,17 @@
+option(TRANSOM_CLANG_TIDY "Run clang-tidy on Transom's own sources as they compile" ON)
+option(TRANSOM_SANITIZE "Find memory errors and undefined behavior while the tests run" OFF)
+if(TRANSOM_CLANG_TIDY)
+    find_program(TRANSOM_CLANG_TIDY_EXECUTABLE clang-tidy REQUIRED)
+endif()
+
+# Applied to Transom's own targets only, so third-party code builds with its own flags.
+function(transom_strict target)
+    target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    if(TRANSOM_CLANG_TIDY)
+        set_target_properties(${target} PROPERTIES CXX_CLANG_TIDY "${TRANSOM_CLANG_TIDY_EXECUTABLE};--quiet")
+    endif()
+    if(TRANSOM_SANITIZE)
+        target_compile_options(${target} PRIVATE -fsanitize=address,undefined -fno-sanitize-recover=all)
+        target_link_options(${target} PRIVATE -fsanitize=address,undefined)
+    endif()
+endfunction()
