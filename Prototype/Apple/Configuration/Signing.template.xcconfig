@@ -1,0 +1,7 @@
+// Copy this file to Signing.local.xcconfig in this folder and fill it in. Git ignores the copy.
+
+// Your Apple Developer team ID, needed only to run on an iPhone or iPad.
+DEVELOPMENT_TEAM =
+
+// The start of the bundle ID, such as com.example.
+BUNDLE_ID_PREFIX =

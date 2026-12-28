@@ -1,0 +1,88 @@
+import CoreText
+import TransomCore
+
+#if os(macOS)
+import AppKit
+typealias PlatformFont = NSFont
+#else
+import UIKit
+typealias PlatformFont = UIFont
+#endif
+
+/// Colors from the plan's §10.
+struct EditorTheme: Equatable {
+    let isDark: Bool
+
+    var background: CGColor { hex(0xFAF9F5, 0x1F1F1E) }
+    var text: CGColor { hex(0x3D3929, 0xC9C7BC) }
+    var cursor: CGColor { hex(0xC96442, 0xD17455) }
+    var selection: CGColor { hex(0xC96442, 0xD17455, alpha: 0.22) }
+    var currentLine: CGColor { hex(0x3D3929, 0xC9C7BC, alpha: 0.05) }
+    var gray: CGColor { hex(0x83827D, 0x6B6963) }
+    var added: CGColor { hex(0x5A7A3F, 0xA8B97F) }
+    var modified: CGColor { hex(0xA66D1F, 0xE0A85C) }
+
+    func color(for style: transom.StyleId) -> CGColor {
+        switch style {
+        case .Keyword, .Tag: hex(0xC96442, 0xD17455)
+        case .String: hex(0x5A7A3F, 0xA8B97F)
+        case .Comment: gray
+        case .Number, .Constant: hex(0x8A4F70, 0xC49BB8)
+        case .Type, .Module: hex(0xA66D1F, 0xE0A85C)
+        case .Function: hex(0x3F7A6A, 0x86B5A6)
+        case .Property, .Variable: hex(0xB05730, 0xE8A08A)
+        default: text
+        }
+    }
+
+    private func hex(_ light: UInt32, _ dark: UInt32, alpha: CGFloat = 1) -> CGColor {
+        let value = isDark ? dark : light
+        return CGColor(
+            srgbRed: CGFloat(value >> 16 & 0xFF) / 255,
+            green: CGFloat(value >> 8 & 0xFF) / 255,
+            blue: CGFloat(value & 0xFF) / 255,
+            alpha: alpha
+        )
+    }
+}
+
+nonisolated struct EditorFont {
+    let font: CTFont
+    let cellWidth: CGFloat
+    let wideWidth: CGFloat
+    let rowHeight: CGFloat
+    let baseline: CGFloat
+    let paragraphStyle: CTParagraphStyle
+
+    static let tabColumns = 4
+
+    init(size: CGFloat) {
+        let font = PlatformFont.monospacedSystemFont(ofSize: size, weight: .regular) as CTFont
+        self.font = font
+        func width(_ string: String) -> CGFloat {
+            let attributes = [kCTFontAttributeName: font] as CFDictionary
+            let line = CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, string as CFString, attributes))
+            return CTLineGetTypographicBounds(line, nil, nil, nil)
+        }
+        cellWidth = width("0")
+        wideWidth = width("日")
+        let ascent = CTFontGetAscent(font)
+        let descent = CTFontGetDescent(font)
+        rowHeight = ceil((ascent + descent) * 1.25)
+        baseline = ((rowHeight - ascent - descent) / 2 + ascent).rounded()
+
+        var interval = cellWidth * CGFloat(Self.tabColumns)
+        var tabs = [] as CFArray
+        paragraphStyle = withUnsafePointer(to: &interval) { intervalPointer in
+            withUnsafePointer(to: &tabs) { tabsPointer in
+                let settings = [
+                    CTParagraphStyleSetting(
+                        spec: .defaultTabInterval, valueSize: MemoryLayout<CGFloat>.size, value: intervalPointer),
+                    CTParagraphStyleSetting(
+                        spec: .tabStops, valueSize: MemoryLayout<CFArray>.size, value: tabsPointer),
+                ]
+                return CTParagraphStyleCreate(settings, settings.count)
+            }
+        }
+    }
+}

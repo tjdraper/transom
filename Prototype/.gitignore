@@ -1,0 +1,7 @@
+/ThirdParty/
+/build/
+/.build/
+/.swiftpm/
+/Package.resolved
+xcuserdata/
+*.local.xcconfig
