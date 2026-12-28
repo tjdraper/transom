@@ -1,0 +1,15 @@
+# F3. Transom on iPhone
+
+**Phase F: iPad and iPhone** · UI, 2 sessions, TestFlight
+
+References like §3 point to [00-Info.md](00-Info.md).
+
+- **The file tree is the first screen,** and a file opens over it. Search and recent files are one tap away.
+- **The switcher in the title** lists open files.
+- **The row above the keyboard:** Tab, arrows, brackets, undo, and characters the language uses often.
+- **The status bar** shrinks to what fits: problems, line, and connection. The rest opens from it.
+- **The palette** opens from a button, since most commands have nowhere else to be on a phone.
+- **Wrapping** is on by default here.
+- **Swiping back** must not fight with selecting text or scrolling sideways.
+
+**Done when:** you can find a file, follow a definition, fix a bug, and save it, with one hand, on a phone connection.
