@@ -10,7 +10,7 @@ Check off a slice here when its "done when" is true.
 
 ### Phase A: Foundations
 
-- [ ] [A1. App icon](01-A1-AppIcon.md): UI, 1 session, needs you
+- [x] [A1. App icon](01-A1-AppIcon.md): UI, 1 session, needs you
 - [ ] [A2. The text view prototype](02-A2-TheTextViewPrototype.md): Engine, 4–6 sessions, needs you
 - [ ] [A3. The projects](03-A3-TheProjects.md): Engine, 1–2 sessions
 - [ ] [A4. The Transom protocol](04-A4-TheTransomProtocol.md): Engine, 2–3 sessions, needs you
