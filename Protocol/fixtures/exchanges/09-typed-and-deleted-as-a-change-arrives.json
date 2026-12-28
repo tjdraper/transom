@@ -1,0 +1,20 @@
+{
+  "description": "Someone types a letter, a change on disk arrives, and they delete the letter before it's sent. With nothing left to send, the client asks for what it ignored with an empty edit.",
+  "connections": {
+    "mac": {"transport": "local", "client": {"kind": "app", "version": "1.0", "platform": "macOS"}, "interactive": true}
+  },
+  "steps": [
+    {"on": "mac", "client": {"id": 1, "method": "hello", "params": {"protocol": {"version": 1, "oldest": 1}, "features": [], "client": {"kind": "app", "version": "1.0", "platform": "macOS"}, "interactive": true}}},
+    {"on": "mac", "runner": {"id": 1, "result": {"protocol": {"version": 1, "oldest": 1}, "features": [], "signedIn": true, "runner": {"name": "Desk", "version": "1.0", "platform": "linux"}}}},
+    {"on": "mac", "client": {"id": 2, "method": "document/open", "params": {"path": "/home/sam/shop/notes.txt"}}},
+    {"on": "mac", "runner": {"id": 2, "result": {"documentId": "doc_4", "version": 1, "size": 14, "lines": 4, "text": "one\ntwo\nthree\n", "state": {"path": "/home/sam/shop/notes.txt", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": false, "conflicts": []}}}},
+    {"on": "mac", "types": {"documentId": "doc_4", "changes": [{"start": 3, "end": 3, "text": "!"}]}},
+    {"disk": {"path": "/home/sam/shop/notes.txt", "text": "one\ntwo\nfour\n"}},
+    {"on": "mac", "runner": {"method": "document/changed", "params": {"documentId": "doc_4", "from": 1, "version": 2, "changes": [{"start": 8, "end": 13, "text": "four"}], "by": {"kind": "file"}, "state": {"path": "/home/sam/shop/notes.txt", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": false, "conflicts": []}}}},
+    {"on": "mac", "types": {"documentId": "doc_4", "changes": [{"start": 3, "end": 4, "text": ""}]}},
+    {"on": "mac", "shows": {"documentId": "doc_4", "text": "one\ntwo\nthree\n", "unsaved": false, "conflicts": []}},
+    {"on": "mac", "client": {"id": 3, "method": "document/edit", "params": {"documentId": "doc_4", "version": 1, "editId": {"$": "edit1"}, "changes": []}}},
+    {"on": "mac", "runner": {"id": 3, "result": {"version": 1, "state": {"path": "/home/sam/shop/notes.txt", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": false, "conflicts": []}, "merged": {"version": 2, "changes": [{"start": 8, "end": 13, "text": "four"}]}}}},
+    {"on": "mac", "shows": {"documentId": "doc_4", "text": "one\ntwo\nfour\n", "unsaved": false, "conflicts": []}}
+  ]
+}

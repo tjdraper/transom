@@ -1,0 +1,26 @@
+{
+  "description": "The command asks for a file to be shown while no app is running, starts the app, and asks again. Of two windows' apps, the first to take it shows it.",
+  "connections": {
+    "command": {"transport": "local", "client": {"kind": "command", "version": "1.0", "platform": "linux"}, "interactive": true},
+    "app": {"transport": "local", "client": {"kind": "app", "version": "1.0", "platform": "linux"}, "interactive": true},
+    "other": {"transport": "local", "client": {"kind": "app", "version": "1.0", "platform": "linux"}, "interactive": true}
+  },
+  "steps": [
+    {"on": "command", "client": {"id": 1, "method": "hello", "params": {"protocol": {"version": 1, "oldest": 1}, "features": [], "client": {"kind": "command", "version": "1.0", "platform": "linux"}, "interactive": true}}},
+    {"on": "command", "runner": {"id": 1, "result": {"protocol": {"version": 1, "oldest": 1}, "features": [], "signedIn": true, "runner": {"name": "Desk", "version": "1.0", "platform": "linux"}}}},
+    {"on": "command", "client": {"id": 2, "method": "open/request", "params": {"path": "/home/sam/shop/a.php", "line": 42, "column": 7}}},
+    {"on": "command", "runner": {"id": 2, "error": {"code": 1013, "message": "No app is connected."}}},
+    {"on": "command", "client": {"id": 3, "method": "open/request", "params": {"path": "/home/sam/shop/a.php", "line": 42, "column": 7, "waitForApp": true}}},
+    {"on": "app", "client": {"id": 1, "method": "hello", "params": {"protocol": {"version": 1, "oldest": 1}, "features": [], "client": {"kind": "app", "version": "1.0", "platform": "linux"}, "interactive": true}}},
+    {"on": "app", "runner": {"id": 1, "result": {"protocol": {"version": 1, "oldest": 1}, "features": [], "signedIn": true, "runner": {"name": "Desk", "version": "1.0", "platform": "linux"}}}},
+    {"on": "app", "runner": {"method": "open/requested", "params": {"requestId": "o_1", "path": "/home/sam/shop/a.php", "line": 42, "column": 7}}},
+    {"on": "other", "client": {"id": 1, "method": "hello", "params": {"protocol": {"version": 1, "oldest": 1}, "features": [], "client": {"kind": "app", "version": "1.0", "platform": "linux"}, "interactive": true}}},
+    {"on": "other", "runner": {"id": 1, "result": {"protocol": {"version": 1, "oldest": 1}, "features": [], "signedIn": true, "runner": {"name": "Desk", "version": "1.0", "platform": "linux"}}}},
+    {"on": "other", "runner": {"method": "open/requested", "params": {"requestId": "o_1", "path": "/home/sam/shop/a.php", "line": 42, "column": 7}}},
+    {"on": "app", "client": {"id": 2, "method": "open/take", "params": {"requestId": "o_1"}}},
+    {"on": "app", "runner": {"id": 2, "result": {}}},
+    {"on": "command", "runner": {"id": 3, "result": {}}},
+    {"on": "other", "client": {"id": 2, "method": "open/take", "params": {"requestId": "o_1"}}},
+    {"on": "other", "runner": {"id": 2, "error": {"code": 1012, "message": "Another app took it."}}}
+  ]
+}

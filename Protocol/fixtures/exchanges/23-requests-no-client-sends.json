@@ -1,0 +1,20 @@
+{
+  "description": "What the runner answers to requests that a proper client never makes, and to its own failure.",
+  "connections": {
+    "mac": {"transport": "local", "client": {"kind": "app", "version": "1.0", "platform": "macOS"}, "interactive": true}
+  },
+  "steps": [
+    {"on": "mac", "client": {"id": 1, "method": "hello", "params": {"protocol": {"version": 1, "oldest": 1}, "features": [], "client": {"kind": "app", "version": "1.0", "platform": "macOS"}, "interactive": true}}},
+    {"on": "mac", "runner": {"id": 1, "result": {"protocol": {"version": 1, "oldest": 1}, "features": [], "signedIn": true, "runner": {"name": "Desk", "version": "1.0", "platform": "linux"}}}},
+    {"on": "mac", "client": {"id": 2, "method": "made/up", "params": {}}, "malformed": true},
+    {"on": "mac", "runner": {"id": 2, "error": {"code": -32601, "message": "There's no such request."}}},
+    {"on": "mac", "client": {"id": 3, "method": "document/open", "params": {}}, "malformed": true},
+    {"on": "mac", "runner": {"id": 3, "error": {"code": -32602, "message": "The parameters aren't right."}}},
+    {"on": "mac", "client": {"id": 4, "method": "document/edit", "params": {"documentId": "doc_4", "version": 1, "editId": "e_1", "changes": [{"start": 4, "end": 4, "text": "x"}]}}, "malformed": true},
+    {"on": "mac", "runner": {"id": 4, "error": {"code": -32602, "message": "The parameters aren't right."}}},
+    {"on": "mac", "client": {"id": 5, "method": "projects/list", "params": []}, "malformed": true},
+    {"on": "mac", "runner": {"id": 5, "error": {"code": -32600, "message": "That isn't a request."}}},
+    {"on": "mac", "client": {"id": 6, "method": "projects/list", "params": {}}, "malformed": true},
+    {"on": "mac", "runner": {"id": 6, "error": {"code": -32603, "message": "The runner failed."}}}
+  ]
+}

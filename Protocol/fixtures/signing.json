@@ -1,0 +1,14 @@
+{
+  "description": "What a device signs, and whether the runner accepts a signature by the public key. The key was made for this file and is used nowhere else.",
+  "publicKey": "BGVkPf4FaaXdq+jnoCWCvG8DBPXEEnaofNqHWbn7P/FGaDMXbxy+7uXH23gyZZve2YtVTLJV6LgKYzBgHbnY514=",
+  "publicKeyHash": "/O58lqNhmU/NFalZTfD0g1BtgZI6KO1T/qm79vbmFQI=",
+  "signed": "transom-sign-in-v1\nl0ykiOtsapzGz0pZGGAK9j2WqlAuwZl2KgXMW5RamKo=\nd_ipad\nAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+  "cases": [
+    {"name": "the right one", "keyHash": "l0ykiOtsapzGz0pZGGAK9j2WqlAuwZl2KgXMW5RamKo=", "deviceId": "d_ipad", "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=", "signature": "MEUCIQC8m9RpmURoR0ZIv9WY+kBKzwLtMZaweuVopbDrGgk8hgIgOWiIGt8bgQrPPG3PJrR2hKKjrdw3m7/ZG4NVw+0HDaA=", "accepted": true},
+    {"name": "another nonce", "keyHash": "l0ykiOtsapzGz0pZGGAK9j2WqlAuwZl2KgXMW5RamKo=", "deviceId": "d_ipad", "nonce": "l0ykiOtsapzGz0pZGGAK9j2WqlAuwZl2KgXMW5RamKo=", "signature": "MEUCIQC8m9RpmURoR0ZIv9WY+kBKzwLtMZaweuVopbDrGgk8hgIgOWiIGt8bgQrPPG3PJrR2hKKjrdw3m7/ZG4NVw+0HDaA=", "accepted": false},
+    {"name": "another runner", "keyHash": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=", "deviceId": "d_ipad", "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=", "signature": "MEUCIQC8m9RpmURoR0ZIv9WY+kBKzwLtMZaweuVopbDrGgk8hgIgOWiIGt8bgQrPPG3PJrR2hKKjrdw3m7/ZG4NVw+0HDaA=", "accepted": false},
+    {"name": "another device", "keyHash": "l0ykiOtsapzGz0pZGGAK9j2WqlAuwZl2KgXMW5RamKo=", "deviceId": "d_other", "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=", "signature": "MEUCIQC8m9RpmURoR0ZIv9WY+kBKzwLtMZaweuVopbDrGgk8hgIgOWiIGt8bgQrPPG3PJrR2hKKjrdw3m7/ZG4NVw+0HDaA=", "accepted": false},
+    {"name": "a changed signature", "keyHash": "l0ykiOtsapzGz0pZGGAK9j2WqlAuwZl2KgXMW5RamKo=", "deviceId": "d_ipad", "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=", "signature": "MEUCIQC8m9RpmURoR0ZIv9WY+kBKzwLtMZaweuVopbDrGgk8hgIgOWiIGt8bgQrPPG3PJrR2hKKjrdw3m7/ZG4NVw+0HDaE=", "accepted": false},
+    {"name": "no signature", "keyHash": "l0ykiOtsapzGz0pZGGAK9j2WqlAuwZl2KgXMW5RamKo=", "deviceId": "d_ipad", "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=", "signature": "", "accepted": false}
+  ]
+}

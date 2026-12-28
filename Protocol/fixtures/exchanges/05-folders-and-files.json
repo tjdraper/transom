@@ -1,0 +1,37 @@
+{
+  "description": "The Mac app lists and follows folders, and creates, moves, copies, deletes, and reads files. Nothing that's there is ever replaced, and deleting for good is asked about first.",
+  "connections": {
+    "mac": {"transport": "local", "client": {"kind": "app", "version": "1.0", "platform": "macOS"}, "interactive": true}
+  },
+  "steps": [
+    {"on": "mac", "client": {"id": 1, "method": "hello", "params": {"protocol": {"version": 1, "oldest": 1}, "features": [], "client": {"kind": "app", "version": "1.0", "platform": "macOS"}, "interactive": true}}},
+    {"on": "mac", "runner": {"id": 1, "result": {"protocol": {"version": 1, "oldest": 1}, "features": [], "signedIn": true, "runner": {"name": "Desk", "version": "1.0", "platform": "linux"}}}},
+    {"on": "mac", "client": {"id": 2, "method": "folders/list", "params": {"folders": [{"path": "/home/sam/shop"}, {"path": "/home/sam/shop/src", "revision": "r_80"}, {"path": "/root"}], "follow": true}}},
+    {"on": "mac", "runner": {"id": 2, "result": {"folders": [{"path": "/home/sam/shop", "revision": "r_81", "entries": [{"name": "notes.txt", "kind": "file", "ignored": false}, {"name": "src", "kind": "folder", "ignored": false}, {"name": "vendor", "kind": "folder", "ignored": true}, {"name": "latest", "kind": "folder", "ignored": false, "link": true}, {"name": "caf�.txt", "kind": "file", "ignored": false, "unusable": true}]}, {"path": "/home/sam/shop/src", "revision": "r_80", "unchanged": true, "notWatched": {"reason": "tooMany", "setting": "fs.inotify.max_user_watches"}}, {"path": "/root", "error": {"code": 1020, "message": "The folder can't be read.", "data": {"reason": "denied"}}}]}}},
+    {"on": "mac", "client": {"id": 3, "method": "files/create", "params": {"path": "/home/sam/shop/src/Cart.php", "kind": "file"}}},
+    {"on": "mac", "runner": {"id": 3, "result": {}}},
+    {"on": "mac", "runner": {"method": "folders/changed", "params": {"paths": ["/home/sam/shop/src"]}}},
+    {"on": "mac", "client": {"id": 4, "method": "folders/list", "params": {"folders": [{"path": "/home/sam/shop/src", "revision": "r_80"}], "follow": true}}},
+    {"on": "mac", "runner": {"id": 4, "result": {"folders": [{"path": "/home/sam/shop/src", "revision": "r_82", "entries": [{"name": "Cart.php", "kind": "file", "ignored": false}]}]}}},
+    {"on": "mac", "client": {"id": 5, "method": "files/create", "params": {"path": "/home/sam/shop/src/Cart.php", "kind": "file"}}},
+    {"on": "mac", "runner": {"id": 5, "error": {"code": 1022, "message": "Something is already there."}}},
+    {"on": "mac", "client": {"id": 6, "method": "files/move", "params": {"from": "/home/sam/shop/src/Cart.php", "to": "/home/sam/shop/src/Basket.php"}}},
+    {"on": "mac", "runner": {"id": 6, "result": {}}},
+    {"on": "mac", "client": {"id": 7, "method": "files/duplicate", "params": {"from": "/home/sam/shop/src/Basket.php", "to": "/home/sam/shop/src/Basket copy.php"}}},
+    {"on": "mac", "runner": {"id": 7, "result": {}}},
+    {"on": "mac", "client": {"id": 8, "method": "files/duplicate", "params": {"from": "/home/sam/shop/src/Basket.php", "to": "/usr/Basket.php"}}},
+    {"on": "mac", "runner": {"id": 8, "error": {"code": 1024, "message": "The file couldn't be written.", "data": {"reason": "denied"}}}},
+    {"on": "mac", "client": {"id": 9, "method": "files/delete", "params": {"paths": ["/home/sam/shop/src/Basket copy.php"]}}},
+    {"on": "mac", "runner": {"id": 9, "error": {"code": 1023, "message": "This computer has no trash."}}},
+    {"on": "mac", "client": {"id": 10, "method": "files/delete", "params": {"paths": ["/home/sam/shop/src/Basket copy.php", "/home/sam/shop/src/gone.php"], "permanently": true}}},
+    {"on": "mac", "runner": {"id": 10, "result": {"files": [{"path": "/home/sam/shop/src/Basket copy.php"}, {"path": "/home/sam/shop/src/gone.php", "error": {"code": 1011, "message": "There's no such file.", "data": {"kind": "path"}}}]}}},
+    {"on": "mac", "client": {"id": 11, "method": "folders/unfollow", "params": {"paths": ["/home/sam/shop/src"]}}},
+    {"on": "mac", "runner": {"id": 11, "result": {}}},
+    {"on": "mac", "client": {"id": 12, "method": "files/read", "params": {"path": "/home/sam/shop/logo.png", "offset": 0, "length": 4}}},
+    {"on": "mac", "runner": {"id": 12, "result": {"data": "iVBORw==", "size": 8, "revision": "r_90"}}},
+    {"on": "mac", "client": {"id": 13, "method": "files/read", "params": {"path": "/home/sam/shop/logo.png", "offset": 4, "length": 4, "revision": "r_90"}}},
+    {"on": "mac", "runner": {"id": 13, "error": {"code": 1030, "message": "The file has changed."}}},
+    {"on": "mac", "client": {"id": 14, "method": "files/read", "params": {"path": "/Users/sam/Documents/a.png", "offset": 0, "length": 4}}},
+    {"on": "mac", "runner": {"id": 14, "error": {"code": 1020, "message": "macOS is keeping the runner out of this folder.", "data": {"reason": "needsAccess", "folder": "/Users/sam/Documents", "setting": "Privacy & Security > Files and Folders"}}}}
+  ]
+}

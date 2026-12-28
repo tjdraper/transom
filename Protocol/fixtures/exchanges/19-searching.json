@@ -1,0 +1,21 @@
+{
+  "description": "Files are found by name, and text as it's searched for. One search is cancelled, and one has a bad pattern.",
+  "connections": {
+    "mac": {"transport": "local", "client": {"kind": "app", "version": "1.0", "platform": "macOS"}, "interactive": true}
+  },
+  "steps": [
+    {"on": "mac", "client": {"id": 1, "method": "hello", "params": {"protocol": {"version": 1, "oldest": 1}, "features": [], "client": {"kind": "app", "version": "1.0", "platform": "macOS"}, "interactive": true}}},
+    {"on": "mac", "runner": {"id": 1, "result": {"protocol": {"version": 1, "oldest": 1}, "features": [], "signedIn": true, "runner": {"name": "Desk", "version": "1.0", "platform": "linux"}}}},
+    {"on": "mac", "client": {"id": 2, "method": "search/files", "params": {"projectId": "p_1", "query": "cart", "limit": 50, "includeIgnored": false}}},
+    {"on": "mac", "runner": {"id": 2, "result": {"files": [{"path": "/home/sam/shop/src/Cart.php", "matched": [{"start": 19, "end": 23}]}]}}},
+    {"on": "mac", "client": {"id": 3, "method": "search/text", "params": {"projectId": "p_1", "query": "total", "matchCase": false, "wholeWords": true, "regex": false, "include": ["*.php"], "exclude": [], "includeIgnored": false, "limit": 1000, "replacement": "sum"}}},
+    {"on": "mac", "runner": {"method": "search/found", "params": {"id": 3, "files": [{"path": "/home/sam/shop/src/Cart.php", "revision": "r_90", "matches": [{"start": 210, "end": 215, "line": 11, "lineStart": 200, "text": "   $this->total = 0;", "replacement": "sum"}]}]}}},
+    {"on": "mac", "runner": {"method": "search/found", "params": {"id": 3, "files": [{"path": "/home/sam/shop/a.php", "documentId": "doc_1", "version": 3, "matches": [{"start": 0, "end": 5, "line": 0, "lineStart": 0, "text": "total", "replacement": "sum"}]}]}}},
+    {"on": "mac", "runner": {"id": 3, "result": {"files": 2, "matches": 2, "limited": false}}},
+    {"on": "mac", "client": {"id": 4, "method": "search/text", "params": {"projectId": "p_1", "query": "t", "matchCase": false, "wholeWords": true, "regex": false, "include": ["*.php"], "exclude": [], "includeIgnored": false, "limit": 1000}}},
+    {"on": "mac", "client": {"method": "cancel", "params": {"id": 4}}},
+    {"on": "mac", "runner": {"id": 4, "error": {"code": 1010, "message": "The search was cancelled."}}},
+    {"on": "mac", "client": {"id": 5, "method": "search/text", "params": {"projectId": "p_1", "query": "(", "matchCase": false, "wholeWords": true, "regex": true, "include": ["*.php"], "exclude": [], "includeIgnored": false, "limit": 1000}}},
+    {"on": "mac", "runner": {"id": 5, "error": {"code": 1040, "message": "The pattern isn't valid."}}}
+  ]
+}

@@ -1,7 +1,24 @@
 # The protocol's client. A library of its own, since the tests use it without the app.
-qt_add_library(TransomProtocol STATIC Protocol/ProtocolVersions.cpp Protocol/ProtocolVersions.h)
+qt_add_library(TransomProtocol STATIC
+    Protocol/ChangeSplitting.cpp Protocol/ChangeSplitting.h
+    Protocol/ConnectionMessages.cpp Protocol/ConnectionMessages.h
+    Protocol/DocumentMessages.cpp Protocol/DocumentMessages.h
+    Protocol/DocumentState.cpp Protocol/DocumentState.h
+    Protocol/JsonFields.cpp Protocol/JsonFields.h
+    Protocol/KeptEdits.cpp Protocol/KeptEdits.h
+    Protocol/MessageEnvelope.cpp Protocol/MessageEnvelope.h
+    Protocol/MessageFraming.cpp Protocol/MessageFraming.h
+    Protocol/OpenDocument.cpp Protocol/OpenDocument.h
+    Protocol/PairingCode.cpp Protocol/PairingCode.h
+    Protocol/ProtocolError.cpp Protocol/ProtocolError.h
+    Protocol/ProtocolVersions.cpp Protocol/ProtocolVersions.h
+    Protocol/RunnerSession.cpp Protocol/RunnerSession.h
+    Protocol/SignInProof.cpp Protocol/SignInProof.h
+    Protocol/StrictJson.cpp Protocol/StrictJson.h
+    Protocol/TextChanges.cpp Protocol/TextChanges.h
+)
 target_include_directories(TransomProtocol PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(TransomProtocol PUBLIC Qt6::Core)
+target_link_libraries(TransomProtocol PUBLIC TransomCore Qt6::Core)
 transom_strict(TransomProtocol)
 
 qt_add_library(TransomApp STATIC)

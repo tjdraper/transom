@@ -5,7 +5,7 @@
 References like §3 point to [00-Info.md](00-Info.md).
 
 - **The runner's copy** of each open file, with its version, unsaved edits, encoding, and line endings.
-- **Unsaved edits on disk,** in the runner's data folder and readable only by you, written shortly after typing stops. A file can have them without being open in a tab.
+- **Unsaved edits on disk,** in the runner's data folder and readable only by you, flushed to disk before each edit is answered ([spec](../../Protocol/spec.md) §9). Measure what that costs, on a Mac above all. A file can have them without being open in a tab.
 - **Changes from other programs** follow §5: reload, merge, or report a conflict. Merging is by line, against the last version both sides shared.
 - **Two connected devices with the same file open** see each other's edits as they're made. This is one person moving between devices, so there are no shared cursors.
 - **A device that comes back with edits made while disconnected** is treated as a change from another program: merged when the lines differ, and a conflict when they don't. The latest never silently wins.

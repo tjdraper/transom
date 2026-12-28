@@ -1,0 +1,26 @@
+{
+  "description": "Lists of changes made to a text one after another. Joining the lists into one, and making that, gives the same result. A refused list doesn't fit the text.",
+  "cases": [
+    {"name": "nothing", "text": "abc", "steps": [[]], "result": "abc"},
+    {"name": "two changes, both counted before either is made", "text": "one two", "steps": [[{"start": 0, "end": 3, "text": "1"}, {"start": 4, "end": 7, "text": "2"}]], "result": "1 2"},
+    {"name": "two insertions in one place, in order", "text": "ab", "steps": [[{"start": 1, "end": 1, "text": "x"}, {"start": 1, "end": 1, "text": "y"}]], "result": "axyb"},
+    {"name": "changes that touch", "text": "abcd", "steps": [[{"start": 0, "end": 2, "text": "x"}, {"start": 2, "end": 4, "text": "y"}]], "result": "xy"},
+    {"name": "at the very end", "text": "ab", "steps": [[{"start": 2, "end": 2, "text": "c"}]], "result": "abc"},
+    {"name": "typing on", "text": "ab", "steps": [[{"start": 1, "end": 1, "text": "x"}], [{"start": 2, "end": 2, "text": "y"}], [{"start": 3, "end": 3, "text": "z"}]], "result": "axyzb"},
+    {"name": "typing, then deleting it", "text": "ab", "steps": [[{"start": 1, "end": 1, "text": "x"}], [{"start": 1, "end": 2, "text": ""}]], "result": "ab"},
+    {"name": "typing before what was typed", "text": "ab", "steps": [[{"start": 1, "end": 1, "text": "y"}], [{"start": 1, "end": 1, "text": "x"}]], "result": "axyb"},
+    {"name": "replacing across an earlier change and what's around it", "text": "abcdef", "steps": [[{"start": 2, "end": 4, "text": "X"}], [{"start": 1, "end": 4, "text": "-"}]], "result": "a-f"},
+    {"name": "inside an earlier change", "text": "ab", "steps": [[{"start": 1, "end": 1, "text": "xyz"}], [{"start": 2, "end": 3, "text": "-"}]], "result": "ax-zb"},
+    {"name": "across two earlier changes", "text": "abcdefgh", "steps": [[{"start": 1, "end": 2, "text": "XX"}, {"start": 5, "end": 6, "text": "YY"}], [{"start": 2, "end": 8, "text": "-"}]], "result": "aX-gh"},
+    {"name": "after earlier changes", "text": "abcdef", "steps": [[{"start": 0, "end": 1, "text": "XYZ"}, {"start": 2, "end": 3, "text": ""}], [{"start": 5, "end": 6, "text": "!"}]], "result": "XYZbd!f"},
+    {"name": "before earlier changes", "text": "abcdef", "steps": [[{"start": 4, "end": 5, "text": "X"}], [{"start": 0, "end": 1, "text": ""}]], "result": "bcdXf"},
+    {"name": "several at once over several", "text": "abcdefgh", "steps": [[{"start": 1, "end": 2, "text": "1"}, {"start": 3, "end": 4, "text": "22"}, {"start": 6, "end": 6, "text": "3"}], [{"start": 0, "end": 2, "text": "-"}, {"start": 4, "end": 5, "text": ""}, {"start": 7, "end": 9, "text": "="}]], "result": "-c2ef=h"},
+    {"name": "letters of several bytes", "text": "é😀e", "steps": [[{"start": 2, "end": 6, "text": "é"}], [{"start": 4, "end": 5, "text": "😀"}]], "result": "éé😀"},
+    {"name": "\\r\\n split", "text": "a\r\nb", "steps": [[{"start": 2, "end": 2, "text": "x"}]], "result": "a\rx\nb"},
+    {"name": "inside a letter", "text": "é", "steps": [[{"start": 1, "end": 1, "text": "x"}]], "refused": true},
+    {"name": "past the end", "text": "ab", "steps": [[{"start": 0, "end": 3, "text": ""}]], "refused": true},
+    {"name": "out of order", "text": "abcd", "steps": [[{"start": 2, "end": 3, "text": ""}, {"start": 0, "end": 1, "text": ""}]], "refused": true},
+    {"name": "overlapping", "text": "abcd", "steps": [[{"start": 0, "end": 2, "text": ""}, {"start": 1, "end": 3, "text": ""}]], "refused": true},
+    {"name": "ending before it starts", "text": "abcd", "steps": [[{"start": 2, "end": 1, "text": ""}]], "refused": true}
+  ]
+}

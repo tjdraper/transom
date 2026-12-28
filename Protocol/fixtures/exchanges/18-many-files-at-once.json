@@ -1,0 +1,22 @@
+{
+  "description": "Replace in Files changes two files, one of them open, and is undone as one step. A second try is refused whole, since one file changed after its preview.",
+  "connections": {
+    "mac": {"transport": "local", "client": {"kind": "app", "version": "1.0", "platform": "macOS"}, "interactive": true}
+  },
+  "steps": [
+    {"on": "mac", "client": {"id": 1, "method": "hello", "params": {"protocol": {"version": 1, "oldest": 1}, "features": [], "client": {"kind": "app", "version": "1.0", "platform": "macOS"}, "interactive": true}}},
+    {"on": "mac", "runner": {"id": 1, "result": {"protocol": {"version": 1, "oldest": 1}, "features": [], "signedIn": true, "runner": {"name": "Desk", "version": "1.0", "platform": "linux"}}}},
+    {"on": "mac", "client": {"id": 2, "method": "document/open", "params": {"path": "/home/sam/shop/a.php"}}},
+    {"on": "mac", "runner": {"id": 2, "result": {"documentId": "doc_1", "version": 1, "size": 6, "lines": 2, "text": "total\n", "state": {"path": "/home/sam/shop/a.php", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": false, "conflicts": []}}}},
+    {"on": "mac", "client": {"id": 3, "method": "documents/changeTogether", "params": {"groupId": {"$": "group1"}, "files": [{"path": "/home/sam/shop/a.php", "documentId": "doc_1", "version": 1, "changes": [{"start": 0, "end": 5, "text": "sum"}]}, {"path": "/home/sam/shop/b.php", "revision": "r_5", "changes": [{"start": 2, "end": 7, "text": "sum"}]}], "save": true}}},
+    {"on": "mac", "runner": {"id": 3, "result": {"files": [{"path": "/home/sam/shop/a.php", "documentId": "doc_1", "version": 2, "state": {"path": "/home/sam/shop/a.php", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": false, "conflicts": []}}, {"path": "/home/sam/shop/b.php", "documentId": "doc_2", "version": 2, "state": {"path": "/home/sam/shop/b.php", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": false, "conflicts": []}}]}}},
+    {"on": "mac", "runner": {"method": "document/changed", "params": {"documentId": "doc_1", "from": 1, "version": 2, "changes": [{"start": 0, "end": 5, "text": "sum"}], "by": {"kind": "command"}, "state": {"path": "/home/sam/shop/a.php", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": false, "conflicts": []}}}},
+    {"on": "mac", "shows": {"documentId": "doc_1", "text": "sum\n", "unsaved": false, "conflicts": []}},
+    {"on": "mac", "client": {"id": 4, "method": "documents/undoTogether", "params": {"groupId": {"$": "group1"}}}},
+    {"on": "mac", "runner": {"id": 4, "result": {"files": [{"path": "/home/sam/shop/a.php", "documentId": "doc_1", "version": 3, "state": {"path": "/home/sam/shop/a.php", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": false, "conflicts": []}}, {"path": "/home/sam/shop/b.php", "documentId": "doc_2", "version": 3, "state": {"path": "/home/sam/shop/b.php", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": false, "conflicts": []}}]}}},
+    {"on": "mac", "runner": {"method": "document/changed", "params": {"documentId": "doc_1", "from": 2, "version": 3, "changes": [{"start": 0, "end": 3, "text": "total"}], "by": {"kind": "command"}, "state": {"path": "/home/sam/shop/a.php", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": false, "conflicts": []}}}},
+    {"on": "mac", "shows": {"documentId": "doc_1", "text": "total\n", "unsaved": false, "conflicts": []}},
+    {"on": "mac", "client": {"id": 5, "method": "documents/changeTogether", "params": {"groupId": {"$": "group2"}, "files": [{"path": "/home/sam/shop/b.php", "revision": "r_5", "changes": [{"start": 2, "end": 7, "text": "sum"}]}], "save": false}}},
+    {"on": "mac", "runner": {"id": 5, "error": {"code": 1030, "message": "Some files have changed.", "data": {"paths": ["/home/sam/shop/b.php"]}}}}
+  ]
+}

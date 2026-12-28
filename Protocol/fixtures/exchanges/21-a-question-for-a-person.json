@@ -1,0 +1,28 @@
+{
+  "description": "Two devices are asked the same question, and the first answer counts. The command, run by a script, isn't asked, and can't answer.",
+  "connections": {
+    "mac": {"transport": "local", "client": {"kind": "app", "version": "1.0", "platform": "macOS"}, "interactive": true},
+    "ipad": {"transport": "tls", "client": {"kind": "app", "version": "1.0", "platform": "iPadOS"}, "interactive": true, "keyHash": "l0ykiOtsapzGz0pZGGAK9j2WqlAuwZl2KgXMW5RamKo=", "deviceId": "d_ipad"},
+    "script": {"transport": "local", "client": {"kind": "command", "version": "1.0", "platform": "linux"}, "interactive": false}
+  },
+  "steps": [
+    {"on": "mac", "client": {"id": 1, "method": "hello", "params": {"protocol": {"version": 1, "oldest": 1}, "features": [], "client": {"kind": "app", "version": "1.0", "platform": "macOS"}, "interactive": true}}},
+    {"on": "mac", "runner": {"id": 1, "result": {"protocol": {"version": 1, "oldest": 1}, "features": [], "signedIn": true, "runner": {"name": "Desk", "version": "1.0", "platform": "linux"}}}},
+    {"on": "ipad", "client": {"id": 1, "method": "hello", "params": {"protocol": {"version": 1, "oldest": 1}, "features": [], "client": {"kind": "app", "version": "1.0", "platform": "iPadOS"}, "interactive": true}}},
+    {"on": "ipad", "runner": {"id": 1, "result": {"protocol": {"version": 1, "oldest": 1}, "features": [], "signedIn": false, "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="}}},
+    {"on": "ipad", "client": {"id": 2, "method": "auth/signIn", "params": {"deviceId": "d_ipad", "signature": {"$": "signature1"}}}},
+    {"on": "ipad", "runner": {"id": 2, "result": {"runner": {"name": "Desk", "version": "1.0", "platform": "linux"}}}},
+    {"on": "script", "client": {"id": 1, "method": "hello", "params": {"protocol": {"version": 1, "oldest": 1}, "features": [], "client": {"kind": "command", "version": "1.0", "platform": "linux"}, "interactive": false}}},
+    {"on": "script", "runner": {"id": 1, "result": {"protocol": {"version": 1, "oldest": 1}, "features": [], "signedIn": true, "runner": {"name": "Desk", "version": "1.0", "platform": "linux"}}}},
+    {"on": "mac", "runner": {"method": "question/asked", "params": {"questionId": "q_3", "kind": "made-up", "projectId": "p_1", "title": "Trust this project?", "text": "Its tools can run programs.", "about": {}, "options": [{"optionId": "trust", "label": "Trust"}, {"optionId": "no", "label": "Don't Trust"}]}}},
+    {"on": "ipad", "runner": {"method": "question/asked", "params": {"questionId": "q_3", "kind": "made-up", "projectId": "p_1", "title": "Trust this project?", "text": "Its tools can run programs.", "about": {}, "options": [{"optionId": "trust", "label": "Trust"}, {"optionId": "no", "label": "Don't Trust"}]}}},
+    {"on": "script", "client": {"id": 2, "method": "question/answer", "params": {"questionId": "q_3", "optionId": "trust", "byPerson": true}}},
+    {"on": "script", "runner": {"id": 2, "error": {"code": 1005, "message": "A person has to choose this."}}},
+    {"on": "mac", "client": {"id": 2, "method": "question/answer", "params": {"questionId": "q_3", "optionId": "no", "byPerson": true}}},
+    {"on": "ipad", "client": {"id": 3, "method": "question/answer", "params": {"questionId": "q_3", "optionId": "trust", "byPerson": true}}},
+    {"on": "mac", "runner": {"id": 2, "result": {}}},
+    {"on": "ipad", "runner": {"id": 3, "error": {"code": 1012, "message": "Another device answered first."}}},
+    {"on": "mac", "runner": {"method": "question/closed", "params": {"questionId": "q_3"}}},
+    {"on": "ipad", "runner": {"method": "question/closed", "params": {"questionId": "q_3"}}}
+  ]
+}

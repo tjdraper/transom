@@ -1,0 +1,37 @@
+{
+  "description": "One person has the same file open on a Mac and an iPad. Each shows what's typed on the other. What's typed while an edit is unanswered goes in the next one.",
+  "connections": {
+    "mac": {"transport": "local", "client": {"kind": "app", "version": "1.0", "platform": "macOS"}, "interactive": true},
+    "ipad": {"transport": "tls", "client": {"kind": "app", "version": "1.0", "platform": "iPadOS"}, "interactive": true, "keyHash": "l0ykiOtsapzGz0pZGGAK9j2WqlAuwZl2KgXMW5RamKo=", "deviceId": "d_ipad"}
+  },
+  "steps": [
+    {"on": "mac", "client": {"id": 1, "method": "hello", "params": {"protocol": {"version": 1, "oldest": 1}, "features": [], "client": {"kind": "app", "version": "1.0", "platform": "macOS"}, "interactive": true}}},
+    {"on": "mac", "runner": {"id": 1, "result": {"protocol": {"version": 1, "oldest": 1}, "features": [], "signedIn": true, "runner": {"name": "Desk", "version": "1.0", "platform": "linux"}}}},
+    {"on": "ipad", "client": {"id": 1, "method": "hello", "params": {"protocol": {"version": 1, "oldest": 1}, "features": [], "client": {"kind": "app", "version": "1.0", "platform": "iPadOS"}, "interactive": true}}},
+    {"on": "ipad", "runner": {"id": 1, "result": {"protocol": {"version": 1, "oldest": 1}, "features": [], "signedIn": false, "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="}}},
+    {"on": "ipad", "client": {"id": 2, "method": "auth/signIn", "params": {"deviceId": "d_ipad", "signature": {"$": "signature1"}}}},
+    {"on": "ipad", "runner": {"id": 2, "result": {"runner": {"name": "Desk", "version": "1.0", "platform": "linux"}}}},
+    {"on": "mac", "client": {"id": 2, "method": "document/open", "params": {"path": "/home/sam/shop/notes.txt"}}},
+    {"on": "mac", "runner": {"id": 2, "result": {"documentId": "doc_4", "version": 1, "size": 11, "lines": 3, "text": "café\n😀\n", "state": {"path": "/home/sam/shop/notes.txt", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": false, "conflicts": []}}}},
+    {"on": "ipad", "client": {"id": 3, "method": "document/open", "params": {"path": "/home/sam/shop/notes.txt"}}},
+    {"on": "ipad", "runner": {"id": 3, "result": {"documentId": "doc_4", "version": 1, "size": 11, "lines": 3, "text": "café\n😀\n", "state": {"path": "/home/sam/shop/notes.txt", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": false, "conflicts": []}}}},
+    {"on": "mac", "types": {"documentId": "doc_4", "changes": [{"start": 5, "end": 5, "text": "s"}]}},
+    {"on": "mac", "client": {"id": 3, "method": "document/edit", "params": {"documentId": "doc_4", "version": 1, "editId": {"$": "edit1"}, "changes": [{"start": 5, "end": 5, "text": "s"}]}}},
+    {"on": "mac", "types": {"documentId": "doc_4", "changes": [{"start": 6, "end": 6, "text": " a"}]}},
+    {"on": "mac", "types": {"documentId": "doc_4", "changes": [{"start": 8, "end": 8, "text": "b"}]}},
+    {"on": "mac", "types": {"documentId": "doc_4", "changes": [{"start": 8, "end": 9, "text": "t"}]}},
+    {"on": "mac", "runner": {"id": 3, "result": {"version": 2, "state": {"path": "/home/sam/shop/notes.txt", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": true, "conflicts": []}}}},
+    {"on": "ipad", "runner": {"method": "document/changed", "params": {"documentId": "doc_4", "from": 1, "version": 2, "changes": [{"start": 5, "end": 5, "text": "s"}], "by": {"kind": "device", "name": "Mac"}, "state": {"path": "/home/sam/shop/notes.txt", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": true, "conflicts": []}}}},
+    {"on": "mac", "client": {"id": 4, "method": "document/edit", "params": {"documentId": "doc_4", "version": 2, "editId": {"$": "edit2"}, "changes": [{"start": 6, "end": 6, "text": " at"}]}}},
+    {"on": "mac", "runner": {"id": 4, "result": {"version": 3, "state": {"path": "/home/sam/shop/notes.txt", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": true, "conflicts": []}}}},
+    {"on": "ipad", "runner": {"method": "document/changed", "params": {"documentId": "doc_4", "from": 2, "version": 3, "changes": [{"start": 6, "end": 6, "text": " at"}], "by": {"kind": "device", "name": "Mac"}, "state": {"path": "/home/sam/shop/notes.txt", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": true, "conflicts": []}}}},
+    {"on": "ipad", "types": {"documentId": "doc_4", "changes": [{"start": 0, "end": 0, "text": "# "}, {"start": 10, "end": 14, "text": "!"}]}},
+    {"on": "ipad", "client": {"id": 4, "method": "document/edit", "params": {"documentId": "doc_4", "version": 3, "editId": {"$": "edit3"}, "changes": [{"start": 0, "end": 0, "text": "# "}, {"start": 10, "end": 14, "text": "!"}]}}},
+    {"on": "ipad", "runner": {"id": 4, "result": {"version": 4, "state": {"path": "/home/sam/shop/notes.txt", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": true, "conflicts": []}}}},
+    {"on": "mac", "runner": {"method": "document/changed", "params": {"documentId": "doc_4", "from": 3, "version": 4, "changes": [{"start": 0, "end": 0, "text": "# "}, {"start": 10, "end": 14, "text": "!"}], "by": {"kind": "device", "name": "iPad"}, "state": {"path": "/home/sam/shop/notes.txt", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": true, "conflicts": []}}}},
+    {"on": "mac", "shows": {"documentId": "doc_4", "text": "# cafés at\n!\n", "unsaved": true, "conflicts": []}},
+    {"on": "ipad", "shows": {"documentId": "doc_4", "text": "# cafés at\n!\n", "unsaved": true, "conflicts": []}},
+    {"on": "ipad", "client": {"id": 5, "method": "document/close", "params": {"documentId": "doc_4"}}},
+    {"on": "ipad", "runner": {"id": 5, "result": {}}}
+  ]
+}

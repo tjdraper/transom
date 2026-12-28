@@ -1,0 +1,164 @@
+/// Returned for a change to a document whose text hasn't all arrived, or for a choice made while
+/// something typed is still unanswered.
+public struct DocumentNotReady: Error, Equatable, Sendable {}
+
+/// An open file, with what was typed in it on top of the text shared with the runner.
+public final class OpenDocument {
+    enum Step {
+        case open, opening, upload, follow
+        // The runner refused an edit for a reason that sending it again wouldn't change.
+        case stopped
+    }
+
+    struct Upload {
+        let documentID: String
+        var uploadID: String?
+        var offset: ByteOffset = 0
+        var keep = false
+        var isAsked = false
+    }
+
+    // A choice a person made looking at the current text.
+    struct Choice {
+        let method: String
+        let params: JSONValue
+    }
+
+    /// What to show: the shared text with everything typed since.
+    public internal(set) var text = ""
+    /// Why the runner refused an edit, if it did. What was typed is still kept.
+    public internal(set) var refusal: RunnerError?
+    public internal(set) var path: String
+
+    /// The document that was already open for the same file, under another path. It takes this one's
+    /// place.
+    public internal(set) var sameAs: OpenDocument?
+
+    let newID: () -> String
+    var step = Step.open
+    // The document's ID on this connection. The shared text keeps its own ID until the text that
+    // replaces it has all arrived, so an edit never names a version of the wrong one.
+    var followedID = ""
+    var shared = SharedText()
+    // Each conflict's other text, since the runner sends it only once.
+    var others: [String: SentText] = [:]
+    var waiting: WaitingEdit?
+    var isSent = false
+    // Made to the text that `waiting` makes.
+    var typed: [Change] = []
+    // False until the first text has all arrived.
+    var isLoaded = false
+    // True once a change was ignored that no answer is about to bring.
+    var isBehind = false
+    var reading: ArrivingText?
+    var unread: [ArrivingText] = []
+    var upload: Upload?
+    var choice: Choice?
+    var isClosing = false
+    // True once the runner has been asked to stop sending changes.
+    var isLeaving = false
+    var isClosed = false
+
+    init(path: String, newID: @escaping () -> String) {
+        self.path = path
+        self.newID = newID
+    }
+
+    convenience init(kept: KeptDocument, newID: @escaping () -> String) {
+        self.init(path: kept.path, newID: newID)
+        shared = kept.shared
+        followedID = kept.shared.documentID
+        waiting = kept.waiting
+        typed = kept.typed
+        isLoaded = true
+        // Kept edits are checked when they're read, so the fallback is never expected.
+        text = (try? kept.text()) ?? kept.shared.text
+    }
+
+    public var documentID: String {
+        followedID
+    }
+
+    /// Everything else, with every conflict's other text that has arrived.
+    public var state: DocumentState {
+        shared.state
+    }
+
+    /// Changes the text. It never waits, and what it changed is sent by the session's `next()`.
+    public func type(_ changes: [Change]) throws {
+        guard isLoaded else {
+            throw DocumentNotReady()
+        }
+        text = try Change.apply(changes, to: text)
+        typed = Change.compose(typed, changes)
+        if reading != nil {
+            reading = nil
+            isBehind = true
+        }
+    }
+
+    /// Settles conflicts, making changes to the text as part of it.
+    public func resolve(_ conflictIDs: [String], changes: [Change]) throws {
+        try choose("document/resolve", ConflictResolution(
+            documentID: shared.documentID, version: shared.version, conflictIDs: conflictIDs, changes: changes
+        ))
+    }
+
+    /// Throws away the unsaved edits.
+    public func revert() throws {
+        try choose("document/revert", current)
+    }
+
+    /// Changes the encoding the file is saved in, or reads it again as that one.
+    public func setEncoding(_ encoding: String, reread: Bool) throws {
+        try choose("document/setEncoding", EncodingChange(
+            documentID: shared.documentID, version: shared.version, encoding: encoding, reread: reread
+        ))
+    }
+
+    /// Stops following the file, once everything typed in it has been answered.
+    public func close() {
+        isClosing = true
+    }
+
+    var current: DocumentVersion {
+        DocumentVersion(documentID: shared.documentID, version: shared.version)
+    }
+
+    var hasUnanswered: Bool {
+        !(waiting?.changes.isEmpty ?? true) || !typed.isEmpty
+    }
+
+    // Whether the text on screen is the newest the client has been told of.
+    var isSettled: Bool {
+        step == .follow && isLoaded && waiting == nil && typed.isEmpty && !isBehind && reading == nil
+    }
+
+    var kept: KeptDocument {
+        KeptDocument(path: path, shared: shared, waiting: waiting, typed: typed)
+    }
+
+    func disconnected() {
+        step = .open
+        isClosed = isClosed || ((isClosing || isLeaving) && !hasUnanswered)
+        isLeaving = false
+        isSent = false
+        isBehind = false
+        reading = nil
+        unread = []
+        upload = nil
+        choice = nil
+        refusal = nil
+        if waiting?.changes.isEmpty == true {
+            waiting = nil
+        }
+    }
+
+    private func choose(_ method: String, _ params: some Encodable) throws {
+        guard isSettled, choice == nil else {
+            throw DocumentNotReady()
+        }
+        refusal = nil
+        choice = Choice(method: method, params: try JSONValue(encoding: params))
+    }
+}

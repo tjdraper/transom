@@ -1,0 +1,20 @@
+{
+  "description": "Bytes as they arrive, in base64 and in pieces, and the messages in them. After what's refused, the connection closes. The limit is what a connection that hasn't signed in has.",
+  "limit": 65536,
+  "cases": [
+    {"name": "one message", "pieces": ["AAAANXsianNvbnJwYyI6IjIuMCIsIm1ldGhvZCI6ImNhbmNlbCIsInBhcmFtcyI6eyJpZCI6N319"], "messages": ["{\"jsonrpc\":\"2.0\",\"method\":\"cancel\",\"params\":{\"id\":7}}"]},
+    {"name": "two messages together", "pieces": ["AAAANXsianNvbnJwYyI6IjIuMCIsIm1ldGhvZCI6ImNhbmNlbCIsInBhcmFtcyI6eyJpZCI6N319AAAAEXsidGV4dCI6IsOp8J+YgCJ9"], "messages": ["{\"jsonrpc\":\"2.0\",\"method\":\"cancel\",\"params\":{\"id\":7}}", "{\"text\":\"é😀\"}"]},
+    {"name": "a message cut inside its length and inside a character", "pieces": ["AAA=", "ABF7InRleHQiOiLD", "qfCfmIAifQ=="], "messages": ["{\"text\":\"é😀\"}"]},
+    {"name": "a message that hasn't all arrived", "pieces": ["AAAANXsianNvbnJwYyI6IjIuMCIsIm1ldGhvZCI6ImNhbmNlbCIsInBhcmFtcyI6eyJpZCI6N30="], "messages": []},
+    {"name": "an empty message", "pieces": ["AAAANXsianNvbnJwYyI6IjIuMCIsIm1ldGhvZCI6ImNhbmNlbCIsInBhcmFtcyI6eyJpZCI6N319AAAAAAAAADV7Impzb25ycGMiOiIyLjAiLCJtZXRob2QiOiJjYW5jZWwiLCJwYXJhbXMiOnsiaWQiOjd9fQ=="], "messages": ["{\"jsonrpc\":\"2.0\",\"method\":\"cancel\",\"params\":{\"id\":7}}"], "refused": true},
+    {"name": "one byte over the limit, refused before its body arrives", "pieces": ["AAEAAQ=="], "messages": [], "refused": true},
+    {"name": "exactly the limit, still arriving", "pieces": ["AAEAAA=="], "messages": []},
+    {"name": "a list", "pieces": ["AAAAA1sxXQ=="], "messages": [], "refused": true},
+    {"name": "not JSON", "pieces": ["AAAABnsiaWQiOg=="], "messages": [], "refused": true},
+    {"name": "not UTF-8", "pieces": ["AAAACXsiYSI6Iv8ifQ=="], "messages": [], "refused": true},
+    {"name": "half of a surrogate pair", "pieces": ["AAAADnsiYSI6Ilx1ZDgzZCJ9"], "messages": [], "refused": true},
+    {"name": "the halves the wrong way round", "pieces": ["AAAAFHsiYSI6Ilx1ZGUwMFx1ZDgzZCJ9"], "messages": [], "refused": true},
+    {"name": "a whole surrogate pair", "pieces": ["AAAAFHsiYSI6Ilx1ZDgzZFx1ZGUwMCJ9"], "messages": ["{\"a\":\"\\ud83d\\ude00\"}"]},
+    {"name": "a backslash before a u that isn't an escape", "pieces": ["AAAAD3siYSI6IlxcdWQ4M2QifQ=="], "messages": ["{\"a\":\"\\\\ud83d\"}"]}
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "description": "The first example in §9. Another program changes one line just as someone types in another. The runner merges them, and an iPad following along sees both.",
+  "connections": {
+    "mac": {"transport": "local", "client": {"kind": "app", "version": "1.0", "platform": "macOS"}, "interactive": true},
+    "ipad": {"transport": "tls", "client": {"kind": "app", "version": "1.0", "platform": "iPadOS"}, "interactive": true, "keyHash": "l0ykiOtsapzGz0pZGGAK9j2WqlAuwZl2KgXMW5RamKo=", "deviceId": "d_ipad"}
+  },
+  "steps": [
+    {"on": "mac", "client": {"id": 1, "method": "hello", "params": {"protocol": {"version": 1, "oldest": 1}, "features": [], "client": {"kind": "app", "version": "1.0", "platform": "macOS"}, "interactive": true}}},
+    {"on": "mac", "runner": {"id": 1, "result": {"protocol": {"version": 1, "oldest": 1}, "features": [], "signedIn": true, "runner": {"name": "Desk", "version": "1.0", "platform": "linux"}}}},
+    {"on": "ipad", "client": {"id": 1, "method": "hello", "params": {"protocol": {"version": 1, "oldest": 1}, "features": [], "client": {"kind": "app", "version": "1.0", "platform": "iPadOS"}, "interactive": true}}},
+    {"on": "ipad", "runner": {"id": 1, "result": {"protocol": {"version": 1, "oldest": 1}, "features": [], "signedIn": false, "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="}}},
+    {"on": "ipad", "client": {"id": 2, "method": "auth/signIn", "params": {"deviceId": "d_ipad", "signature": {"$": "signature1"}}}},
+    {"on": "ipad", "runner": {"id": 2, "result": {"runner": {"name": "Desk", "version": "1.0", "platform": "linux"}}}},
+    {"on": "mac", "client": {"id": 2, "method": "document/open", "params": {"path": "/home/sam/shop/notes.txt"}}},
+    {"on": "mac", "runner": {"id": 2, "result": {"documentId": "doc_4", "version": 1, "size": 14, "lines": 4, "text": "one\ntwo\nthree\n", "state": {"path": "/home/sam/shop/notes.txt", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": false, "conflicts": []}}}},
+    {"on": "ipad", "client": {"id": 3, "method": "document/open", "params": {"path": "/home/sam/shop/notes.txt"}}},
+    {"on": "ipad", "runner": {"id": 3, "result": {"documentId": "doc_4", "version": 1, "size": 14, "lines": 4, "text": "one\ntwo\nthree\n", "state": {"path": "/home/sam/shop/notes.txt", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": false, "conflicts": []}}}},
+    {"on": "mac", "types": {"documentId": "doc_4", "changes": [{"start": 3, "end": 3, "text": "!"}]}},
+    {"on": "mac", "client": {"id": 3, "method": "document/edit", "params": {"documentId": "doc_4", "version": 1, "editId": {"$": "edit1"}, "changes": [{"start": 3, "end": 3, "text": "!"}]}}},
+    {"disk": {"path": "/home/sam/shop/notes.txt", "text": "one\ntwo\nfour\n"}},
+    {"on": "mac", "runner": {"method": "document/changed", "params": {"documentId": "doc_4", "from": 1, "version": 2, "changes": [{"start": 8, "end": 13, "text": "four"}], "by": {"kind": "file"}, "state": {"path": "/home/sam/shop/notes.txt", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": false, "conflicts": []}}}},
+    {"on": "ipad", "runner": {"method": "document/changed", "params": {"documentId": "doc_4", "from": 1, "version": 2, "changes": [{"start": 8, "end": 13, "text": "four"}], "by": {"kind": "file"}, "state": {"path": "/home/sam/shop/notes.txt", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": false, "conflicts": []}}}},
+    {"on": "mac", "shows": {"documentId": "doc_4", "text": "one!\ntwo\nthree\n", "unsaved": false, "conflicts": []}},
+    {"on": "mac", "runner": {"id": 3, "result": {"version": 3, "state": {"path": "/home/sam/shop/notes.txt", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": true, "conflicts": []}, "merged": {"version": 4, "changes": [{"start": 9, "end": 14, "text": "four"}]}}}},
+    {"on": "ipad", "runner": {"method": "document/changed", "params": {"documentId": "doc_4", "from": 2, "version": 4, "changes": [{"start": 3, "end": 3, "text": "!"}], "by": {"kind": "device", "name": "Mac"}, "state": {"path": "/home/sam/shop/notes.txt", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": true, "conflicts": []}}}},
+    {"on": "mac", "shows": {"documentId": "doc_4", "text": "one!\ntwo\nfour\n", "unsaved": true, "conflicts": []}},
+    {"on": "ipad", "shows": {"documentId": "doc_4", "text": "one!\ntwo\nfour\n", "unsaved": true, "conflicts": []}}
+  ]
+}

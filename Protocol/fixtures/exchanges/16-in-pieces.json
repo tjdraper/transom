@@ -1,0 +1,38 @@
+{
+  "description": "A file arrives in pieces. Later, a change and a conflict's other text are too large to send, so the client reads them. Then the runner no longer has the version an edit was made to, and the client gives it back.",
+  "connections": {
+    "mac": {"transport": "local", "client": {"kind": "app", "version": "1.0", "platform": "macOS"}, "interactive": true}
+  },
+  "steps": [
+    {"on": "mac", "client": {"id": 1, "method": "hello", "params": {"protocol": {"version": 1, "oldest": 1}, "features": [], "client": {"kind": "app", "version": "1.0", "platform": "macOS"}, "interactive": true}}},
+    {"on": "mac", "runner": {"id": 1, "result": {"protocol": {"version": 1, "oldest": 1}, "features": [], "signedIn": true, "runner": {"name": "Desk", "version": "1.0", "platform": "linux"}}}},
+    {"on": "mac", "client": {"id": 2, "method": "document/open", "params": {"path": "/home/sam/shop/large.log"}}},
+    {"on": "mac", "runner": {"id": 2, "result": {"documentId": "doc_7", "version": 1, "size": 14, "lines": 4, "text": "one\ntw", "state": {"path": "/home/sam/shop/large.log", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": false, "conflicts": []}}}},
+    {"on": "mac", "shows": {"documentId": "doc_7", "text": "one\ntw", "unsaved": false, "conflicts": []}},
+    {"on": "mac", "client": {"id": 3, "method": "document/read", "params": {"documentId": "doc_7", "version": 1, "offset": 6, "length": 1048576}}},
+    {"on": "mac", "runner": {"id": 3, "result": {"text": "o\n", "size": 14, "line": 1}}},
+    {"on": "mac", "client": {"id": 4, "method": "document/read", "params": {"documentId": "doc_7", "version": 1, "offset": 8, "length": 1048576}}},
+    {"on": "mac", "runner": {"id": 4, "result": {"text": "three\n", "size": 14, "line": 2}}},
+    {"on": "mac", "shows": {"documentId": "doc_7", "text": "one\ntwo\nthree\n", "unsaved": false, "conflicts": []}},
+    {"on": "mac", "runner": {"method": "document/changed", "params": {"documentId": "doc_7", "from": 1, "version": 2, "changes": null, "by": {"kind": "file"}, "state": {"path": "/home/sam/shop/large.log", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": false, "conflicts": []}}}},
+    {"on": "mac", "client": {"id": 5, "method": "document/read", "params": {"documentId": "doc_7", "version": 2, "offset": 0, "length": 1048576}}},
+    {"on": "mac", "runner": {"id": 5, "result": {"text": "1\n2\n3\n", "size": 6, "line": 0}}},
+    {"on": "mac", "shows": {"documentId": "doc_7", "text": "1\n2\n3\n", "unsaved": false, "conflicts": []}},
+    {"on": "mac", "types": {"documentId": "doc_7", "changes": [{"start": 1, "end": 1, "text": "!"}]}},
+    {"on": "mac", "client": {"id": 6, "method": "document/edit", "params": {"documentId": "doc_7", "version": 2, "editId": {"$": "edit1"}, "changes": [{"start": 1, "end": 1, "text": "!"}]}}},
+    {"on": "mac", "runner": {"id": 6, "result": {"version": 4, "state": {"path": "/home/sam/shop/large.log", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": true, "conflicts": [{"conflictId": "x_1", "start": 0, "end": 3, "other": null, "from": {"kind": "file"}}]}}}},
+    {"on": "mac", "client": {"id": 7, "method": "document/read", "params": {"documentId": "doc_7", "conflictId": "x_1", "offset": 0, "length": 1048576}}},
+    {"on": "mac", "runner": {"id": 7, "result": {"text": "uno\n", "size": 4, "line": 0}}},
+    {"on": "mac", "shows": {"documentId": "doc_7", "text": "1!\n2\n3\n", "unsaved": true, "conflicts": ["uno\n"]}},
+    {"on": "mac", "types": {"documentId": "doc_7", "changes": [{"start": 6, "end": 6, "text": "?"}]}},
+    {"on": "mac", "client": {"id": 8, "method": "document/edit", "params": {"documentId": "doc_7", "version": 4, "editId": {"$": "edit2"}, "changes": [{"start": 6, "end": 6, "text": "?"}]}}},
+    {"on": "mac", "runner": {"id": 8, "error": {"code": 1031, "message": "The runner no longer has that version."}}},
+    {"on": "mac", "client": {"id": 9, "method": "document/open", "params": {"path": "/home/sam/shop/large.log", "have": {"documentId": "doc_7", "version": 4, "hash": "xMvjQIM51KUUSksX6yHaCqYookNmVPAqJFK+jgQi4HQ="}}}},
+    {"on": "mac", "runner": {"id": 9, "result": {"documentId": "doc_7", "version": 9, "size": 8, "lines": 3, "text": "1!\ntwo\n3", "state": {"path": "/home/sam/shop/large.log", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": true, "conflicts": []}}}},
+    {"on": "mac", "client": {"id": 10, "method": "document/upload", "params": {"documentId": "doc_7", "text": "1!\n2\n3\n", "done": true}}},
+    {"on": "mac", "runner": {"id": 10, "result": {"version": 10, "state": {"path": "/home/sam/shop/large.log", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": true, "conflicts": []}, "merged": {"version": 9, "changes": [{"start": 3, "end": 4, "text": "two"}, {"start": 6, "end": 7, "text": ""}]}}}},
+    {"on": "mac", "client": {"id": 11, "method": "document/edit", "params": {"documentId": "doc_7", "version": 10, "editId": {"$": "edit2"}, "changes": [{"start": 6, "end": 6, "text": "?"}]}}},
+    {"on": "mac", "runner": {"id": 11, "result": {"version": 11, "state": {"path": "/home/sam/shop/large.log", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": true, "conflicts": [{"conflictId": "x_3", "start": 7, "end": 10, "other": "3", "from": {"kind": "device", "name": "iPad"}}]}, "merged": {"version": 12, "changes": [{"start": 3, "end": 4, "text": "two"}]}}}},
+    {"on": "mac", "shows": {"documentId": "doc_7", "text": "1!\ntwo\n3?\n", "unsaved": true, "conflicts": ["3"]}}
+  ]
+}

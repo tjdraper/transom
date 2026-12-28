@@ -28,5 +28,5 @@ A runner lets a paired device edit files that later run, so pairing a device is 
 
 ## What it doesn't protect
 
-- **Your account on a runner's computer.** Anything running as you there can already read and change your files, and can use the runner's socket.
+- **Your account on a runner's computer.** Anything running as you there can already read and change your files, and can use the runner's socket, which includes claiming to be a person answering whether to trust a project. Only opening a pairing window needs proof.
 - **A project you've trusted.** Its tools run as you, with everything your account can do.

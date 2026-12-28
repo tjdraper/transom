@@ -1,0 +1,25 @@
+{
+  "description": "The gutter's text comes from the last commit, and is asked for again when that changes.",
+  "connections": {
+    "mac": {"transport": "local", "client": {"kind": "app", "version": "1.0", "platform": "macOS"}, "interactive": true}
+  },
+  "steps": [
+    {"on": "mac", "client": {"id": 1, "method": "hello", "params": {"protocol": {"version": 1, "oldest": 1}, "features": [], "client": {"kind": "app", "version": "1.0", "platform": "macOS"}, "interactive": true}}},
+    {"on": "mac", "runner": {"id": 1, "result": {"protocol": {"version": 1, "oldest": 1}, "features": [], "signedIn": true, "runner": {"name": "Desk", "version": "1.0", "platform": "linux"}}}},
+    {"on": "mac", "client": {"id": 2, "method": "git/committed", "params": {"path": "/home/sam/shop/notes.txt"}}},
+    {"on": "mac", "runner": {"id": 2, "result": {"state": "committed", "text": "one\ntwo\nthree\n"}}},
+    {"on": "mac", "client": {"id": 3, "method": "git/committed", "params": {"path": "/home/sam/shop/a.php"}}},
+    {"on": "mac", "runner": {"id": 3, "result": {"state": "new"}}},
+    {"on": "mac", "client": {"id": 4, "method": "git/committed", "params": {"path": "/home/sam/shop/vendor/x.php"}}},
+    {"on": "mac", "runner": {"id": 4, "result": {"state": "ignored"}}},
+    {"on": "mac", "client": {"id": 5, "method": "git/committed", "params": {"path": "/tmp/x"}}},
+    {"on": "mac", "runner": {"id": 5, "result": {"state": "noRepository"}}},
+    {"on": "mac", "client": {"id": 6, "method": "git/committed", "params": {"path": "/home/sam/shop/logo.png"}}},
+    {"on": "mac", "runner": {"id": 6, "result": {"state": "filtered"}}},
+    {"on": "mac", "client": {"id": 7, "method": "git/committed", "params": {"path": "/home/sam/shop/large.log"}}},
+    {"on": "mac", "runner": {"id": 7, "result": {"state": "tooLarge"}}},
+    {"on": "mac", "runner": {"method": "git/changed", "params": {"projectId": "p_1"}}},
+    {"on": "mac", "client": {"id": 8, "method": "git/committed", "params": {"path": "/home/sam/shop/notes.txt"}}},
+    {"on": "mac", "runner": {"id": 8, "result": {"state": "committed", "text": "one\n"}}}
+  ]
+}
