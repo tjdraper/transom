@@ -272,7 +272,7 @@ Merging is by line, and only the runner does it. It has three texts: the one the
 ### Conflicts
 
 - **A conflict** has the whole lines it covers in the document, as `start` and `end`, the `other` text for them, and where that came `from`. That's a `file` only when `other` is exactly what the file has there. Otherwise it's a `device`, with its `name`, even if part of it came from the file.
-- **`other` is sent once** each time a connection opens the document, the first time that conflict is sent. When it's over 1 MiB, or the message wouldn't fit, it's `null`, and the client reads it straight away, using `document/read` with a `conflictId`.
+- **`other` is sent once** each time a connection opens the document, the first time that conflict is sent. When it's over 1 MiB, or the message wouldn't fit, it's `null`, and the client reads it straight away, using `document/read` with a `conflictId`. A client keeps it even when it ignores the change it came with.
 - **Every `state` has every conflict's position,** worked out by the runner, for the `version` that came with it. Until the client's text is at that version, it can only estimate where they are, and can't settle one.
 - **They're kept with the unsaved edits,** on disk, until someone settles them.
 - **When the file changes again** in the lines of a conflict from the file, a new conflict takes its place. It covers every line of the ones it replaces, and `other` is all of the file's text for them now. One from a device stays as it was.
@@ -336,7 +336,7 @@ For each document it has open or has unanswered edits in, the client keeps the l
 
 **`document/revert`,** with `documentId` and `version`, throws away the unsaved edits and conflicts. It answers like an edit: the same `version`, and `merged` to the file's text. Only a person asks for it.
 
-**Files with unsaved edits,** open or not, are `{"path", "documentId", "version", "conflicts", "changedAt"}`, with `conflicts` as a count.
+**Files with unsaved edits,** or with a conflict, open or not, are `{"path", "documentId", "version", "conflicts", "changedAt"}`, with `conflicts` as a count.
 
 - **`documents/listUnsaved`,** with `projectId`, answers with `documents`. A client that wants to save them all asks for this first, since versions aren't sent as they change.
 - **`documents/unsaved`** sends a project's connections the whole list, with its `projectId`, when a file joins it, leaves it, or gets or loses a conflict.

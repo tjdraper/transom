@@ -113,7 +113,8 @@ func copyAttributes(from, to string) error {
 	return nil
 }
 
-func identity(info fs.FileInfo) (device, file, changed int64) {
+// Numbers are what the system knows a file by, and when anything about it last changed.
+func Numbers(info fs.FileInfo) (device, file, changed int64) {
 	stat, ok := info.Sys().(*syscall.Stat_t)
 	if !ok {
 		return 0, 0, 0

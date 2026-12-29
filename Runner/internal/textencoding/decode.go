@@ -1,4 +1,4 @@
-// Package textencoding turns a file's bytes into the text Transom edits.
+// Package textencoding turns a file's bytes into the text Transom edits, and back.
 package textencoding
 
 import (
@@ -37,11 +37,7 @@ func Decode(data []byte) (text, encoding string, ok bool) {
 	if utf8.Valid(data) {
 		return string(data), UTF8, true
 	}
-	runes := make([]rune, len(data))
-	for i, b := range data {
-		runes[i] = rune(b)
-	}
-	return string(runes), Latin1, true
+	return fromLatin1(data), Latin1, true
 }
 
 func decodeUTF16(data []byte, order binary.ByteOrder) (string, bool) {

@@ -19,6 +19,7 @@ import (
 	"github.com/tjdraper/transom/Runner/internal/access"
 	"github.com/tjdraper/transom/Runner/internal/ignoring"
 	"github.com/tjdraper/transom/Runner/internal/protocol"
+	"github.com/tjdraper/transom/Runner/internal/spelling"
 	"github.com/tjdraper/transom/Runner/internal/watching"
 )
 
@@ -120,6 +121,17 @@ func (s *Store) Folders() []string {
 	return folders
 }
 
+// Folder is a project's folder.
+func (s *Store) Folder(id string) (string, *protocol.Error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	index := s.find(id)
+	if index < 0 {
+		return "", noProject()
+	}
+	return s.projects[index].Path, nil
+}
+
 // List is every project, the most recently opened first.
 func (s *Store) List(ctx context.Context) []protocol.Project {
 	s.mu.Lock()
@@ -178,7 +190,7 @@ func (s *Store) Add(ctx context.Context, path string) (protocol.Project, *protoc
 		if !info.IsDir() {
 			return "", protocol.Unreadable("wrongKind", "That isn't a folder.")
 		}
-		return spelled(path)
+		return spelling.Of(path)
 	})
 	if refusal != nil {
 		return protocol.Project{}, refusal

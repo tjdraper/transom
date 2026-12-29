@@ -318,6 +318,8 @@ Problem OpenDocument::chosen(const MessageEnvelope& envelope) {
 
 Problem OpenDocument::changed(const DocumentChanged& changed) {
     if (step_ != Step::Follow) {
+        // A conflict's other text is sent only once.
+        remember(changed.state.conflicts);
         return std::nullopt;
     }
     takeState(changed.state);

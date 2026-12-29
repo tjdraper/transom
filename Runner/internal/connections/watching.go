@@ -206,3 +206,14 @@ func (w *watchingFor) followRepository(path string, repository repositories.Repo
 		w.client.notify("git/changed", protocol.ProjectID{ProjectID: id})
 	})
 }
+
+// openFolders are the folders of the projects the client has open, by the projects' IDs.
+func (w *watchingFor) openFolders() map[string]string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	folders := map[string]string{}
+	for id, project := range w.open {
+		folders[id] = project.path
+	}
+	return folders
+}

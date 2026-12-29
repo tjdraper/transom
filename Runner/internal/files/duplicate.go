@@ -14,7 +14,7 @@ func duplicate(from, to string) error {
 	partial := filepath.Join(filepath.Dir(to), ".transom-"+rand.Text()[:10])
 	err := copyTo(from, partial)
 	if err == nil {
-		err = move(partial, to)
+		err = Rename(partial, to)
 	}
 	if err != nil {
 		_ = os.RemoveAll(partial)

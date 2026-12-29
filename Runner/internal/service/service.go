@@ -8,10 +8,12 @@ import (
 	"log/slog"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/tjdraper/transom/Runner/internal/access"
 	"github.com/tjdraper/transom/Runner/internal/connections"
+	"github.com/tjdraper/transom/Runner/internal/documents"
 	"github.com/tjdraper/transom/Runner/internal/files"
 	"github.com/tjdraper/transom/Runner/internal/folders"
 	"github.com/tjdraper/transom/Runner/internal/ignoring"
@@ -19,6 +21,7 @@ import (
 	"github.com/tjdraper/transom/Runner/internal/projects"
 	"github.com/tjdraper/transom/Runner/internal/protocol"
 	"github.com/tjdraper/transom/Runner/internal/repositories"
+	"github.com/tjdraper/transom/Runner/internal/saving"
 	"github.com/tjdraper/transom/Runner/internal/watching"
 )
 
@@ -63,6 +66,17 @@ func Run(ctx context.Context, options Options) error {
 	if err != nil {
 		return err //nolint:wrapcheck // It says what failed.
 	}
+	open, err := documents.Load(documents.Options{
+		DataFolder: options.DataFolder, Access: reached, Watcher: watcher, Log: options.Log, Name: computerName(),
+		ContainerSockets: saving.ContainerSockets(home),
+	})
+	if err != nil {
+		return err //nolint:wrapcheck // It says what failed.
+	}
+	defer func() { _ = open.Close() }()
+	var resuming sync.WaitGroup
+	resuming.Go(func() { open.Resume(ctx) })
+	defer resuming.Wait()
 	user := repositories.NewUser(reached)
 	rules := &ignoring.Finder{User: user, Projects: kept.Folders}
 	kept.UseRules(rules)
@@ -77,6 +91,8 @@ func Run(ctx context.Context, options Options) error {
 		Commits:  &lastcommit.Reader{Access: reached, User: user, Rules: rules},
 		Watcher:  watcher,
 		Log:      options.Log,
+
+		Documents: open,
 	})
 	options.Log.Info("the runner started", "version", options.Version, "took", time.Since(started).Round(time.Millisecond))
 	err = server.Serve(ctx, listener)

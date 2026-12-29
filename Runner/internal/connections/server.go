@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/tjdraper/transom/Runner/internal/documents"
 	"github.com/tjdraper/transom/Runner/internal/files"
 	"github.com/tjdraper/transom/Runner/internal/folders"
 	"github.com/tjdraper/transom/Runner/internal/lastcommit"
@@ -38,8 +39,11 @@ type Options struct {
 	Folders  *folders.Lister
 	Files    *files.Files
 	Commits  *lastcommit.Reader
-	Watcher  *watching.Watcher
-	Log      *slog.Logger
+
+	Documents *documents.Store
+
+	Watcher *watching.Watcher
+	Log     *slog.Logger
 }
 
 // Server serves clients on this computer.
@@ -58,6 +62,8 @@ type Server struct {
 
 	// announcing keeps an older list of projects from being sent after a newer one.
 	announcing sync.Mutex
+	// telling does the same for the lists of files with unsaved edits.
+	telling sync.Mutex
 }
 
 // NewServer makes a server for the user the runner runs as.
@@ -66,7 +72,14 @@ func NewServer(options Options) *Server {
 		Options: options, user: os.Getuid(), handlers: handlers,
 		waitingAtMost: waitingAtMost, open: map[*connection]struct{}{},
 	}
-	options.Projects.WhenChanged(func() { go server.announceProjects() })
+	options.Projects.WhenChanged(func() {
+		go func() {
+			server.announceProjects()
+			// A file is in another list once its project is added or removed.
+			server.announceUnsaved()
+		}()
+	})
+	options.Documents.WhenListChanges(server.announceUnsaved)
 	return server
 }
 

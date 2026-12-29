@@ -97,6 +97,8 @@ extension OpenDocument {
 
     func changed(_ changed: DocumentChanged) throws {
         guard step == .follow else {
+            // A conflict's other text is sent only once.
+            remember(changed.state.conflicts)
             return
         }
         takeState(changed.state)

@@ -1,4 +1,5 @@
-package projects
+// Package spelling gives paths as the file system itself writes them, so one file has one path.
+package spelling
 
 /*
 #include <errno.h>
@@ -24,9 +25,9 @@ import (
 	"unsafe"
 )
 
-// spelled gives a folder's path as the disk has it, with no links, and in the case it was made with.
-// Two ways to write a path are then one project, and FSEvents uses this one.
-func spelled(path string) (string, error) {
+// Of gives the path of a file or a folder as the disk has it, with no links, and in the case it was
+// made with. FSEvents uses the same one.
+func Of(path string) (string, error) {
 	name := C.CString(path)
 	defer C.free(unsafe.Pointer(name))
 	var found [C.MAXPATHLEN]C.char

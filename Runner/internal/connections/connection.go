@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/tjdraper/transom/Runner/internal/documents"
 	"github.com/tjdraper/transom/Runner/internal/protocol"
 )
 
@@ -33,6 +34,10 @@ type connection struct {
 	mu sync.Mutex
 	// asked are the requests being answered, by their IDs.
 	asked map[int64]context.CancelFunc
+
+	documents *documents.Client
+	lanes     lanes
+	unsaved   unsavedTold
 }
 
 func newConnection(server *Server, conn *net.UnixConn) *connection {
@@ -41,6 +46,7 @@ func newConnection(server *Server, conn *net.UnixConn) *connection {
 	}
 	c.ctx, c.cancel = context.WithCancel(context.Background())
 	c.watching = newWatchingFor(c)
+	c.documents = server.Documents.NewClient(server.Runner.Name, c.notify)
 	return c
 }
 
@@ -62,6 +68,7 @@ func (c *connection) serve() {
 	c.cancel()
 	c.running.Wait()
 	c.watching.stop()
+	c.documents.Leave()
 	_ = c.conn.SetWriteDeadline(time.Now().Add(closingTakes))
 	c.outbox.close(nil)
 	<-written
@@ -178,7 +185,8 @@ func (c *connection) takeRequest(id int64, envelope protocol.Envelope) {
 		return
 	}
 	handle, ok := c.server.handlers[envelope.Method]
-	if !ok {
+	about, isAboutDocuments := documentHandlers[envelope.Method]
+	if !ok && !isAboutDocuments {
 		c.answer(id, nil, protocol.MethodNotFound())
 		return
 	}
@@ -191,6 +199,24 @@ func (c *connection) takeRequest(id int64, envelope protocol.Envelope) {
 	if !c.begin(id, stop) {
 		stop()
 		c.answer(id, nil, protocol.InvalidRequest())
+		return
+	}
+	if isAboutDocuments {
+		// It takes its place here, where requests are still in the order they were sent.
+		wait, done := c.lanes.enter(about.names(params))
+		c.unsaved.begin()
+		c.running.Go(func() {
+			defer stop()
+			defer done()
+			wait()
+			about.handle(ctx, c, params, func(result any, refusal *protocol.Error) {
+				c.finish(id)
+				c.answer(id, result, refusal)
+			})
+			if c.unsaved.end() {
+				c.tellUnsaved()
+			}
+		})
 		return
 	}
 	c.running.Go(func() {

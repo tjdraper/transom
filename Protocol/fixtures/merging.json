@@ -1,0 +1,29 @@
+{
+  "description": "Two texts made from the same one, and what the runner makes of them. In a conflict, mine stays in the result, and the other text is kept beside it. Only the runner uses these.",
+  "cases": [
+    {"name": "nothing changed", "base": "one\ntwo\nthree\n", "mine": "one\ntwo\nthree\n", "theirs": "one\ntwo\nthree\n", "result": "one\ntwo\nthree\n", "conflicts": []},
+    {"name": "only mine", "base": "one\ntwo\nthree\n", "mine": "one!\ntwo\nthree\n", "theirs": "one\ntwo\nthree\n", "result": "one!\ntwo\nthree\n", "conflicts": []},
+    {"name": "only theirs", "base": "one\ntwo\nthree\n", "mine": "one\ntwo\nthree\n", "theirs": "one\ntwo\nfour\n", "result": "one\ntwo\nfour\n", "conflicts": []},
+    {"name": "different lines", "base": "one\ntwo\nthree\n", "mine": "one!\ntwo\nthree\n", "theirs": "one\ntwo\nfour\n", "result": "one!\ntwo\nfour\n", "conflicts": []},
+    {"name": "neighboring lines", "base": "one\ntwo\nthree\n", "mine": "one!\ntwo\nthree\n", "theirs": "one\nTWO\nthree\n", "result": "one!\nTWO\nthree\n", "conflicts": []},
+    {"name": "the same line, differently", "base": "one\ntwo\nthree\n", "mine": "one\ntwo\nthree!\n", "theirs": "one\ntwo\nfour\n", "result": "one\ntwo\nthree!\n", "conflicts": [{"start": 8, "end": 15, "other": "four\n"}]},
+    {"name": "the same line, the same way", "base": "one\ntwo\nthree\n", "mine": "one\n2\nthree\n", "theirs": "one\n2\nthree\n", "result": "one\n2\nthree\n", "conflicts": []},
+    {"name": "the same line, the same way, with another change beside it", "base": "one\ntwo\nthree\n", "mine": "one\n2\nthree!\n", "theirs": "one\n2\nthree\n", "result": "one\n2\nthree!\n", "conflicts": []},
+    {"name": "different lines added at the same place", "base": "one\ntwo\nthree\n", "mine": "one\nmine\ntwo\nthree\n", "theirs": "one\ntheirs\ntwo\nthree\n", "result": "one\nmine\ntwo\nthree\n", "conflicts": [{"start": 4, "end": 9, "other": "theirs\n"}]},
+    {"name": "the same line added at the same place", "base": "one\ntwo\nthree\n", "mine": "one\nnew\ntwo\nthree\n", "theirs": "one\nnew\ntwo\nthree\n", "result": "one\nnew\ntwo\nthree\n", "conflicts": []},
+    {"name": "a line added above one that changed", "base": "one\ntwo\nthree\n", "mine": "one\nnew\ntwo\nthree\n", "theirs": "one\nTWO\nthree\n", "result": "one\nnew\nTWO\nthree\n", "conflicts": []},
+    {"name": "a line added below one that changed", "base": "one\ntwo\nthree\n", "mine": "one\ntwo\nnew\nthree\n", "theirs": "one\nTWO\nthree\n", "result": "one\nTWO\nnew\nthree\n", "conflicts": []},
+    {"name": "a line deleted that the other changed", "base": "one\ntwo\nthree\n", "mine": "one\nthree\n", "theirs": "one\nTWO\nthree\n", "result": "one\nthree\n", "conflicts": [{"start": 4, "end": 4, "other": "TWO\n"}]},
+    {"name": "a line changed that the other deleted", "base": "one\ntwo\nthree\n", "mine": "one\nTWO\nthree\n", "theirs": "one\nthree\n", "result": "one\nTWO\nthree\n", "conflicts": [{"start": 4, "end": 8, "other": ""}]},
+    {"name": "a function reindented, with one line edited in it", "base": "{\na\nb\nc\n}\n", "mine": "{\n  a\n  b\n  c\n}\n", "theirs": "{\na\nb!\nc\n}\n", "result": "{\n  a\n  b\n  c\n}\n", "conflicts": [{"start": 6, "end": 10, "other": "b!\n"}]},
+    {"name": "neighboring conflicts are one", "base": "one\ntwo\nthree\n", "mine": "1\n2\nthree\n", "theirs": "ONE\nTWO\nthree\n", "result": "1\n2\nthree\n", "conflicts": [{"start": 0, "end": 4, "other": "ONE\nTWO\n"}]},
+    {"name": "a line replaced by two, over one that changed", "base": "one\ntwo\nthree\n", "mine": "one\n2a\n2b\nthree\n", "theirs": "one\nTWO\nthree\n", "result": "one\n2a\n2b\nthree\n", "conflicts": [{"start": 4, "end": 10, "other": "TWO\n"}]},
+    {"name": "everything deleted, with one line changed", "base": "one\ntwo\nthree\n", "mine": "", "theirs": "one\ntwo\nfour\n", "result": "", "conflicts": [{"start": 0, "end": 0, "other": "one\ntwo\nfour\n"}]},
+    {"name": "the last newline dropped, with the last line changed", "base": "1!\n2\n3\n", "mine": "1!\n2\n3?\n", "theirs": "1!\ntwo\n3", "result": "1!\ntwo\n3?\n", "conflicts": [{"start": 7, "end": 10, "other": "3"}]},
+    {"name": "the last newline dropped, with a line added after it", "base": "a\nb\n", "mine": "a\nb\nc\n", "theirs": "a\nb", "result": "a\nb\nc\n", "conflicts": [{"start": 2, "end": 6, "other": "b"}]},
+    {"name": "a last line with no newline, in both", "base": "a\nb", "mine": "A\nb", "theirs": "a\nb!", "result": "A\nb!", "conflicts": []},
+    {"name": "line endings changed everywhere, with one line edited", "base": "a\nb\nc\n", "mine": "a\nb!\nc\n", "theirs": "a\r\nb\r\nc\r\n", "result": "a\r\nb!\nc\r\n", "conflicts": [{"start": 3, "end": 6, "other": "b\r\n"}]},
+    {"name": "from nothing, differently", "base": "", "mine": "mine\n", "theirs": "theirs\n", "result": "mine\n", "conflicts": [{"start": 0, "end": 5, "other": "theirs\n"}]},
+    {"name": "letters of several bytes", "base": "é\n😀\n", "mine": "é!\n😀\n", "theirs": "é\n😁\n", "result": "é!\n😁\n", "conflicts": []}
+  ]
+}

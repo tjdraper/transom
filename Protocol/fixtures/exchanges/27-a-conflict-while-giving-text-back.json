@@ -1,0 +1,30 @@
+{
+  "description": "The file changes just as a laptop, back with an edit, gives the runner the text it was made to. The conflict's other text comes only with the change that the laptop ignores, so the laptop has to keep it.",
+  "connections": {
+    "laptop": {"transport": "tls", "client": {"kind": "app", "version": "1.0", "platform": "linux"}, "interactive": true, "keyHash": "l0ykiOtsapzGz0pZGGAK9j2WqlAuwZl2KgXMW5RamKo=", "deviceId": "d_laptop"}
+  },
+  "steps": [
+    {"on": "laptop", "client": {"id": 1, "method": "hello", "params": {"protocol": {"version": 1, "oldest": 1}, "features": [], "client": {"kind": "app", "version": "1.0", "platform": "linux"}, "interactive": true}}},
+    {"on": "laptop", "runner": {"id": 1, "result": {"protocol": {"version": 1, "oldest": 1}, "features": [], "signedIn": false, "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="}}},
+    {"on": "laptop", "client": {"id": 2, "method": "auth/signIn", "params": {"deviceId": "d_laptop", "signature": {"$": "signature1"}}}},
+    {"on": "laptop", "runner": {"id": 2, "result": {"runner": {"name": "Desk", "version": "1.0", "platform": "linux"}}}},
+    {"on": "laptop", "client": {"id": 3, "method": "document/open", "params": {"path": "/home/sam/shop/notes.txt"}}},
+    {"on": "laptop", "runner": {"id": 3, "result": {"documentId": "doc_4", "version": 1, "size": 14, "lines": 4, "text": "one\ntwo\nthree\n", "state": {"path": "/home/sam/shop/notes.txt", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": false, "conflicts": []}}}},
+    {"on": "laptop", "drops": true},
+    {"on": "laptop", "types": {"documentId": "doc_4", "changes": [{"start": 3, "end": 3, "text": "!"}]}},
+    {"on": "laptop", "connects": true},
+    {"on": "laptop", "client": {"id": 1, "method": "hello", "params": {"protocol": {"version": 1, "oldest": 1}, "features": [], "client": {"kind": "app", "version": "1.0", "platform": "linux"}, "interactive": true}}},
+    {"on": "laptop", "runner": {"id": 1, "result": {"protocol": {"version": 1, "oldest": 1}, "features": [], "signedIn": false, "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="}}},
+    {"on": "laptop", "client": {"id": 2, "method": "auth/signIn", "params": {"deviceId": "d_laptop", "signature": {"$": "signature2"}}}},
+    {"on": "laptop", "runner": {"id": 2, "result": {"runner": {"name": "Desk", "version": "1.0", "platform": "linux"}}}},
+    {"on": "laptop", "client": {"id": 3, "method": "document/open", "params": {"path": "/home/sam/shop/notes.txt", "have": {"documentId": "doc_4", "version": 1, "hash": "tihcV+h5fbXUxRyA1vEZOK/amxHGoANUlwkYnptLkqI="}}}},
+    {"on": "laptop", "runner": {"id": 3, "result": {"documentId": "doc_4", "version": 9, "size": 15, "lines": 4, "text": "one\nTWO\nthree?\n", "state": {"path": "/home/sam/shop/notes.txt", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": true, "conflicts": []}}}},
+    {"on": "laptop", "client": {"id": 4, "method": "document/upload", "params": {"documentId": "doc_4", "text": "one\ntwo\nthree\n", "done": true}}},
+    {"disk": {"path": "/home/sam/shop/notes.txt", "text": "one\ntwo\nfour\n"}},
+    {"on": "laptop", "runner": {"method": "document/changed", "params": {"documentId": "doc_4", "from": 9, "version": 9, "changes": [], "by": {"kind": "file"}, "state": {"path": "/home/sam/shop/notes.txt", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": true, "conflicts": [{"conflictId": "x_1", "start": 8, "end": 15, "other": "four\n", "from": {"kind": "file"}}]}}}},
+    {"on": "laptop", "runner": {"id": 4, "result": {"version": 10, "state": {"path": "/home/sam/shop/notes.txt", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": true, "conflicts": [{"conflictId": "x_1", "start": 8, "end": 15, "from": {"kind": "file"}}]}, "merged": {"version": 9, "changes": [{"start": 4, "end": 7, "text": "TWO"}, {"start": 13, "end": 13, "text": "?"}]}}}},
+    {"on": "laptop", "client": {"id": 5, "method": "document/edit", "params": {"documentId": "doc_4", "version": 10, "editId": {"$": "edit1"}, "changes": [{"start": 3, "end": 3, "text": "!"}]}}},
+    {"on": "laptop", "runner": {"id": 5, "result": {"version": 11, "state": {"path": "/home/sam/shop/notes.txt", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": true, "conflicts": [{"conflictId": "x_1", "start": 9, "end": 16, "from": {"kind": "file"}}]}, "merged": {"version": 12, "changes": [{"start": 5, "end": 8, "text": "TWO"}, {"start": 14, "end": 14, "text": "?"}]}}}},
+    {"on": "laptop", "shows": {"documentId": "doc_4", "text": "one!\nTWO\nthree?\n", "unsaved": true, "conflicts": ["four\n"]}}
+  ]
+}

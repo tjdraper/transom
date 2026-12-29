@@ -23,7 +23,6 @@ var handlers = map[string]handler{
 	"folders/list":     handled(listFolders),
 	"folders/unfollow": handled(unfollowFolders),
 	"files/create":     changing(createFile),
-	"files/move":       changing(moveFile),
 	"files/duplicate":  changing(duplicateFile),
 	"files/delete":     changing(deleteFiles),
 	"files/read":       handled(readFile),
@@ -95,12 +94,24 @@ func addProject(ctx context.Context, client *connection, asked *protocol.Path) (
 }
 
 func removeProject(_ context.Context, client *connection, asked *protocol.ProjectID) (protocol.Empty, *protocol.Error) {
+	folder, refusal := client.server.Projects.Folder(asked.ProjectID)
+	if refusal != nil {
+		return protocol.Empty{}, refusal
+	}
+	if len(client.server.unsavedIn(&folder)) > 0 {
+		return protocol.Empty{}, protocol.HasUnsavedEdits()
+	}
 	return protocol.Empty{}, client.server.Projects.Remove(asked.ProjectID)
 }
 
 func openProject(ctx context.Context, client *connection, asked *protocol.ProjectID) (protocol.OpenProjectResult, *protocol.Error) {
 	opened, refusal := client.watching.openProject(ctx, asked.ProjectID)
-	return protocol.OpenProjectResult{Project: opened, Unsaved: []protocol.UnsavedDocument{}}, refusal
+	if refusal != nil {
+		return protocol.OpenProjectResult{}, refusal
+	}
+	unsaved := client.server.unsavedIn(&opened.Path)
+	client.unsaved.remember(asked.ProjectID, unsaved)
+	return protocol.OpenProjectResult{Project: opened, Unsaved: unsaved}, nil
 }
 
 func closeProject(_ context.Context, client *connection, asked *protocol.ProjectID) (protocol.Empty, *protocol.Error) {
@@ -118,14 +129,16 @@ func unfollowFolders(_ context.Context, client *connection, asked *protocol.Path
 }
 
 func createFile(ctx context.Context, client *connection, asked *protocol.CreateFile) (protocol.Empty, *protocol.Error) {
+	if client.server.Documents.IsTaken(ctx, asked.Path) {
+		return protocol.Empty{}, protocol.AlreadyExists()
+	}
 	return protocol.Empty{}, client.server.Files.Create(ctx, *asked)
 }
 
-func moveFile(ctx context.Context, client *connection, asked *protocol.FromTo) (protocol.Empty, *protocol.Error) {
-	return protocol.Empty{}, client.server.Files.Move(ctx, *asked)
-}
-
 func duplicateFile(ctx context.Context, client *connection, asked *protocol.FromTo) (protocol.Empty, *protocol.Error) {
+	if client.server.Documents.IsTaken(ctx, asked.To) {
+		return protocol.Empty{}, protocol.AlreadyExists()
+	}
 	return protocol.Empty{}, client.server.Files.Duplicate(ctx, *asked)
 }
 

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/tjdraper/transom/Runner/internal/access"
+	"github.com/tjdraper/transom/Runner/internal/documents"
 	"github.com/tjdraper/transom/Runner/internal/files"
 	"github.com/tjdraper/transom/Runner/internal/folders"
 	"github.com/tjdraper/transom/Runner/internal/ignoring"
@@ -28,6 +29,7 @@ const hello = `{"jsonrpc":"2.0","id":1,"method":"hello","params":{"protocol":{"v
 	`"features":[],"client":{"kind":"app","version":"1.0","platform":"macOS"},"interactive":true}}`
 
 type runningServer struct {
+	folder string
 	socket string
 	stop   context.CancelFunc
 	done   chan error
@@ -41,6 +43,12 @@ func start(t *testing.T, change func(*Server)) runningServer {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(folder) })
+	return startIn(t, folder, change)
+}
+
+// startIn starts a runner on what another left in its data folder.
+func startIn(t *testing.T, folder string, change func(*Server)) runningServer {
+	t.Helper()
 	log := slog.New(slog.DiscardHandler)
 	reached, watcher := access.New("/home/sam"), watching.New()
 	kept, err := projects.Load(projects.Options{DataFolder: folder, Access: reached, Watcher: watcher, Log: log})
@@ -50,15 +58,19 @@ func start(t *testing.T, change func(*Server)) runningServer {
 	user := repositories.NewUser(reached)
 	rules := &ignoring.Finder{User: user, Projects: kept.Folders}
 	kept.UseRules(rules)
+	open, err := documents.Load(documents.Options{DataFolder: folder, Access: reached, Watcher: watcher, Log: log, Name: "Desk"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	server := NewServer(Options{
 		Runner: protocol.RunnerInfo{Name: "Desk", Version: "1.0", Platform: "linux"}, Home: "/home/sam",
 		Presence: "accountPassword", Projects: kept, Folders: folders.NewLister(reached, rules), Files: files.New(reached),
-		Commits: &lastcommit.Reader{Access: reached, User: user, Rules: rules}, Watcher: watcher, Log: log,
+		Commits: &lastcommit.Reader{Access: reached, User: user, Rules: rules}, Watcher: watcher, Log: log, Documents: open,
 	})
 	if change != nil {
 		change(server)
 	}
-	running := runningServer{socket: filepath.Join(folder, "runner.sock"), done: make(chan error, 1)}
+	running := runningServer{folder: folder, socket: filepath.Join(folder, "runner.sock"), done: make(chan error, 1)}
 	listener, err := Listen(t.Context(), running.socket)
 	if err != nil {
 		t.Fatal(err)
@@ -70,7 +82,7 @@ func start(t *testing.T, change func(*Server)) runningServer {
 		defer close(finished)
 		running.done <- server.Serve(ctx, listener)
 	}()
-	t.Cleanup(func() { stop(); <-finished })
+	t.Cleanup(func() { stop(); <-finished; _ = open.Close() })
 	return running
 }
 
@@ -231,7 +243,7 @@ func TestWhatIsNotAProperRequestIsRefused(t *testing.T) {
 		code    protocol.Code
 	}{
 		"an unknown method":      {`{"jsonrpc":"2.0","id":2,"method":"made/up","params":{}}`, protocol.CodeMethodNotFound},
-		"one not built yet":      {`{"jsonrpc":"2.0","id":2,"method":"document/open","params":{}}`, protocol.CodeMethodNotFound},
+		"one not built yet":      {`{"jsonrpc":"2.0","id":2,"method":"search/text","params":{}}`, protocol.CodeMethodNotFound},
 		"a second hello":         {strings.Replace(hello, `"id":1`, `"id":2`, 1), protocol.CodeMethodNotFound},
 		"no method":              {`{"jsonrpc":"2.0","id":2}`, protocol.CodeInvalidRequest},
 		"another kind of RPC":    {`{"jsonrpc":"1.0","id":2,"method":"ping"}`, protocol.CodeInvalidRequest},

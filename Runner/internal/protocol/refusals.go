@@ -64,8 +64,38 @@ func OutOfDate() *Error {
 	return &Error{Code: CodeOutOfDate, Message: "It has changed since."}
 }
 
-func withData(code Code, message string, data map[string]string) *Error {
-	// Strings always encode.
+// FilesOutOfDate is for changes to many files, of which some have changed since.
+func FilesOutOfDate(paths []string) *Error {
+	return withData(CodeOutOfDate, "Some files have changed.", map[string][]string{"paths": paths})
+}
+
+// VersionGone is for a version of a document that the runner no longer has.
+func VersionGone() *Error {
+	return &Error{Code: CodeVersionGone, Message: "The runner no longer has that version."}
+}
+
+// HasConflicts is for a document that can't be saved until its conflicts are settled.
+func HasConflicts() *Error {
+	return &Error{Code: CodeHasConflicts, Message: "A conflict has to be settled first."}
+}
+
+// HasUnsavedEdits is for something that would lose unsaved edits.
+func HasUnsavedEdits() *Error {
+	return &Error{Code: CodeHasUnsavedEdits, Message: "There are unsaved edits, which this would lose."}
+}
+
+// NotText is for a file that isn't text the runner can write back exactly.
+func NotText() *Error {
+	return &Error{Code: CodeNotText, Message: "The file isn't text."}
+}
+
+// CannotEncode is for text that the file's encoding can't hold, from offset on.
+func CannotEncode(offset int) *Error {
+	return withData(CodeCannotEncode, "The file's encoding can't hold this text.", map[string]int{"offset": offset})
+}
+
+func withData[Value any](code Code, message string, data map[string]Value) *Error {
+	// Strings and numbers always encode.
 	body, _ := json.Marshal(data)
 	return &Error{Code: code, Message: message, Data: body}
 }

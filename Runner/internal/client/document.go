@@ -429,6 +429,8 @@ func (d *Document) chosen(envelope protocol.Envelope) error {
 
 func (d *Document) changed(changed protocol.DocumentChanged) error {
 	if d.step != stepFollow {
+		// A conflict's other text is sent only once.
+		d.remember(changed.State.Conflicts)
 		return nil
 	}
 	d.takeState(changed.State)

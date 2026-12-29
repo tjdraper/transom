@@ -62,7 +62,7 @@ func (f *Files) Move(ctx context.Context, asked protocol.FromTo) *protocol.Error
 	if refusal != nil {
 		return refusal
 	}
-	err := move(from, to)
+	err := Rename(from, to)
 	if errors.Is(err, fs.ErrExist) && isOnlyCase(from, to) {
 		err = unix.Rename(from, to)
 	}
@@ -178,8 +178,8 @@ func isOnlyCase(from, to string) bool {
 	return true
 }
 
-// move never replaces anything, and copies when to is on another disk.
-func move(from, to string) error {
+// Rename never replaces anything, and copies when to is on another disk.
+func Rename(from, to string) error {
 	err := renameWithoutReplacing(from, to)
 	switch {
 	case errors.Is(err, syscall.EXDEV):
