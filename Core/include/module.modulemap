@@ -1,0 +1,11 @@
+// Every header is listed, since the build doesn't notice a new one in a folder it has already read.
+module TransomCore {
+    header "TransomCore/Characters.h"
+    header "TransomCore/Document.h"
+    header "TransomCore/LineTable.h"
+    header "TransomCore/Positions.h"
+    header "TransomCore/Rope.h"
+    header "TransomCore/RowLayout.h"
+    requires cplusplus
+    export *
+}

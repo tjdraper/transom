@@ -1,0 +1,209 @@
+import Foundation
+import Synchronization
+@testable import TransomKit
+
+/// A runner with one document, `/a`, which other programs change only at its start and its end, so
+/// what a merge makes is never in doubt.
+final class FakeRunner: Sendable {
+    private enum Outside {
+        case atStart(String)
+        case atEnd(String)
+
+        func made(to text: String) -> String {
+            switch self {
+            case let .atStart(added): added + text
+            case let .atEnd(added): text + added
+            }
+        }
+    }
+
+    private struct Contents {
+        // The first version is 1. Each has what another program did to make it, if one did.
+        var versions: [(text: String, outside: Outside?)]
+        var edits: [String: Int] = [:]
+        var connection: Connection?
+        var refusesToSave = false
+        var saves = 0
+        var methods: [String] = []
+    }
+
+    final class Connection: MessageTransport {
+        let messages: AsyncThrowingStream<[Data], any Error>
+        private let arriving: AsyncThrowingStream<[Data], any Error>.Continuation
+        private let runner: FakeRunner
+
+        init(runner: FakeRunner) {
+            self.runner = runner
+            (messages, arriving) = AsyncThrowingStream.makeStream()
+        }
+
+        func send(_ message: Data) throws {
+            let envelope = try Envelope(body: message)
+            if let answer = try runner.answer(envelope) {
+                try give(answer)
+            }
+        }
+
+        func give(_ envelope: Envelope) throws {
+            arriving.yield([try envelope.encoded()])
+        }
+
+        func raiseLimit() {
+            // Nothing limits a message here.
+        }
+
+        func close() {
+            arriving.finish()
+        }
+    }
+
+    private let contents: Mutex<Contents>
+
+    init(text: String) {
+        contents = Mutex(Contents(versions: [(text, nil)]))
+    }
+
+    var text: String {
+        contents.withLock { $0.versions.last?.text ?? "" }
+    }
+
+    var saves: Int {
+        contents.withLock(\.saves)
+    }
+
+    var methods: [String] {
+        contents.withLock(\.methods)
+    }
+
+    func connect() -> Connection {
+        let connection = Connection(runner: self)
+        contents.withLock { $0.connection = connection }
+        return connection
+    }
+
+    func drop() {
+        contents.withLock { $0.connection }?.close()
+    }
+
+    func refuseToSave() {
+        contents.withLock { $0.refusesToSave = true }
+    }
+
+    func addAtStart(_ added: String) throws {
+        try change(.atStart(added))
+    }
+
+    func addAtEnd(_ added: String) throws {
+        try change(.atEnd(added))
+    }
+
+    private func change(_ outside: Outside) throws {
+        let (connection, params) = try contents.withLock { contents in
+            let before = contents.versions[contents.versions.count - 1].text
+            contents.versions.append((outside.made(to: before), outside))
+            let after = contents.versions[contents.versions.count - 1].text
+            let params = JSONValue.object([
+                "documentId": .string("doc_1"),
+                "from": .integer(Int64(contents.versions.count - 1)),
+                "version": .integer(Int64(contents.versions.count)),
+                "changes": try Self.changes(from: before, to: after),
+                "by": .object(["kind": .string("file")]),
+                "state": Self.state,
+            ])
+            return (contents.connection, params)
+        }
+        try connection?.give(Envelope(method: "document/changed", params: params))
+    }
+
+    private func answer(_ request: Envelope) throws -> Envelope? {
+        try contents.withLock { contents in
+            contents.methods.append(request.method ?? "")
+            let params = request.params ?? .null
+            switch request.method {
+            case "hello":
+                return Envelope(id: request.id, result: .object([
+                    "protocol": .object(["version": .integer(1), "oldest": .integer(1)]),
+                    "features": .array([]), "signedIn": .bool(true),
+                    "runner": .object([
+                        "name": .string("Desk"), "version": .string("1"), "platform": .string("linux"),
+                    ]),
+                ]))
+            case "document/open":
+                return Envelope(id: request.id, result: try Self.open(params, in: contents))
+            case "document/edit":
+                return Envelope(id: request.id, result: try Self.edit(params, in: &contents))
+            case "documents/save":
+                contents.saves += 1
+                let refusal = JSONValue.object(["code": .integer(1024), "message": .string("No room.")])
+                let saved = contents.refusesToSave ? ["error": refusal] : ["state": Self.state]
+                return Envelope(id: request.id, result: .object(["documents": .array([.object(saved)])]))
+            case "never/answered", "cancel":
+                return nil
+            case "echo":
+                return Envelope(id: request.id, result: params)
+            case "refused":
+                return Envelope(id: request.id, error: RunnerError(code: .notFound, message: "No."))
+            default:
+                return Envelope(id: request.id, result: .object([:]))
+            }
+        }
+    }
+
+    private static func open(_ params: JSONValue, in contents: Contents) throws -> JSONValue {
+        let have = params.members["have"]?.members["version"]
+        let current = contents.versions[contents.versions.count - 1].text
+        var result: [String: JSONValue] = [
+            "documentId": .string("doc_1"),
+            "version": .integer(Int64(contents.versions.count)),
+            "size": .integer(Int64(current.utf8.count)),
+            "state": state,
+        ]
+        if let have = try have?.decode(as: Int.self) {
+            result["from"] = .integer(Int64(have))
+            result["changes"] = try changes(from: contents.versions[have - 1].text, to: current)
+        } else {
+            result["text"] = .string(current)
+        }
+        return .object(result)
+    }
+
+    private static func edit(_ params: JSONValue, in contents: inout Contents) throws -> JSONValue {
+        let edit = try params.decode(as: DocumentEdit.self)
+        if !edit.changes.isEmpty, contents.edits[edit.editID] == nil {
+            let base = Int(edit.version.rawValue)
+            let outside = contents.versions[base...].compactMap(\.outside)
+            precondition(outside.count == contents.versions.count - base, "an edit skipped one of the client's own")
+            var text = try Change.apply(edit.changes, to: contents.versions[base - 1].text)
+            contents.versions.append((text, nil))
+            contents.edits[edit.editID] = contents.versions.count
+            if !outside.isEmpty {
+                for change in outside {
+                    text = change.made(to: text)
+                }
+                contents.versions.append((text, .atEnd("")))
+            }
+        }
+        let own = contents.edits[edit.editID] ?? Int(edit.version.rawValue)
+        var result: [String: JSONValue] = ["version": .integer(Int64(own)), "state": state]
+        if own < contents.versions.count {
+            result["merged"] = .object([
+                "version": .integer(Int64(contents.versions.count)),
+                "changes": try changes(
+                    from: contents.versions[own - 1].text, to: contents.versions[contents.versions.count - 1].text
+                ),
+            ])
+        }
+        return .object(result)
+    }
+
+    private static func changes(from before: String, to after: String) throws -> JSONValue {
+        before == after ? .array([]) : try JSONValue(encoding: [
+            Change(start: 0, end: ByteOffset(endOf: before), text: after),
+        ])
+    }
+
+    private static let state = JSONValue.object([
+        "path": .string("/a"), "file": .string("present"), "writable": .bool(true),
+        "encoding": .string("utf-8"), "unsaved": .bool(true), "conflicts": .array([]),
+    ])
+}

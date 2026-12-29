@@ -44,7 +44,7 @@ extension OpenDocument {
     }
 
     private func nextEdit() throws -> DueRequest? {
-        if waiting == nil, isLoaded, reading == nil, !typed.isEmpty || isBehind {
+        if waiting == nil, isLoaded, reading == nil, !typed.isEmpty || (isBehind && !isScreenAhead) {
             let (first, rest) = ChangeSplitting.split(typed, limit: ChangeSplitting.editWeightLimit)
             waiting = WaitingEdit(editID: newID(), changes: first)
             typed = rest

@@ -7,7 +7,7 @@ Transom is organized by what people do with it, such as opening a project or sea
 | Folder | What it is | Reached by |
 | --- | --- | --- |
 | `Runner/` | The `transom` binary, in Go: the runner, and the command that talks to it | Every client, only through the protocol |
-| `Core/` | The text editor's logic in C++20: text now, then undo, highlighting, folding, and indentation. It draws nothing | Both apps, directly |
+| `Core/` | The text editor's logic in C++20: text, undo, selections, and layout now, then highlighting, folding, and indentation. It draws nothing | Both apps, directly |
 | `Apple/` | The app for Mac, iPad, and iPhone, and `TransomKit`, the protocol's client in Swift | |
 | `Linux/` | The app for Linux, in C++20 and Qt 6 Quick, with the protocol's client in `src/Protocol/` | |
 | `Protocol/` | The spec, and the fixtures every client tests against | All three clients' tests |
@@ -26,8 +26,17 @@ Transom is organized by what people do with it, such as opening a project or sea
 ## Inside each part
 
 - **Runner:** `cmd/transom` reads the arguments and hands off to a package in `internal/`, named for what it does.
-- **Core:** public headers are in `include/TransomCore/`. Swift reads them too, which rules a few things out: see the root `AGENTS.md`.
+- **Core:** public headers are in `include/TransomCore/`, and each is listed in `include/module.modulemap`. Swift reads them too, which rules a few things out: see the root `AGENTS.md`.
 - **Apps:** a folder for each feature, with the same name in `Apple/Transom/` and `Linux/src/`, so a feature and its port are easy to find. Add a folder with the slice that needs it, not ahead of time.
+
+## An open file
+
+What's typed passes through these, and what other programs and devices change comes back the same way:
+
+1. **The core's `Document`** has the text on screen, and lists what was typed in it.
+2. **`OpenFile`,** in the app, passes that on, and makes the changes that arrive.
+3. **`DocumentLink`,** in TransomKit, is where the main thread and the client meet. Neither waits for the other, and it's what keeps a change from elsewhere from crossing one that's being typed.
+4. **`RunnerClient`** holds the conversation with one runner, off the main thread. It puts edits on this computer's disk before it sends them.
 
 ## Shared code
 

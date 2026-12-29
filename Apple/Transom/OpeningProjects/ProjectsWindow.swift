@@ -1,0 +1,211 @@
+#if os(macOS)
+import AppKit
+import SwiftUI
+import TransomKit
+
+/// The window with every runner's recent projects.
+final class ProjectsWindow {
+    private let runners: Runners
+    private var window: NSWindow?
+
+    init(runners: Runners) {
+        self.runners = runners
+    }
+
+    func show() {
+        let window = window ?? makeWindow()
+        self.window = window
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    /// Asks for a folder on a runner, and opens it as a project.
+    func chooseFolder(on runner: Runner) {
+        guard runner.isThisMac else {
+            show()
+            let picker = RemoteFolderPicker(runner: runner) { [weak self] path in
+                self?.window?.endSheet(self?.window?.attachedSheet ?? NSWindow())
+                if let path {
+                    self?.open(path, on: runner)
+                }
+            }
+            window?.beginSheet(NSWindow(contentViewController: NSHostingController(rootView: picker)))
+            return
+        }
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.message = String(localized: "Choose a project’s folder.")
+        panel.begin { [weak self] response in
+            if response == .OK, let folder = panel.url {
+                self?.open(folder.path(percentEncoded: false), on: runner)
+            }
+        }
+    }
+
+    private func open(_ path: String, on runner: Runner) {
+        Task {
+            do {
+                ProjectWindows.shared.show(try await runner.addProject(at: path), on: runner)
+                window?.close()
+            } catch {
+                let title = String(localized: "“\(path.lastPathComponent)” couldn’t be opened")
+                FailureAlert.show(title, error, over: window?.isVisible == true ? window : nil)
+            }
+        }
+    }
+
+    private func makeWindow() -> NSWindow {
+        let view = ProjectsView(runners: runners) { [weak self] entry in
+            ProjectWindows.shared.show(entry.project, on: entry.runner)
+            self?.window?.close()
+        } chooseFolder: { [weak self] runner in
+            self?.chooseFolder(on: runner)
+        }
+        let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+        window.title = String(localized: "Projects")
+        window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+        window.tabbingMode = .disallowed
+        window.isReleasedWhenClosed = false
+        window.isRestorable = false
+        window.setContentSize(NSSize(width: 560, height: 460))
+        window.center()
+        return window
+    }
+}
+
+private struct ProjectsView: View {
+    let runners: Runners
+    let open: (RunnerProject) -> Void
+    let chooseFolder: (Runner) -> Void
+
+    @State private var search = ""
+    @State private var selected: String?
+    @FocusState private var isListFocused: Bool
+
+    private var projects: [RunnerProject] {
+        RunnerProject.recent(on: runners.all).filter { entry in
+            search.isEmpty || entry.project.name.localizedStandardContains(search)
+                || entry.project.path.localizedStandardContains(search)
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            List(projects, selection: $selected) { entry in
+                ProjectRow(entry: entry)
+            }
+            .focused($isListFocused)
+            .contextMenu(forSelectionType: String.self) { ids in
+                Button("Open") { openAll(ids) }
+                Button("Remove from List") { forget(ids) }
+            } primaryAction: { ids in
+                openAll(ids)
+            }
+            .overlay {
+                if projects.isEmpty {
+                    empty
+                }
+            }
+            Divider()
+            footer
+        }
+        .searchable(text: $search, placement: .toolbar, prompt: "Search projects")
+        .onSubmit(of: .search) {
+            if let first = projects.first {
+                open(first)
+            }
+        }
+        .onAppear { isListFocused = true }
+        .frame(minWidth: 420, minHeight: 300)
+    }
+
+    @ViewBuilder
+    private var empty: some View {
+        if !search.isEmpty {
+            ContentUnavailableView.search(text: search)
+        } else if runners.all.contains(where: \.isConnected) {
+            ContentUnavailableView(
+                "No Projects Yet", systemImage: "folder", description: Text("Open a folder to start.")
+            )
+        } else {
+            ContentUnavailableView {
+                Label("No Runner to Open Projects With", systemImage: "bolt.horizontal.circle")
+            } description: {
+                Text("Turn on this Mac’s runner, or add another computer’s.")
+            } actions: {
+                Button("Runners…") {
+                    NSApp.sendAction(#selector(AppDelegate.showRunners(_:)), to: nil, from: nil)
+                }
+            }
+        }
+    }
+
+    private var footer: some View {
+        HStack {
+            Button("Runners…") {
+                NSApp.sendAction(#selector(AppDelegate.showRunners(_:)), to: nil, from: nil)
+            }
+            Spacer()
+            if runners.others.isEmpty {
+                Button("Open Folder…") { chooseFolder(runners.thisMac) }
+                    .disabled(!runners.thisMac.isConnected)
+            } else {
+                Menu("Open Folder On") {
+                    ForEach(runners.all) { runner in
+                        Button(runner.name) { chooseFolder(runner) }
+                            .disabled(!runner.isConnected)
+                    }
+                }
+                .fixedSize()
+            }
+        }
+        .padding(12)
+    }
+
+    private func openAll(_ ids: Set<String>) {
+        for entry in projects where ids.contains(entry.id) {
+            open(entry)
+        }
+    }
+
+    private func forget(_ ids: Set<String>) {
+        for entry in projects where ids.contains(entry.id) {
+            Task {
+                do {
+                    try await entry.runner.forgetProject(entry.project)
+                } catch {
+                    FailureAlert.show(String(localized: "“\(entry.project.name)” couldn’t be removed"), error)
+                }
+            }
+        }
+    }
+}
+
+private struct ProjectRow: View {
+    let entry: RunnerProject
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "folder")
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: entry.project.name)
+                Text(verbatim: entry.project.path)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            Spacer()
+            if !entry.runner.isThisMac {
+                Label(entry.runner.name, systemImage: "desktopcomputer")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .opacity(entry.runner.isConnected && entry.project.state != "missing" ? 1 : 0.5)
+        .padding(.vertical, 3)
+    }
+}
+#endif

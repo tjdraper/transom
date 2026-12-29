@@ -17,6 +17,8 @@ public final class RunnerSession {
 
     /// Whether the runner and this client can work together, once it's known.
     public private(set) var agreement: ProtocolAgreement?
+    /// Which runner this is, once it has said.
+    public private(set) var runner: RunnerInfo?
 
     private let options: SessionOptions
     private var phase = Phase.disconnected
@@ -32,6 +34,15 @@ public final class RunnerSession {
     public init(options: SessionOptions, kept: [KeptDocument] = []) {
         self.options = options
         documents = kept.map { OpenDocument(kept: $0, newID: options.newID) }
+    }
+
+    /// Whether the runner takes requests on this connection.
+    public var isReady: Bool {
+        phase == .ready
+    }
+
+    var isAwaitingAnswer: Bool {
+        !awaited.isEmpty
     }
 
     /// Starts a new conversation on a new connection.
@@ -139,7 +150,7 @@ public final class RunnerSession {
         case .greeting:
             try greeted(envelope)
         case .signIn:
-            _ = try envelope.answer(as: SignInResult.self)
+            runner = try envelope.answer(as: SignInResult.self).runner
             phase = .ready
         case .pairing:
             try paired(envelope)
@@ -193,6 +204,7 @@ public final class RunnerSession {
         let result = try envelope.answer(as: HelloResult.self)
         agreement = ProtocolVersions.agreement(app: .current, runner: result.protocol)
         nonce = result.nonce ?? ""
+        runner = result.runner
         phase = result.signedIn && agreement == .compatible ? .ready : .greeted
     }
 

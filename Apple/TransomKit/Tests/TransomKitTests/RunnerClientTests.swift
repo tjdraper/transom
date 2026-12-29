@@ -1,0 +1,255 @@
+import Foundation
+import Testing
+@testable import TransomKit
+
+/// Stands in for the editor: the text on screen, and what's typed in it.
+private final class Screen {
+    let link: DocumentLink
+    var text = ""
+    private var composed: [Change] = []
+
+    init(_ link: DocumentLink) {
+        self.link = link
+    }
+
+    func take(_ arrivals: [TextArrival]) throws {
+        for arrival in arrivals {
+            switch arrival {
+            case let .start(start): text = start
+            case let .more(more): text += more
+            case .finish: break
+            case let .changes(changes): text = try Change.apply(changes, to: text)
+            case let .replacement(whole): text = whole
+            }
+        }
+    }
+
+    func update() throws {
+        try take(link.takeArrivals())
+    }
+
+    /// Types in the middle, where nothing else changes, and holds on to it when composing.
+    func type(_ typed: String, isComposing: Bool = false) throws {
+        try take(link.startTyping())
+        let mark = text.utf8.firstIndex(of: UInt8(ascii: "#")) ?? text.utf8.endIndex
+        let middle = ByteOffset(text.utf8.distance(from: text.utf8.startIndex, to: mark))
+        let change = Change(start: middle, end: middle, text: typed)
+        text = try Change.apply([change], to: text)
+        composed = Change.compose(composed, [change])
+        if !isComposing {
+            finish()
+        }
+    }
+
+    func finish() {
+        let changes = composed
+        composed = []
+        link.finishTyping(changes)
+    }
+}
+
+struct RunnerClientTests {
+    private static let info = ClientInfo(kind: "app", version: "1", platform: "macOS")
+
+    private let folder = FileManager.default.temporaryDirectory.appending(path: "TransomTests-\(UUID().uuidString)")
+
+    private func client(of runner: FakeRunner) async -> RunnerClient {
+        let client = RunnerClient(client: Self.info, identity: nil, keptEdits: folder, retrying: .whenTold) {
+            runner.connect()
+        }
+        await client.start()
+        return client
+    }
+
+    private func waitUntil(_ what: String, _ isTrue: () async throws -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(10)
+        while try await !isTrue() {
+            try #require(ContinuousClock.now < deadline, "waited too long: \(what)")
+            try await Task.sleep(for: .milliseconds(1))
+        }
+    }
+
+    private func openScreen(_ client: RunnerClient) async throws -> Screen {
+        let screen = Screen(await client.open("/a"))
+        try await waitUntil("it opens") {
+            try screen.update()
+            return !screen.text.isEmpty
+        }
+        return screen
+    }
+
+    /// One client after another, as when the app is quit and opened again, and everything typed in them.
+    private struct Person {
+        var client: RunnerClient
+        var screen: Screen
+        var typed = ""
+        var isComposing = false
+    }
+
+    private func relaunch(_ person: inout Person, with runner: FakeRunner) async throws {
+        let screen = person.screen
+        screen.finish()
+        person.isComposing = false
+        // Until the client has it, it's in memory only, as it is for a moment in the app.
+        try await waitUntil("the client takes what's typed") { !screen.link.isAhead }
+        await person.client.stop()
+        person.client = await client(of: runner)
+        person.screen = try await openScreen(person.client)
+        #expect(person.screen.text.contains(person.typed + "#"), "the edits kept on disk came back")
+    }
+
+    @Test(arguments: 0 ..< 12)
+    func nothingTypedIsLostWhateverHappens(seed: UInt64) async throws {
+        // Arrange
+        var random = SeededRandom(seed: seed)
+        let runner = FakeRunner(text: "start\n#\nend\n")
+        let first = await client(of: runner)
+        var person = Person(client: first, screen: try await openScreen(first))
+
+        // Act
+        for step in 0 ..< 120 {
+            switch Int.random(in: 0 ..< 12, using: &random) {
+            case 0 ..< 5:
+                person.isComposing = Bool.random(using: &random)
+                try person.screen.type("\(step)é,", isComposing: person.isComposing)
+                person.typed += "\(step)é,"
+            case 5: try runner.addAtStart("s\(step)\n")
+            case 6: try runner.addAtEnd("e\(step)日\n")
+            case 7:
+                runner.drop()
+                await person.client.retry()
+            case 8: try await relaunch(&person, with: runner)
+            case 9: try await Task.sleep(for: .microseconds(200))
+            case _ where !person.isComposing: try person.screen.update()
+            default: break
+            }
+        }
+        person.screen.finish()
+
+        // Assert
+        let (client, screen) = (person.client, person.screen)
+        try await waitUntil("both have the same text") {
+            await client.retry()
+            try screen.update()
+            return !screen.link.isAhead && Array(screen.text.utf8) == Array(runner.text.utf8)
+        }
+        #expect(runner.text.contains(person.typed + "#"), "everything typed, once each, and in order")
+        try await waitUntil("nothing is kept once it's answered") {
+            await client.retry()
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false))) ?? []
+            return names.allSatisfy { !$0.hasSuffix(".edits") }
+        }
+        await client.stop()
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    @Test func whatsTypedWhileDisconnectedIsSentLater() async throws {
+        // Arrange
+        let runner = FakeRunner(text: "#")
+        let client = await client(of: runner)
+        let screen = try await openScreen(client)
+        runner.drop()
+        try await waitUntil("it's offline") {
+            do {
+                let _: Nothing = try await client.request("ping", Nothing())
+                return false
+            } catch is NotConnected {
+                return true
+            }
+        }
+
+        // Act
+        try screen.type("typed")
+        await client.pump()
+
+        // Assert
+        #expect(runner.text == "#")
+        #expect(screen.link.status.isWaiting)
+        await client.retry()
+        try await waitUntil("it's sent") { runner.text == "typed#" }
+        await client.stop()
+    }
+
+    @Test func aRequestIsAnsweredRefusedOrLost() async throws {
+        // Arrange
+        let runner = FakeRunner(text: "")
+        let client = await client(of: runner)
+        try await waitUntil("it connects") {
+            (try? await client.request("echo", Nothing(), as: Nothing.self)) != nil
+        }
+
+        // Act and assert
+        let echoed: PathReference = try await client.request("echo", PathReference(path: "/é"))
+        #expect(echoed.path == "/é")
+        await #expect(throws: RunnerError.self) {
+            let _: Nothing = try await client.request("refused", Nothing())
+        }
+        let lost = Task { () -> Nothing in try await client.request("never/answered", Nothing()) }
+        try await waitUntil("it's sent") { runner.methods.contains("never/answered") }
+        runner.drop()
+        await #expect(throws: NotConnected.self) { try await lost.value }
+        await client.stop()
+    }
+
+    @Test func aRefusedSaveSaysWhy() async throws {
+        // Arrange
+        let runner = FakeRunner(text: "#")
+        runner.refuseToSave()
+        let client = await client(of: runner)
+        let screen = try await openScreen(client)
+
+        // Act
+        try screen.type("x")
+        await client.save([screen.link])
+
+        // Assert
+        try await waitUntil("it says why") { screen.link.status.saveRefusal?.code == .writeFailed }
+        #expect(runner.text == "x#")
+        #expect(runner.saves == 1)
+        await client.stop()
+    }
+
+    @Test func aRecordThatCantBeReadIsLeftAlone() async throws {
+        // Arrange
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("{".utf8).write(to: folder.appending(path: "damaged.edits"))
+        try Data("mine".utf8).write(to: folder.appending(path: "mine.text"))
+        let runner = FakeRunner(text: "#")
+
+        // Act
+        let client = await client(of: runner)
+
+        // Assert
+        for await event in client.events {
+            if case .keepingEdits(false) = event {
+                break
+            }
+        }
+        #expect(FileManager.default.fileExists(atPath: folder.appending(path: "damaged.edits").path))
+        #expect(FileManager.default.fileExists(atPath: folder.appending(path: "mine.text").path))
+        await client.stop()
+        try FileManager.default.removeItem(at: folder)
+    }
+
+    @Test func itWaitsLongerEachTime() {
+        let policy = RetryPolicy.doubling(from: .seconds(1), upTo: .seconds(300))
+        let delays = (1 ... 10).map { policy.delay(afterFailures: $0) }
+        #expect(delays == [1, 2, 4, 8, 16, 32, 64, 128, 256, 300].map(Duration.seconds))
+        #expect(RetryPolicy.whenTold.delay(afterFailures: 1) == nil)
+    }
+}
+
+private struct SeededRandom: RandomNumberGenerator {
+    private var state: UInt64
+
+    init(seed: UInt64) {
+        state = seed &* 0x9E37_79B9_7F4A_7C15 | 1
+    }
+
+    mutating func next() -> UInt64 {
+        state ^= state << 13
+        state ^= state >> 7
+        state ^= state << 17
+        return state
+    }
+}

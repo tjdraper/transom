@@ -11,13 +11,21 @@ set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 include(cmake/Strict.cmake)
 find_package(Threads REQUIRED)
 
-add_library(TransomCore STATIC src/Rope.cpp)
+add_library(TransomCore STATIC
+    src/Characters.cpp
+    src/Document.cpp
+    src/DocumentLayout.cpp
+    src/DocumentSelections.cpp
+    src/LineTable.cpp
+    src/Rope.cpp
+    src/RowLayout.cpp
+)
 target_include_directories(TransomCore PUBLIC include)
 target_link_libraries(TransomCore PUBLIC Threads::Threads)
 transom_strict(TransomCore)
 
 enable_testing()
-add_executable(CoreTests tests/CoreTests.cpp)
+add_executable(CoreTests tests/Checks.cpp tests/CoreTests.cpp tests/DocumentTests.cpp)
 target_link_libraries(CoreTests PRIVATE TransomCore)
 transom_strict(CoreTests)
 add_test(NAME CoreTests COMMAND CoreTests)

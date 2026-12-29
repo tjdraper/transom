@@ -106,4 +106,4 @@ It works for macOS and iOS in Swift 6, with no wrapper in between. A key copies 
 - **Opening a file must stay off the main thread.** macOS's permission prompt for an external drive holds it until it's answered.
 - **Qt's warnings go to the system log when there's no terminal.** Set `QT_FORCE_STDERR_LOGGING=1` in scripts, or they're missed.
 - **On Linux, a Qt menu opened from a button didn't take the arrow keys** (G3).
-- **Still rough:** finding whole characters (C3 should use a proper library, such as utf8proc), a folded block doesn't show that it's folded except in the gutter, and shaping new rows in the background would steady a fast fling (C3).
+- **Still rough:** finding whole characters (C4 should use a proper library, such as utf8proc), a folded block doesn't show that it's folded except in the gutter, and shaping new rows in the background would steady a fast fling (C4).

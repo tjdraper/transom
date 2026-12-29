@@ -50,4 +50,4 @@ References like §3 point to [00-Info.md](00-Info.md).
 - **The runner's side of merging is B3's,** with `merging.json`. B3 can also play every exchange against the real runner.
 - **The apps have to write the kept edits to disk** each time a document changes, without making typing wait (C1). The client gives what to keep, and takes it back at launch.
 - **The Swift and C++ clients have types only for connecting, pairing, documents, and saving.** Each later slice adds the ones it uses. Go has them all.
-- **The Go and Swift clients hold a document's text as one string,** which copies the whole file for each key. The C++ one uses the core's text tree. The Mac's has to as well before C3, to meet §6 in large files.
+- **The Go and Swift clients hold a document's text as one string,** which copies the whole file for each key. The C++ one uses the core's text tree. The Mac's has to as well before C4, to meet §6 in large files.

@@ -28,6 +28,8 @@ public final class OpenDocument {
     public internal(set) var text = ""
     /// Why the runner refused an edit, if it did. What was typed is still kept.
     public internal(set) var refusal: RunnerError?
+    /// Why the last save was refused, if it was.
+    public internal(set) var saveRefusal: RunnerError?
     public internal(set) var path: String
 
     /// The document that was already open for the same file, under another path. It takes this one's
@@ -35,6 +37,8 @@ public final class OpenDocument {
     public internal(set) var sameAs: OpenDocument?
 
     let newID: () -> String
+    /// Where the text is shown and typed in, when that isn't `text` itself.
+    weak var screen: (any DocumentScreen)?
     var step = Step.open
     // The document's ID on this connection. The shared text keeps its own ID until the text that
     // replaces it has all arrived, so an edit never names a version of the wrong one.
@@ -58,6 +62,8 @@ public final class OpenDocument {
     // True once the runner has been asked to stop sending changes.
     var isLeaving = false
     var isClosed = false
+    // What the text kept on disk needs to become the shared text, or nil when it has to be written anew.
+    var sinceKept: [Change]?
 
     init(path: String, newID: @escaping () -> String) {
         self.path = path
@@ -131,7 +137,11 @@ public final class OpenDocument {
 
     // Whether the text on screen is the newest the client has been told of.
     var isSettled: Bool {
-        step == .follow && isLoaded && waiting == nil && typed.isEmpty && !isBehind && reading == nil
+        !isScreenAhead && step == .follow && isLoaded && waiting == nil && typed.isEmpty && !isBehind && reading == nil
+    }
+
+    var isScreenAhead: Bool {
+        screen?.isAhead ?? false
     }
 
     var kept: KeptDocument {

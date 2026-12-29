@@ -9,3 +9,7 @@ BUNDLE_ID_PREFIX =
 
 // Signs the Mac app with your team's certificate.
 CODE_SIGN_IDENTITY[sdk=macosx*] = Apple Development
+
+// Gives the Mac app a keychain group of its own, which it needs to pair with another computer's
+// runner. Only a build signed for a team can have one, so leave this out with an empty team.
+CODE_SIGN_ENTITLEMENTS[sdk=macosx*] = Configuration/Transom.entitlements

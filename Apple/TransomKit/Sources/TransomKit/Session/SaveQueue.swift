@@ -12,6 +12,9 @@ struct SaveQueue {
     private var isSaving = false
 
     mutating func add(_ documents: [OpenDocument]) {
+        for document in documents {
+            document.saveRefusal = nil
+        }
         saving += documents.map { Saving(document: $0) }
     }
 
@@ -57,9 +60,10 @@ struct SaveQueue {
         for (saved, entry) in zip(result.documents, answered) {
             if let state = saved.state {
                 entry.document.takeState(state)
-            } else if saved.error?.code == .outOfDate {
+            } else if saved.error?.code == .outOfDate, entry.tries < Self.triesAtMost {
                 saving.append(entry)
             } else {
+                entry.document.saveRefusal = saved.error
                 refused = true
             }
         }

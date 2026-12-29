@@ -78,6 +78,7 @@ extension OpenDocument {
             return
         }
         shared.text = try Change.apply(waiting.changes, to: shared.text)
+        sinceKept = sinceKept.map { Change.compose($0, waiting.changes) }
         shared.version = result.version
         self.waiting = nil
         isSent = false
@@ -131,7 +132,13 @@ extension OpenDocument {
             reading = ArrivingText(version: merged.version)
             return
         }
-        let changedText = try Change.apply(merged.changes ?? [], to: shared.text)
+        let changes = merged.changes ?? []
+        let changedText = try Change.apply(changes, to: shared.text)
+        guard changes.isEmpty || show(.changes(changes)) else {
+            isBehind = true
+            return
+        }
+        sinceKept = sinceKept.map { Change.compose($0, changes) }
         shared.text = changedText
         shared.version = merged.version
         text = changedText
@@ -143,14 +150,27 @@ extension OpenDocument {
         reading = arriving
         if !isLoaded {
             text = arriving.text
+            _ = show(.start(arriving.text))
         }
         finishReading()
+    }
+
+    // False when something was typed that the session hasn't been given yet, so the text on screen
+    // isn't the one this was made to.
+    private func show(_ arrival: TextArrival) -> Bool {
+        screen?.show(arrival) ?? true
     }
 
     private func finishReading() {
         guard let reading, reading.isWhole else {
             return
         }
+        guard show(isLoaded ? .replacement(reading.text) : .finish) else {
+            self.reading = nil
+            isBehind = true
+            return
+        }
+        sinceKept = nil
         shared.documentID = followedID
         shared.text = reading.text
         shared.version = reading.version ?? 0
@@ -174,6 +194,7 @@ extension OpenDocument {
         if reading === piece {
             if !isLoaded {
                 text = piece.text
+                _ = show(.more(result.text))
             }
             finishReading()
         } else if unread.first === piece, piece.isWhole, let conflictID = piece.conflictID {

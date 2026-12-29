@@ -1,50 +1,18 @@
+#include "Checks.h"
 #include "TransomCore/Rope.h"
 
 #include <algorithm>
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <random>
-#include <source_location>
 #include <string>
 #include <string_view>
 
 using namespace transom;
+using namespace transom::checks;
 
 namespace {
-
-int failures = 0;
-
-void check(bool condition, std::string_view what, const std::source_location& where = std::source_location::current()) {
-    if (!condition) {
-        ++failures;
-        std::fprintf(stderr, "FAILED line %u: %.*s\n", static_cast<unsigned>(where.line()),
-                     static_cast<int>(what.size()), what.data());
-    }
-}
-
-std::string randomText(std::mt19937& random, unsigned maximumPieces) {
-    static constexpr std::array<std::string_view, 15> kPieces = {
-        "a", "word", " ", "\t", "\n", "\r\n", "$name", "->", "{", "}", "é", "日本語", "👩‍👩‍👧", "🇯🇵", "ｗ"};
-    std::string text;
-    const unsigned count = random() % (maximumPieces + 1);
-    for (unsigned index = 0; index < count; ++index) {
-        text += kPieces.at(random() % kPieces.size());
-    }
-    return text;
-}
-
-std::size_t characterStart(std::string_view text, std::size_t offset) {
-    while (offset > 0 && offset < text.size() && (static_cast<unsigned char>(text[offset]) & 0xC0U) == 0x80U) {
-        --offset;
-    }
-    return offset;
-}
-
-ByteOffset byteOffset(std::size_t offset) {
-    return {static_cast<std::int64_t>(offset)};
-}
 
 void checkPositions(const Rope& rope, std::string_view expected, std::size_t probe) {
     const std::string_view prefix = expected.substr(0, probe);
@@ -128,8 +96,9 @@ int main() {
     testEveryByteIsKept();
     testRangesPastTheTextAreCut();
     testAnEmptyText();
-    if (failures > 0) {
-        std::fprintf(stderr, "%d checks failed\n", failures);
+    testDocuments();
+    if (failureCount() > 0) {
+        std::fprintf(stderr, "%d checks failed\n", failureCount());
         return 1;
     }
     std::puts("All core tests passed");

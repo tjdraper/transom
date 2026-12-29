@@ -25,7 +25,7 @@ References like §3 point to [00-Info.md](00-Info.md).
 - **The app's binary on Linux is `transom-app`,** since `transom` is the runner's.
 - **The app builds without signing settings,** signed for that Mac alone, so anyone can build it from a clone.
 - **The first shared fixture** says when an app and a runner of different versions can work together, and which to update. A4 can change it.
-- **A language module is a folder with a `module.json`,** which has only the language's name and files so far. C2 and D1 add the rest.
+- **A language module is a folder with a `module.json`,** which has only the language's name and files so far. C3 and D1 add the rest.
 - **The hooks need turning on in each clone,** with `git config core.hooksPath Scripts/hooks`. `Scripts/build-and-test.sh` makes the same check over every file, so it catches what a commit without the hooks let in. Names are only looked for where `Plans/Local.md` exists.
 - **The pre-commit hook also refuses untested code.** `Scripts/build-and-test.sh` records what passed on each computer, in `.git/transom-tested`, and skips it until it changes. The hook only looks the record up. Code only the other computer can test goes through with a note.
 - **On Linux, `Scripts/install-test-build.sh` has nothing to install yet.** B1 adds the runner's service.

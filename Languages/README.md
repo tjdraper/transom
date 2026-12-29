@@ -10,4 +10,4 @@ A folder for each language, holding `module.json`. The runner's tests check ever
 
 A module needs at least one extension or file name, and no two modules can claim the same one.
 
-Slice [C2](../Plans/HighLevelPlan/12-C2-HighlightingEveryLanguage.md) adds the other languages and their highlighting, and [D1](../Plans/HighLevelPlan/21-D1-TrustAndInstallingTools.md) adds language servers, linters, fixers, and debuggers.
+Slice [C3](../Plans/HighLevelPlan/13-C3-HighlightingEveryLanguage.md) adds the other languages and their highlighting, and [D1](../Plans/HighLevelPlan/22-D1-TrustAndInstallingTools.md) adds language servers, linters, fixers, and debuggers.

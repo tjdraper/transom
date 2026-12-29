@@ -5,8 +5,9 @@
 #
 # Everywhere: checks the files for secrets and private names, tests the Git hooks, tests and lints
 # the runner, and makes its tarballs for Linux on x86_64 and arm64, without cgo.
-# On a Mac: also lints and builds the runner for macOS, tests the core and TransomKit, and builds
-# the app for macOS and iOS. Nothing is signed or opened, so it needs no certificate and no screen.
+# On a Mac: also lints and builds the runner for macOS, tests the core, TransomKit, and the Mac app,
+# and builds the app for macOS and iOS. Nothing is signed or shown, so it needs no certificate and no
+# screen.
 # On Linux: also builds, lints, and tests the core and the Linux app. Only this runs clang-format
 # and clang-tidy, since Xcode has no clang-tidy, and its clang-format is a different version.
 #
@@ -86,9 +87,9 @@ run_step() {
 }
 
 run_xcode_step() {
-    local name="$1" destination="$2"
+    local name="$1" action="$2" destination="$3"
     # Warnings are errors here, so one can't pass once its file is cached by an incremental build.
-    run_step "$name" . xcodebuild build \
+    run_step "$name" . xcodebuild "$action" \
         -project Apple/Transom.xcodeproj -scheme Transom -configuration Debug \
         -destination "$destination" -derivedDataPath "$logs/DerivedData" \
         CODE_SIGNING_ALLOWED=NO SWIFT_TREAT_WARNINGS_AS_ERRORS=YES GCC_TREAT_WARNINGS_AS_ERRORS=YES
@@ -127,12 +128,14 @@ test_apple() {
     local failed=0 transomkit
     test_transomkit &
     transomkit=$!
-    run_xcode_step app-macos "generic/platform=macOS" || failed=1
+    run_xcode_step app-macos build "generic/platform=macOS" || failed=1
+    # These run inside the app, which shows nothing and connects to nothing while they do.
+    run_xcode_step app-test test "platform=macOS,arch=$(uname -m)" || failed=1
     # SwiftPM throws away the warnings of the SwiftLint plugin, and the app's build doesn't reach the
     # tests, so this lints everything with the copy that build downloaded.
     run_step swift-lint . "$logs/DerivedData/SourcePackages/artifacts/swiftlintplugins/SwiftLintBinary/SwiftLintBinary.artifactbundle/macos/swiftlint" \
         lint --strict --quiet --config Apple/.swiftlint.yml || failed=1
-    run_xcode_step app-ios "generic/platform=iOS" || failed=1
+    run_xcode_step app-ios build "generic/platform=iOS" || failed=1
     wait "$transomkit" || failed=1
     return $failed
 }

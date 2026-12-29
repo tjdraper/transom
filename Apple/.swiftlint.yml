@@ -1,5 +1,6 @@
 included:
   - Transom
+  - TransomTests
   - TransomKit/Sources
   - TransomKit/Tests
   - ../Core/SwiftTests

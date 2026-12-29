@@ -192,6 +192,7 @@ A clean build is not evidence that anything works. Launching the app and looking
 - `Core/` is a C++20 library that every app uses. It holds text, undo, highlighting, folding, indentation, and EditorConfig, and draws nothing. Keep AppKit, UIKit, Qt, and network code out of it.
 - Behavior that should be the same on every platform goes in the core, with its tests. A view only draws and passes on input.
 - `clang-format` and `clang-tidy` pass with no issues. Only a Linux computer runs them. A `NOLINT` comment names the check and says why.
+- List every public header in `Core/include/module.modulemap`. The build doesn't notice a new one otherwise.
 - Swift reads the public headers. It can't call a method named `begin` or `end`, or an operator the compiler derives from `<=>`, and a C++ exception that reaches it ends the app. `Core/SwiftTests/` calls the core from Swift.
 - Positions are never bare integers. The type says whether it counts bytes, UTF-16 units, or lines and columns, since Swift, Qt, and language servers each count differently.
 
@@ -219,7 +220,7 @@ The project uses Swift 6. The app sets `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActo
 
 Every command is defined once, in the shared list, with its name, menu, shortcut, and when it's available (§9). The menus, the palette, and the shortcut settings are built from it. Never add a menu item, shortcut, or button that does something the list doesn't have.
 
-The Mac app is a proper Mac app, with the system's own controls, menus, tabs, Settings window, and text behavior. The apps on iPad, iPhone, and Linux follow their own platforms the same way. When a standard behavior and a custom one would both work, use the standard one.
+The Mac app is a proper Mac app, with the system's own controls, menus, window tabs, Settings window, and text behavior. The apps on iPad, iPhone, and Linux follow their own platforms the same way. When a standard behavior and a custom one would both work, use the standard one.
 
 ## Color and Dark Mode
 
@@ -233,8 +234,9 @@ These apply to the Apple app. Code in the editor takes its colors from the theme
 
 ## Tests
 
-- Tests never use a real project of the user's, and check by hand on a scratch copy until C7 is done.
+- Tests never use a real project of the user's, and check by hand on a scratch copy until C8 is done.
 - Tests never register the runner with launchd or systemd, never use the real Keychain, Secure Enclave, or Secret Service, and listen only on a Unix socket in a temporary folder or a loopback port the system chooses. Keep logic testable apart from those.
+- `Apple/TransomTests/` tests the Mac app's own logic, inside the app, which then starts no runner connections and shows no windows.
 - Tests never use the network. Language servers, linters, and debuggers are played back from fixtures, apart from a separate set, run on request, that uses the real ones.
 - Protocol tests read the shared fixtures in `Protocol/`, so the Swift, C++, and Go clients agree. A change to the protocol changes the spec, the fixtures, and every client together.
 - Every security rule above needs a test for its refusal: the unauthenticated request turned away, the replayed signature rejected, the changed key refused, and the untrusted project's tool not run.

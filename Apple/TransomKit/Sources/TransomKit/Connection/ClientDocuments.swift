@@ -1,0 +1,138 @@
+/// Opening, editing, and saving documents through a client.
+extension RunnerClient {
+    /// Follows a file. Its text comes through the link, now or once there's a connection.
+    public func open(_ path: String) -> DocumentLink {
+        takeTyped()
+        let document = session.open(path)
+        followers.removeAll { follower in
+            if follower.document === document {
+                follower.link.finish()
+                return true
+            }
+            return false
+        }
+        let link = DocumentLink(path: path) { [weak self] in
+            Task { await self?.pump() }
+        }
+        document.screen = link
+        followers.append(Follower(document: document, link: link))
+        if document.isLoaded {
+            _ = link.show(.start(document.text))
+            _ = link.show(.finish)
+        }
+        pump()
+        return link
+    }
+
+    /// Stops following a file. Anything typed in it still reaches the runner.
+    public func close(_ link: DocumentLink) {
+        takeTyped()
+        guard let index = followers.firstIndex(where: { $0.link === link }) else {
+            return
+        }
+        let follower = followers.remove(at: index)
+        follower.document.screen = nil
+        follower.document.close()
+        link.finish()
+        pump()
+    }
+
+    /// Tries again to open a file that was refused.
+    public func openAgain(_ link: DocumentLink) {
+        takeTyped()
+        if let document = document(of: link) {
+            _ = session.open(document.path)
+        }
+        pump()
+    }
+
+    /// Saves open documents once what's typed in them has been answered. One that's refused says why
+    /// in its status.
+    public func save(_ links: [DocumentLink]) {
+        takeTyped()
+        session.save(links.compactMap(document(of:)))
+        pump()
+    }
+
+    /// Saves a project's unsaved files, apart from those `links` follow, and gives those that were
+    /// refused.
+    public func saveOthers(
+        inProject projectID: String?, except links: [DocumentLink]
+    ) async throws -> [(path: String, error: RunnerError)] {
+        // As the spec has it, for a file that changed on disk just before.
+        let triesAtMost = 4
+        let open = Set(links.compactMap { document(of: $0)?.documentID })
+        var refused: [(path: String, error: RunnerError)] = []
+        for _ in 0 ..< triesAtMost {
+            let listed: DocumentList = try await request("documents/listUnsaved", ProjectReference(id: projectID))
+            let retried = Set(refused.map(\.path))
+            let unsaved = listed.documents.filter {
+                !open.contains($0.id) && (retried.isEmpty || retried.contains($0.path))
+            }
+            guard !unsaved.isEmpty else {
+                return []
+            }
+            let versions = unsaved.map { DocumentVersion(documentID: $0.id, version: $0.version) }
+            let saved: DocumentSaveResult = try await request("documents/save", DocumentSave(documents: versions))
+            refused = zip(unsaved, saved.documents).compactMap { document, outcome in
+                outcome.error.map { (document.path, $0) }
+            }
+            guard refused.contains(where: { $0.error.code == .outOfDate }) else {
+                return refused
+            }
+        }
+        return refused
+    }
+
+    /// Changes the encoding a file is saved in, or reads it again as that one.
+    public func setEncoding(_ encoding: String, reread: Bool, of link: DocumentLink) throws {
+        takeTyped()
+        guard session.isReady else {
+            throw NotConnected()
+        }
+        try document(of: link)?.setEncoding(encoding, reread: reread)
+        pump()
+    }
+
+    func takeTyped() {
+        for follower in followers {
+            let changes = follower.link.takeTyped()
+            if !changes.isEmpty {
+                do {
+                    try follower.document.type(changes)
+                } catch {
+                    // The link never lets anything be typed before the text is all here, so this means a
+                    // mistake in the app, and going on would lose what's typed from now on.
+                    preconditionFailure("An edit didn't fit its text")
+                }
+            }
+        }
+    }
+
+    func updateLinks() {
+        followers.removeAll { follower in
+            follower.link.update(status(of: follower.document))
+            return follower.document.sameAs != nil
+        }
+    }
+
+    private func document(of link: DocumentLink) -> OpenDocument? {
+        followers.first { $0.link === link }?.document
+    }
+
+    private func status(of document: OpenDocument) -> DocumentStatus {
+        var status = DocumentStatus(path: document.path)
+        status.state = document.state
+        status.refusal = document.refusal
+        status.saveRefusal = document.saveRefusal
+        status.isWaiting = document.hasUnanswered
+        if let same = document.sameAs {
+            status.sameAs = followers.first { $0.document === same }?.link
+        }
+        return status
+    }
+}
+
+struct DocumentList: Codable {
+    let documents: [UnsavedDocument]
+}

@@ -1,0 +1,24 @@
+#pragma once
+
+#include "TransomCore/Positions.h"
+
+#include <cstddef>
+#include <random>
+#include <source_location>
+#include <string>
+#include <string_view>
+
+namespace transom::checks {
+
+void check(bool condition, std::string_view what, const std::source_location& where = std::source_location::current());
+int failureCount();
+
+std::string randomText(std::mt19937& random, unsigned maximumPieces);
+std::size_t characterStart(std::string_view text, std::size_t offset);
+ByteOffset byteOffset(std::size_t offset);
+// A range between whole characters, at most about `longest` bytes long.
+ByteRange randomRange(std::mt19937& random, std::string_view text, unsigned longest);
+
+void testDocuments();
+
+} // namespace transom::checks

@@ -1,0 +1,45 @@
+#if os(macOS)
+import CxxStdlib
+import TransomCore
+
+/// Where someone was in a file, kept by line so it still fits when the file has changed a little.
+struct EditorPosition: Codable, Equatable {
+    struct Place: Codable, Equatable {
+        var line: Int64 = 0
+        /// In UTF-16 units from the line's start.
+        var column: Int64 = 0
+    }
+
+    var anchor = Place()
+    var head = Place()
+    var topLine: Int64 = 0
+    var rowInTopLine: Double = 0
+}
+
+extension transom.Document {
+    var editorPosition: EditorPosition {
+        let selection = primarySelection()
+        return EditorPosition(
+            anchor: place(of: selection.anchor), head: place(of: selection.head),
+            topLine: topLine().value, rowInTopLine: rowInTopLine()
+        )
+    }
+
+    func restore(_ position: EditorPosition) {
+        setSelection(offset(of: position.anchor), offset(of: position.head))
+        scrollTo(transom.LineIndex(value: position.topLine), position.rowInTopLine)
+    }
+
+    func place(of offset: transom.ByteOffset) -> EditorPosition.Place {
+        let line = lineOf(offset)
+        return EditorPosition.Place(line: line.value, column: utf16(offset).value - utf16(startOf(line)).value)
+    }
+
+    /// The nearest place there is, when the line or the column is past the end.
+    func offset(of place: EditorPosition.Place) -> transom.ByteOffset {
+        let line = transom.LineIndex(value: min(max(place.line, 0), lines() - 1))
+        let units = utf16(startOf(line)).value + max(place.column, 0)
+        return min(byte(transom.Utf16Offset(value: units)), visibleEnd(line))
+    }
+}
+#endif

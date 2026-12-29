@@ -12,9 +12,20 @@
 		7A0000000000000000000022 /* Transom.icon in Resources */ = {isa = PBXBuildFile; fileRef = 7A0000000000000000000023 /* Transom.icon */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		7A0000000000000000000038 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 7A000000000000000000000D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7A0000000000000000000009;
+			remoteInfo = Transom;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
 		7A0000000000000000000003 /* Transom.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Transom.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7A0000000000000000000023 /* Transom.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; name = Transom.icon; path = ../Icons/Transom.icon; sourceTree = "<group>"; };
+		7A0000000000000000000030 /* TransomTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TransomTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -26,6 +37,11 @@
 		7A0000000000000000000005 /* Configuration */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Configuration;
+			sourceTree = "<group>";
+		};
+		7A0000000000000000000031 /* TransomTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = TransomTests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -40,6 +56,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		7A0000000000000000000032 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -47,6 +70,7 @@
 			isa = PBXGroup;
 			children = (
 				7A0000000000000000000004 /* Transom */,
+				7A0000000000000000000031 /* TransomTests */,
 				7A0000000000000000000005 /* Configuration */,
 				7A0000000000000000000023 /* Transom.icon */,
 				7A0000000000000000000008 /* Products */,
@@ -57,6 +81,7 @@
 			isa = PBXGroup;
 			children = (
 				7A0000000000000000000003 /* Transom.app */,
+				7A0000000000000000000030 /* TransomTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -90,6 +115,27 @@
 			productReference = 7A0000000000000000000003 /* Transom.app */;
 			productType = "com.apple.product-type.application";
 		};
+		7A0000000000000000000033 /* TransomTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7A0000000000000000000034 /* Build configuration list for PBXNativeTarget "TransomTests" */;
+			buildPhases = (
+				7A0000000000000000000035 /* Sources */,
+				7A0000000000000000000032 /* Frameworks */,
+				7A0000000000000000000036 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				7A0000000000000000000037 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				7A0000000000000000000031 /* TransomTests */,
+			);
+			name = TransomTests;
+			productName = TransomTests;
+			productReference = 7A0000000000000000000030 /* TransomTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -120,6 +166,7 @@
 			projectRoot = "";
 			targets = (
 				7A0000000000000000000009 /* Transom */,
+				7A0000000000000000000033 /* TransomTests */,
 			);
 		};
 /* End PBXProject section */
@@ -130,6 +177,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				7A0000000000000000000022 /* Transom.icon in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7A0000000000000000000036 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -165,12 +219,24 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		7A0000000000000000000035 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
 		7A0000000000000000000024 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			productRef = 7A0000000000000000000027 /* SwiftLintBuildToolPlugin */;
+		};
+		7A0000000000000000000037 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 7A0000000000000000000009 /* Transom */;
+			targetProxy = 7A0000000000000000000038 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -251,6 +317,7 @@
 				INFOPLIST_KEY_NSDesktopFolderUsageDescription = "Transom opens the projects you keep there.";
 				INFOPLIST_KEY_NSDocumentsFolderUsageDescription = "Transom opens the projects you keep there.";
 				INFOPLIST_KEY_NSDownloadsFolderUsageDescription = "Transom opens the projects you keep there.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Transom connects to the runners you pair with on your network.";
 				INFOPLIST_KEY_NSNetworkVolumesUsageDescription = "Transom opens the projects you keep there.";
 				INFOPLIST_KEY_NSRemovableVolumesUsageDescription = "Transom opens the projects you keep there.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphone*]" = YES;
@@ -291,6 +358,7 @@
 				INFOPLIST_KEY_NSDesktopFolderUsageDescription = "Transom opens the projects you keep there.";
 				INFOPLIST_KEY_NSDocumentsFolderUsageDescription = "Transom opens the projects you keep there.";
 				INFOPLIST_KEY_NSDownloadsFolderUsageDescription = "Transom opens the projects you keep there.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Transom connects to the runners you pair with on your network.";
 				INFOPLIST_KEY_NSNetworkVolumesUsageDescription = "Transom opens the projects you keep there.";
 				INFOPLIST_KEY_NSRemovableVolumesUsageDescription = "Transom opens the projects you keep there.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphone*]" = YES;
@@ -314,6 +382,44 @@
 			};
 			name = Release;
 		};
+		7A0000000000000000000039 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 7A0000000000000000000005 /* Configuration */;
+			baseConfigurationReferenceRelativePath = App.xcconfig;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).TransomTests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_OBJC_INTEROP_MODE = objcxx;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Transom (Debug).app/Contents/MacOS/Transom (Debug)";
+			};
+			name = Debug;
+		};
+		7A000000000000000000003A /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 7A0000000000000000000005 /* Configuration */;
+			baseConfigurationReferenceRelativePath = App.xcconfig;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).TransomTests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_OBJC_INTEROP_MODE = objcxx;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Transom.app/Contents/MacOS/Transom";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -331,6 +437,15 @@
 			buildConfigurations = (
 				7A0000000000000000000012 /* Debug */,
 				7A0000000000000000000013 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7A0000000000000000000034 /* Build configuration list for PBXNativeTarget "TransomTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7A0000000000000000000039 /* Debug */,
+				7A000000000000000000003A /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
