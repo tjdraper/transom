@@ -221,14 +221,18 @@ func (s *Store) refresh(ctx context.Context, d *document) *protocol.Error {
 	var changes []protocol.Change
 	switch {
 	case found.isMissing:
-		if before.IsMissing && (before.HasText || before.Version > 0) {
+		// A version that had a text can't come to mean that there's none, once the text is let go of.
+		meansNoText := before.Version > 0 && before.Hash == ""
+		if before.IsMissing && (before.HasText || meansNoText) {
 			return nil
 		}
 		next.IsMissing = true
 		if !before.HasText {
 			next.Version = before.Highest + 1
 			next.Highest, next.Hash, next.isWhole = next.Version, "", true
-			next.Encoding, next.FileEncoding = textencoding.UTF8, textencoding.UTF8
+			if next.FileEncoding == "" {
+				next.Encoding, next.FileEncoding = textencoding.UTF8, textencoding.UTF8
+			}
 		}
 	case !before.HasText:
 		next.start(found)

@@ -726,6 +726,48 @@ func TestADeletedFileKeepsItsEditsAndItsPlace(t *testing.T) {
 	desk.expect("notes.txt", "one!\n")
 }
 
+func TestADeletedFilesOldVersionNeverMeansNoText(t *testing.T) {
+	t.Parallel()
+	for name, isOpen := range map[string]bool{"deleted while open": true, "deleted while closed": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			// Arrange
+			desk := newDesk(t)
+			path := desk.write("notes.txt", "caf\xe9\n")
+			laptop := newDevice(t, desk.store, "Laptop")
+			opened := laptop.open(path)
+			if !isOpen {
+				laptop.Leave()
+			}
+			must(t, os.Remove(path))
+			if isOpen {
+				laptop.hears(func(c protocol.DocumentChanged) bool { return c.State.File == "missing" })
+				laptop.Leave()
+			}
+			back := newDevice(t, desk.store, "Laptop")
+
+			// Act
+			again := accepted(t, func(a Answer[protocol.OpenDocumentResult]) {
+				back.Open(t.Context(), protocol.OpenDocument{
+					Path: path, Have: &protocol.Have{DocumentID: opened.DocumentID, Version: opened.Version, Hash: hashOf(*opened.Text.Text)},
+				}, a)
+			})
+			given := accepted(t, func(a Answer[protocol.UploadDocumentResult]) {
+				back.Upload(protocol.UploadDocument{DocumentID: again.DocumentID, Text: *opened.Text.Text, Done: true, Keep: true}, a)
+			})
+
+			// Assert
+			if again.DocumentID != opened.DocumentID || again.Version != opened.Version+1 || again.Text.Text != nil || again.State.File != "missing" {
+				t.Errorf("got %+v", again)
+			}
+			if refusal := back.save(again.DocumentID, given.Version); refusal != nil {
+				t.Fatal(refusal)
+			}
+			desk.expect("notes.txt", "caf\xe9\n")
+		})
+	}
+}
+
 func TestARunnerWithAnOlderCopyGivesTheDocumentANewID(t *testing.T) {
 	t.Parallel()
 	// Arrange

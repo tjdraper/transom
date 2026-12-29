@@ -44,7 +44,9 @@ type player struct {
 	t      *testing.T
 	folder string
 	server *runningServer
-	names  protocoltest.Names
+	// serving is what's behind server.
+	serving *Server
+	names   protocoltest.Names
 	// real and fixed map between the fixture's values and the runner's.
 	real    map[string]any
 	devices map[string]*played
@@ -112,13 +114,34 @@ func (p *player) any() *asking {
 }
 
 func (p *player) start(exchange protocoltest.Exchange) {
-	server := start(p.t, nil)
-	p.server = &server
+	p.startServer()
 	for name := range exchange.Connections {
 		p.connect(name)
 	}
 	added := asked[protocol.AddProjectResult](p.any(), "projects/add", protocol.Path{Path: p.folder})
 	p.real["projectId p_1"] = added.Project.ProjectID
+}
+
+func (p *player) startServer() {
+	server := start(p.t, func(s *Server) { p.serving = s })
+	p.server = &server
+}
+
+// disconnect waits for the runner to notice, as it would have by the time someone's back.
+func (p *player) disconnect(device *played) {
+	p.t.Helper()
+	count := func() int {
+		p.serving.mu.Lock()
+		defer p.serving.mu.Unlock()
+		return len(p.serving.open)
+	}
+	before := count()
+	must(p.t, device.conn.Close())
+	for giveUp := time.Now().Add(10 * time.Second); count() >= before; time.Sleep(time.Millisecond) {
+		if time.Now().After(giveUp) {
+			p.t.Fatal("the runner didn't notice that a client left")
+		}
+	}
 }
 
 func (p *player) connect(name string) {
@@ -132,12 +155,9 @@ func (p *player) step(i int, step protocoltest.Step, isCrossed bool) {
 	case step.Disk != nil:
 		p.disk(step.Disk)
 	case step.LosesData:
-		server := start(p.t, nil)
-		p.server = &server
+		p.startServer()
 	case step.Drops, step.Relaunches:
-		_ = device.conn.Close()
-		// The runner has to notice before the next step, as it would have by the time someone's back.
-		time.Sleep(20 * time.Millisecond)
+		p.disconnect(device)
 	case step.Connects:
 		p.connect(step.On)
 	case step.Client != nil:
