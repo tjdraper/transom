@@ -10,8 +10,8 @@
 # one there, restarts the runner if that's turned on, and opens the app, which can show those. It
 # isn't notarized: a build made on this Mac has no quarantine flag, so Gatekeeper never checks it.
 #
-# --runner, on Linux, builds the runner, puts it in ~/.local/share/transom, and installs it as a
-# service, in place of the one there. To try the Linux app, use Linux/bin/run.
+# --runner, on Linux, makes the runner's tarball, unpacks it in ~/.local/lib/transom as on a server,
+# and installs it as a service, in place of the one there. To try the Linux app, use Linux/bin/run.
 #
 # Usage:
 #   Scripts/install-test-build.sh --mac
@@ -113,13 +113,13 @@ install_on_mac() {
 }
 
 install_runner() {
-    local folder="$HOME/.local/share/transom"
+    local folder="$HOME/.local/lib/transom"
 
     step "Building the runner"
-    mkdir -p "$folder"
-    # Renamed into place, since Linux won't write over a program that's running.
-    (cd Runner && CGO_ENABLED=0 go build -trimpath -o "$folder/transom.new" ./cmd/transom)
-    mv -f "$folder/transom.new" "$folder/transom"
+    Scripts/package-runner.sh
+    rm -rf "$folder"
+    mkdir -p "$(dirname "$folder")"
+    tar -xzf build/runner-linux/transom-runner-*-"$(uname -m)".tar.gz -C "$(dirname "$folder")"
 
     step "Installing the runner"
     "$folder/transom" runner install

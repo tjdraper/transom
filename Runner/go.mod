@@ -5,7 +5,10 @@ go 1.27.4
 require (
 	github.com/go-git/go-billy/v6 v6.0.0-beta.1
 	github.com/go-git/go-git/v6 v6.0.0-beta.2
+	golang.org/x/crypto v0.62.0
 	golang.org/x/sys v0.51.0
+	golang.org/x/term v0.49.0
+	rsc.io/qr v0.2.0
 )
 
 require (
@@ -15,7 +18,5 @@ require (
 	github.com/go-git/gcfg/v2 v2.0.3 // indirect
 	github.com/pjbgf/sha1cd v0.8.0 // indirect
 	github.com/sergi/go-diff v1.4.5 // indirect
-	golang.org/x/crypto v0.62.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
-	golang.org/x/term v0.49.0 // indirect
 )

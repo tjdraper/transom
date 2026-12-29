@@ -7,14 +7,14 @@ import (
 
 func TestTheUnitStartsThisProgramAndKeepsItRunning(t *testing.T) {
 	// Act
-	unit, err := unitFor("/home/sam/.local/share/transom/transom")
+	unit, err := unitFor("/home/sam/.local/lib/transom/transom")
 
 	// Assert
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, line := range []string{
-		"ExecStart=/home/sam/.local/share/transom/transom runner\n", "Restart=always\n", "StartLimitIntervalSec=0\n",
+		"ExecStart=/home/sam/.local/lib/transom/transom runner\n", "Type=notify\n", "Restart=always\n", "StartLimitIntervalSec=0\n",
 		"WantedBy=default.target\n",
 	} {
 		if !strings.Contains(string(unit), "\n"+line) {

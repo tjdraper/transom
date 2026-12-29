@@ -35,6 +35,7 @@ var handlers = map[string]handler{
 	"git/committed":       handled(readCommitted),
 	"search/files":        handled(searchFiles),
 	"search/text":         handled(searchText),
+	"question/answer":     handled(answerQuestion),
 }
 
 // handled gives a request's handler its own type of parameters, which protocol.Messages decides.

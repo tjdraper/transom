@@ -59,6 +59,7 @@ func (c *connection) signIn(id int64, envelope protocol.Envelope) bool {
 	c.signedIn.Store(true)
 	c.server.Devices.Seen(device.ID)
 	c.server.Log.Info("a device signed in", "kind", knownKind(device.Kind))
+	c.hearQuestions()
 	return true
 }
 

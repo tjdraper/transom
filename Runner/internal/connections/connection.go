@@ -46,6 +46,8 @@ type connection struct {
 	documents *documents.Client
 	lanes     lanes
 	unsaved   unsavedTold
+	// leaveQuestions is nil for a connection that isn't asked any.
+	leaveQuestions func()
 }
 
 func newLocalConnection(server *Server, conn *net.UnixConn) *connection {
@@ -83,6 +85,9 @@ func (c *connection) serve() {
 	c.cancel()
 	c.running.Wait()
 	c.server.windows.Left(c)
+	if c.leaveQuestions != nil {
+		c.leaveQuestions()
+	}
 	c.watching.stop()
 	if c.documents != nil {
 		c.documents.Leave()
@@ -186,6 +191,7 @@ func (c *connection) greet(envelope protocol.Envelope) bool {
 	if c.isLocal() {
 		c.signedIn.Store(true)
 		c.server.Log.Info("a client connected", "kind", knownKind(hello.Client.Kind))
+		c.hearQuestions()
 	}
 	return true
 }

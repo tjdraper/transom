@@ -25,8 +25,10 @@ func (c Command) OpenPairing(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", explained(err)
 	}
+	columns, rows := c.Terminal.Size()
 	c.Terminal.Say(fmt.Sprintf("Paste this code into Transom on the new device, or give it to `transom pair` there. "+
-		"It works once, until %s.\n\n%s\n\nWaiting for the device…\n", opened.ExpiresAt.Local().Format("15:04"), opened.Code))
+		"It works once, until %s.\n\n%s\n\n%sWaiting for the device…\n",
+		opened.ExpiresAt.Local().Format("15:04"), opened.Code, qrCode(opened.Code, columns, rows)))
 
 	waiting, cancel := context.WithDeadline(ctx, opened.ExpiresAt)
 	defer cancel()

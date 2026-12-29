@@ -1,15 +1,12 @@
 package service
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"io/fs"
 	"log/slog"
 	"os"
-	"os/exec"
-	"os/user"
 	"path/filepath"
 	"strings"
 
@@ -18,13 +15,10 @@ import (
 
 const unitName = "transom-runner.service"
 
-// Install makes the running binary a systemd user service, starts it, and turns on lingering, so it
-// starts at boot with nobody logged in. Over an older one, it restarts it into this binary. It first
-// asks for a pairing password when the account needs one, so stopping there leaves nothing behind.
+// Install makes the running binary a systemd user service that starts at boot with nobody logged in,
+// and starts it. Over an older one, it restarts it into this binary. Everything that can refuse, or
+// needs a person, comes before the service is changed.
 func Install(ctx context.Context, terminal presence.Terminal) error {
-	if err := setUpPairing(ctx, terminal); err != nil {
-		return err
-	}
 	program, err := os.Executable()
 	if err != nil {
 		return fmt.Errorf("finding this program: %w", err)
@@ -34,6 +28,20 @@ func Install(ctx context.Context, terminal presence.Terminal) error {
 	}
 	unit, err := unitFor(program)
 	if err != nil {
+		return err
+	}
+	manager, err := findUserManager()
+	if err != nil {
+		return err
+	}
+	if manager.account.Uid == "0" {
+		terminal.Say("Warning: you're installing this as root, so any device you pair can change everything on this computer. " +
+			"Installed for an ordinary account, it could change only what that account can.\n")
+	}
+	if err := manager.keepRunning(ctx); err != nil {
+		return err
+	}
+	if err := setUpPairing(ctx, terminal); err != nil {
 		return err
 	}
 	path, err := unitPath()
@@ -48,11 +56,11 @@ func Install(ctx context.Context, terminal presence.Terminal) error {
 	}
 	// Restarting starts it too, and `enable --now` would leave an older one running.
 	for _, arguments := range [][]string{{"daemon-reload"}, {"enable", unitName}, {"restart", unitName}} {
-		if err := systemctl(ctx, arguments...); err != nil {
+		if err := manager.systemctl(ctx, arguments...); err != nil {
 			return err
 		}
 	}
-	return linger(ctx)
+	return nil
 }
 
 func setUpPairing(ctx context.Context, terminal presence.Terminal) error {
@@ -75,34 +83,17 @@ func Uninstall(ctx context.Context) error {
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
 		return errors.New("the runner isn't installed")
 	}
-	if err := systemctl(ctx, "disable", "--now", unitName); err != nil {
+	manager, err := findUserManager()
+	if err != nil {
+		return err
+	}
+	if err := manager.systemctl(ctx, "disable", "--now", unitName); err != nil {
 		return err
 	}
 	if err := os.Remove(path); err != nil {
 		return fmt.Errorf("removing the service: %w", err)
 	}
-	return systemctl(ctx, "daemon-reload")
-}
-
-func linger(ctx context.Context) error {
-	account, err := user.Current()
-	if err != nil {
-		return fmt.Errorf("finding your account: %w", err)
-	}
-	said, err := exec.CommandContext(ctx, "loginctl", "enable-linger", account.Username).CombinedOutput() //nolint:gosec // G204: the user's own name.
-	if err != nil {
-		return fmt.Errorf("the runner is running, but it won't start until you log in. To start it at boot, run "+
-			"`sudo loginctl enable-linger %s`: %w: %s", account.Username, err, bytes.TrimSpace(said))
-	}
-	return nil
-}
-
-func systemctl(ctx context.Context, arguments ...string) error {
-	said, err := exec.CommandContext(ctx, "systemctl", append([]string{"--user"}, arguments...)...).CombinedOutput() //nolint:gosec // G204: the arguments are all above.
-	if err != nil {
-		return fmt.Errorf("systemctl --user %s: %w: %s", strings.Join(arguments, " "), err, bytes.TrimSpace(said))
-	}
-	return nil
+	return manager.systemctl(ctx, "daemon-reload")
 }
 
 func unitPath() (string, error) {
@@ -124,6 +115,7 @@ Description=Transom runner
 StartLimitIntervalSec=0
 
 [Service]
+Type=notify
 ExecStart=` + program + ` runner
 Restart=always
 RestartSec=5

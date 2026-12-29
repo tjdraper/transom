@@ -41,6 +41,13 @@ const usage = `Usage: transom <command>
   help                       print this
 `
 
+const (
+	installed = "The runner is running, and starts by itself from now on. To use it from another device, choose an address with " +
+		"`transom listen`, and then run `transom pair`.\n"
+	uninstalled = "The runner is stopped, and won't start again. Its paired devices and unsaved edits are still in " +
+		"~/.local/state/transom.\n"
+)
+
 // interrupted is what a shell expects of a command that Control-C stopped.
 const interrupted = 130
 
@@ -82,9 +89,9 @@ func runner(ctx context.Context, arguments []string, terminal command.Console, o
 	case len(arguments) == 0:
 		return beRunner(ctx, errorOutput)
 	case slices.Equal(arguments, []string{"install"}):
-		return report(service.Install(ctx, terminal), "The runner is running, and starts by itself from now on.\n", output, errorOutput)
+		return report(service.Install(ctx, terminal), installed, output, errorOutput)
 	case slices.Equal(arguments, []string{"uninstall"}):
-		return report(service.Uninstall(ctx), "The runner is stopped, and won't start again.\n", output, errorOutput)
+		return report(service.Uninstall(ctx), uninstalled, output, errorOutput)
 	case slices.Equal(arguments, []string{"password"}):
 		return ask(ctx, []string{"password"}, terminal, output, errorOutput)
 	default:

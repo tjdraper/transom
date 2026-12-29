@@ -33,7 +33,7 @@ part_title() {
 set_part_paths() {
     case "$1" in
         scripts) part_paths=(Scripts) ;;
-        runner) part_paths=(Runner Protocol Languages) ;;
+        runner) part_paths=(Runner Protocol Languages Scripts/package-runner.sh) ;;
         core) part_paths=(Core) ;;
         apple) part_paths=(Apple Core Protocol Icons/Transom.icon Scripts/bundle-runner.sh) ;;
         linux) part_paths=(Linux Core Protocol .clang-format .clang-tidy) ;;

@@ -84,6 +84,11 @@ func NotFound(kind, message string) *Error {
 	return withData(CodeNotFound, message, map[string]string{"kind": kind})
 }
 
+// AlreadyAnswered is for a question that someone else answered first.
+func AlreadyAnswered() *Error {
+	return &Error{Code: CodeAlreadyAnswered, Message: "Another device answered first."}
+}
+
 // Unreadable is for a file or a folder that can't be used, for a reason the spec lists.
 func Unreadable(reason, message string) *Error {
 	return withData(CodeUnreadable, message, map[string]string{"reason": reason})

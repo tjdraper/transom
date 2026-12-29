@@ -26,6 +26,7 @@ import (
 	"github.com/tjdraper/transom/Runner/internal/presence"
 	"github.com/tjdraper/transom/Runner/internal/projects"
 	"github.com/tjdraper/transom/Runner/internal/protocol"
+	"github.com/tjdraper/transom/Runner/internal/questions"
 	"github.com/tjdraper/transom/Runner/internal/repositories"
 	"github.com/tjdraper/transom/Runner/internal/saving"
 	"github.com/tjdraper/transom/Runner/internal/secrets"
@@ -125,6 +126,7 @@ func Run(ctx context.Context, options Options) error {
 		Documents: open,
 		Names:     finding.New(reached, rules, options.Log),
 		Texts:     &textsearch.Searcher{Access: reached, Rules: rules, Documents: open},
+		Questions: questions.NewBoard(options.Log),
 	})
 	if err != nil {
 		return err //nolint:wrapcheck // It says what failed.
@@ -136,6 +138,9 @@ func Run(ctx context.Context, options Options) error {
 	defer listeners.Wait()
 	defer stopListening()
 	options.Log.Info("the runner started", "version", options.Version, "took", time.Since(started).Round(time.Millisecond))
+	if err := tellReady(ctx); err != nil {
+		return err
+	}
 	if options.serving != nil {
 		options.serving(listener)
 	}

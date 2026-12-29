@@ -26,6 +26,7 @@ import (
 	"github.com/tjdraper/transom/Runner/internal/listening"
 	"github.com/tjdraper/transom/Runner/internal/projects"
 	"github.com/tjdraper/transom/Runner/internal/protocol"
+	"github.com/tjdraper/transom/Runner/internal/questions"
 	"github.com/tjdraper/transom/Runner/internal/repositories"
 	"github.com/tjdraper/transom/Runner/internal/secrets"
 	"github.com/tjdraper/transom/Runner/internal/textsearch"
@@ -110,6 +111,7 @@ func startIn(t *testing.T, folder string, change func(*Server)) runningServer {
 		Presence: madeUpPresence{}, Network: network, Devices: paired, Projects: kept, Folders: folders.NewLister(reached, rules), Files: files.New(reached),
 		Commits: &lastcommit.Reader{Access: reached, User: user, Rules: rules}, Watcher: watcher, Log: log, Documents: open,
 		Names: finding.New(reached, rules, log), Texts: &textsearch.Searcher{Access: reached, Rules: rules, Documents: open},
+		Questions: questions.NewBoard(log),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -290,7 +292,7 @@ func TestWhatIsNotAProperRequestIsRefused(t *testing.T) {
 		code    protocol.Code
 	}{
 		"an unknown method":      {`{"jsonrpc":"2.0","id":2,"method":"made/up","params":{}}`, protocol.CodeMethodNotFound},
-		"one not built yet":      {`{"jsonrpc":"2.0","id":2,"method":"question/answer","params":{}}`, protocol.CodeMethodNotFound},
+		"one not built yet":      {`{"jsonrpc":"2.0","id":2,"method":"open/request","params":{}}`, protocol.CodeMethodNotFound},
 		"a second hello":         {strings.Replace(hello, `"id":1`, `"id":2`, 1), protocol.CodeMethodNotFound},
 		"no method":              {`{"jsonrpc":"2.0","id":2}`, protocol.CodeInvalidRequest},
 		"another kind of RPC":    {`{"jsonrpc":"1.0","id":2,"method":"ping"}`, protocol.CodeInvalidRequest},

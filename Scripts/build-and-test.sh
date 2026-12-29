@@ -4,7 +4,7 @@
 # single warning.
 #
 # Everywhere: checks the files for secrets and private names, tests the Git hooks, tests and lints
-# the runner, and builds it for Linux on x86_64 and arm64 without cgo.
+# the runner, and makes its tarballs for Linux on x86_64 and arm64, without cgo.
 # On a Mac: also lints and builds the runner for macOS, tests the core and TransomKit, and builds
 # the app for macOS and iOS. Nothing is signed or opened, so it needs no certificate and no screen.
 # On Linux: also builds, lints, and tests the core and the Linux app. Only this runs clang-format
@@ -103,10 +103,7 @@ test_runner() {
     # -count=1, since Go caches results without noticing changes outside its module, such as fixtures.
     run_step runner-test Runner go test -race -count=1 ./... || failed=1
     run_step runner-lint-linux Runner env GOOS=linux CGO_ENABLED=0 golangci-lint run ./... || failed=1
-    run_step runner-linux-x86 Runner env CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
-        go build -o "$logs/runner/linux-x86_64/transom" ./cmd/transom || failed=1
-    run_step runner-linux-arm Runner env CGO_ENABLED=0 GOOS=linux GOARCH=arm64 \
-        go build -o "$logs/runner/linux-aarch64/transom" ./cmd/transom || failed=1
+    run_step runner-tarballs . Scripts/package-runner.sh || failed=1
     if [[ $platform == mac ]]; then
         run_step runner-lint-macos Runner golangci-lint run ./... || failed=1
         run_step runner-macos Runner go build -o "$logs/runner/macos/transom" ./cmd/transom || failed=1

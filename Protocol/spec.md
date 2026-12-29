@@ -432,8 +432,8 @@ When the runner needs an answer, such as whether to trust a project, it asks eve
 
 - **`kind` and `about`** let an app show its own interface for a question it knows. For one it doesn't, it shows the `title`, `text`, and `options`. All of it is shown as plain text.
 - **`question/answer`,** with `questionId`, `optionId`, and `"byPerson": true`, answers it. The first answer counts, and a later one gets `alreadyAnswered`.
-- **`question/closed`,** with `questionId`, tells everyone it was asked that it's settled.
-- **With nobody connected, it waits.** It's never answered by a timer or a default.
+- **`question/closed`,** with `questionId`, tells everyone it was asked that it's settled, or that the runner no longer needs an answer. It can come before the result of the client's own `question/answer`. An answer to a question the runner no longer needs gets `notFound`.
+- **With nobody connected, it waits.** It's never answered by a timer or a default. A question doesn't outlast the runner: after a restart, what needed the answer asks again, with a new `questionId`.
 
 Version 1 has no kinds of its own. D1 adds the first two.
 

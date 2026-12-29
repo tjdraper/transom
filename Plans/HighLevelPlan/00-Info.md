@@ -22,7 +22,7 @@ Check off a slice here when its "done when" is true.
 - [x] [B3. Open documents](07-B3-OpenDocuments.md): Engine, 3–4 sessions
 - [x] [B4. TLS and pairing](08-B4-TLSAndPairing.md): Engine, 2 sessions, needs you
 - [x] [B5. File and text search](09-B5-FileAndTextSearch.md): Engine, 1 session
-- [ ] [B6. Headless servers](10-B6-HeadlessServers.md): Engine, 1 session, needs you
+- [x] [B6. Headless servers](10-B6-HeadlessServers.md): Engine, 1 session, needs you
 
 ### Phase C: The Mac app
 

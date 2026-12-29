@@ -46,6 +46,8 @@ type typing struct {
 
 func (t *typing) IsInteractive() bool { return !t.isScript }
 
+func (t *typing) Size() (columns, rows int) { return 0, 0 }
+
 func (t *typing) ReadPassword(context.Context, string) (string, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()

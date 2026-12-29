@@ -28,6 +28,8 @@ type Terminal interface {
 	IsInteractive() bool
 	ReadPassword(ctx context.Context, prompt string) (string, error)
 	Say(text string)
+	// Size is zero for what isn't a terminal, such as a file.
+	Size() (columns, rows int)
 }
 
 // Command is the transom command, on this computer's runner and the ones it's paired with.

@@ -25,6 +25,19 @@ func (c Console) Say(text string) {
 	_, _ = io.WriteString(c.Output, text)
 }
 
+// Size is the size of the terminal text is written to.
+func (c Console) Size() (columns, rows int) {
+	file, ok := c.Output.(*os.File)
+	if !ok {
+		return 0, 0
+	}
+	columns, rows, err := term.GetSize(int(file.Fd())) //nolint:gosec // G115: a file descriptor fits in an int.
+	if err != nil {
+		return 0, 0
+	}
+	return columns, rows
+}
+
 // ReadPassword doesn't show what's typed.
 func (c Console) ReadPassword(ctx context.Context, prompt string) (string, error) {
 	terminal := int(c.Input.Fd()) //nolint:gosec // G115: a file descriptor fits in an int.
