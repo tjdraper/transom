@@ -1,8 +1,12 @@
 package access
 
 import (
+	"context"
+	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/tjdraper/transom/Runner/internal/protocol"
 )
 
 // Where System Settings lets Transom into a folder.
@@ -47,6 +51,28 @@ func isInside(folder, path string) bool {
 	path = filepath.Clean(path)
 	return len(path) >= len(folder) && strings.EqualFold(path[:len(folder)], folder) &&
 		(len(path) == len(folder) || path[len(folder)] == '/')
+}
+
+// IsGuard reports whether path is itself a folder macOS asks about, so opening it could wait where
+// opening the folder it's in didn't. The path must have no links.
+func (a *Access) IsGuard(path string) bool {
+	if !a.IsMac {
+		return false
+	}
+	found, ok := guardNamed(a.Home, path)
+	return ok && strings.EqualFold(found.folder, path)
+}
+
+// Enter refuses a folder that can't be opened.
+func (a *Access) Enter(ctx context.Context, folder string) *protocol.Error {
+	_, refusal := Read(ctx, a, folder, func() (struct{}, error) {
+		opened, err := os.Open(folder) //nolint:gosec // G304: a client can name any folder its user can open.
+		if err != nil {
+			return struct{}{}, err //nolint:wrapcheck // Refusal reads it.
+		}
+		return struct{}{}, opened.Close() //nolint:wrapcheck // The same.
+	})
+	return refusal
 }
 
 // IsGuarded reports whether opening path could wait for someone to answer macOS.

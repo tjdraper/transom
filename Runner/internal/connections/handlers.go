@@ -33,6 +33,8 @@ var handlers = map[string]handler{
 	"files/delete":        changing(deleteFiles),
 	"files/read":          handled(readFile),
 	"git/committed":       handled(readCommitted),
+	"search/files":        handled(searchFiles),
+	"search/text":         handled(searchText),
 }
 
 // handled gives a request's handler its own type of parameters, which protocol.Messages decides.

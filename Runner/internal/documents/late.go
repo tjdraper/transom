@@ -29,7 +29,7 @@ func (s *Store) takeLate(d *document, old *os.File, last image) {
 		now := saving.IdentityOf(info)
 		if now == known || time.Now().After(giveUp) {
 			// One that was only emptied was about to be written, by a program that never got to it.
-			if now == last.Identity || now.Size == 0 || now.Size > largestFile {
+			if now == last.Identity || now.Size == 0 || now.Size > LargestFile {
 				return
 			}
 			break
@@ -37,7 +37,7 @@ func (s *Store) takeLate(d *document, old *os.File, last image) {
 		// It may not be done yet.
 		known = now
 	}
-	data, err := io.ReadAll(io.NewSectionReader(old, 0, largestFile))
+	data, err := io.ReadAll(io.NewSectionReader(old, 0, LargestFile))
 	if err != nil {
 		return
 	}

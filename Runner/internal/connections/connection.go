@@ -267,7 +267,7 @@ func (c *connection) takeRequest(id int64, envelope protocol.Envelope) {
 	}
 	c.running.Go(func() {
 		defer stop()
-		result, refusal := handle(ctx, c, params)
+		result, refusal := handle(context.WithValue(ctx, requestIDKey{}, id), c, params)
 		c.finish(id)
 		c.answer(id, result, refusal)
 	})

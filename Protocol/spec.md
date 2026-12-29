@@ -350,7 +350,7 @@ For each document it has open or has unanswered edits in, the client keeps the l
 `documents/changeTogether` changes every file it's given, or none, even if the runner is killed partway. Rename and Replace in Files use it, after showing a preview.
 
 - **`groupId`** is random, chosen by the client. Sent again with the same one, it's made only once, and gets the same answer.
-- **`files`** is a list, each with a `path`, its `changes`, and what they were made to: a `documentId` and `version` for a file with a document, or a `revision` for one without.
+- **`files`** is a list, each with a `path`, its `changes`, and what they were made to: a `documentId` and `version` for a file with a document, or the `revision` a search gave for one without.
 - **`save`** is true to save each file too, as Replace in Files does. Otherwise they're left unsaved, as Rename does.
 - **Nothing is merged here.** When any file isn't as given, or has a conflict, nothing changes, and the answer is `outOfDate`, with those files in `data.paths`.
 - **A change that doesn't fit in one message** can't be split, so the app refuses it and says to narrow it.
@@ -361,6 +361,11 @@ For each document it has open or has unanswered edits in, the client keeps the l
 
 **`search/files`,** with `projectId`, `query`, `limit`, and `includeIgnored`, answers with `files`, the best match first, each with its `path` and `matched`, the ranges of its path to highlight. An empty `query` gives the files opened most recently, from any device.
 
+- **The letters of `query`** have to be in the path in the same order, in either case. Letters all together, at the start of a word, or in the file's own name count for more, and so does a file opened recently. Words with spaces between them can match in any order.
+- **`limit`** is at most 1,000 here, and 10,000 for `search/text`. A higher one counts as that.
+- **What Git ignores** is left out unless `includeIgnored` is true, except from the files opened recently. Git's own folders are always left out.
+- **A project that's open** is answered fastest, since the runner keeps its files' names. With `includeIgnored`, a file made in an ignored folder can be missing from the first answers.
+
 **`search/text`** takes:
 
 - `projectId` and `query`
@@ -368,6 +373,10 @@ For each document it has open or has unanswered edits in, the client keeps the l
 - `include` and `exclude`, lists of patterns as `.gitignore` writes them, and `includeIgnored`
 - `limit`, the most matches to find
 - `replacement`, when replacing
+
+A regular expression has [RE2's syntax](https://github.com/google/re2/wiki/Syntax), and its `^` and `$` match at each line. In its `replacement`, `$1` or `${1}` is a group, `$0` the whole match, `${name}` a named group, `\n` a new line, `\t` a tab, and `\$` and `\\` a plain `$` and `\`. Anything else stays as it's written.
+
+With several patterns in `include` or `exclude`, the last one that matches wins, and one that starts with `!` turns an earlier one around. Without any to `include`, every file is.
 
 **Results come as they're found,** in `search/found`, before the answer:
 
@@ -382,8 +391,13 @@ For each document it has open or has unanswered edits in, the client keeps the l
 - **Unsaved edits are searched** in place of the file on disk. Such a file has a `documentId` and `version` in place of a `revision`, so either can go straight into `documents/changeTogether`.
 - **`text`** is the line the match starts on, and `lineStart` is where it starts in the file. Of a long line, it's at most 500 bytes around the match, and `lineStart` is where that part starts.
 - **`line`** counts from 0.
+- **A `revision` from a search** stands for the file's text as well as its bytes, so it's no longer right once the file is read in another encoding.
+- **A file with very many matches** can come in several parts, one after another.
+- **`\r\n` counts as one line ending.** A regular expression never matches half of it, and a new line in the `replacement` becomes what the file has. A `query` with a `\r` of its own is compared as it is.
+- **A match is never empty,** so `^` finds nothing by itself.
 - **`replacement`** is what this match would become, with any groups filled in.
-- **The answer** comes when the search ends, with the counts of `files` and `matches`, and `limited`, true when it stopped at the limit. A bad regular expression gets `badPattern`.
+- **What isn't searched:** files that aren't text, links, and files too large to open.
+- **The answer** comes when the search ends, with the counts of `files` and `matches`, and `limited`, true when there was more to find. It stops at the limit, or at 2 MiB of replacements. A bad regular expression gets `badPattern`.
 
 Nothing more arrives about a search once it's answered, cancelled ones included.
 

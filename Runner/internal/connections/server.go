@@ -16,6 +16,7 @@ import (
 	"github.com/tjdraper/transom/Runner/internal/devices"
 	"github.com/tjdraper/transom/Runner/internal/documents"
 	"github.com/tjdraper/transom/Runner/internal/files"
+	"github.com/tjdraper/transom/Runner/internal/finding"
 	"github.com/tjdraper/transom/Runner/internal/folders"
 	"github.com/tjdraper/transom/Runner/internal/identity"
 	"github.com/tjdraper/transom/Runner/internal/lastcommit"
@@ -24,6 +25,7 @@ import (
 	"github.com/tjdraper/transom/Runner/internal/projects"
 	"github.com/tjdraper/transom/Runner/internal/protocol"
 	"github.com/tjdraper/transom/Runner/internal/signingin"
+	"github.com/tjdraper/transom/Runner/internal/textsearch"
 	"github.com/tjdraper/transom/Runner/internal/watching"
 )
 
@@ -48,6 +50,8 @@ type Options struct {
 	Commits  *lastcommit.Reader
 
 	Documents *documents.Store
+	Names     *finding.Finder
+	Texts     *textsearch.Searcher
 
 	Watcher *watching.Watcher
 	Log     *slog.Logger

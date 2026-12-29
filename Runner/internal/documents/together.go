@@ -163,7 +163,7 @@ func (s *Store) isAsGiven(ctx context.Context, d *document, asked protocol.FileC
 		return asked.Version == d.image.Version
 	}
 	// Someone may have typed in it since it was searched.
-	return !d.image.IsMissing && asked.Revision == d.image.Revision && !d.image.isUnsaved()
+	return !d.image.IsMissing && asked.Revision == RevisionOf(d.image.Revision, d.image.FileEncoding) && !d.image.isUnsaved()
 }
 
 // changeAll makes the changes in one record, saves the files if they're to be, and answers. It needs

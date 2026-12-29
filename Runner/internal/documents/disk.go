@@ -19,8 +19,8 @@ import (
 )
 
 const (
-	// largestFile is the most the runner holds of one file.
-	largestFile = 256 << 20
+	// LargestFile is the most the runner holds of one file.
+	LargestFile = 256 << 20
 
 	// A file is read once nothing has written to it for quiet, or for quietIfEmpty when it has just been
 	// emptied, since many programs empty a file before writing it. settlesWithin is for one that never
@@ -165,11 +165,11 @@ func readOpened(file *os.File) (data []byte, before, after fs.FileInfo, err erro
 	if before, err = file.Stat(); err != nil {
 		return nil, nil, nil, err //nolint:wrapcheck // The same.
 	}
-	if before.Size() > largestFile {
+	if before.Size() > LargestFile {
 		return nil, nil, nil, protocol.Unreadable("tooLarge", "The file is too large to open.")
 	}
 	data = make([]byte, 0, before.Size()+1)
-	for len(data) <= largestFile {
+	for len(data) <= LargestFile {
 		if len(data) == cap(data) {
 			data = append(data, 0)[:len(data)]
 		}

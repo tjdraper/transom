@@ -50,6 +50,8 @@ type details struct {
 	HasSeveralNames bool `json:"hasSeveralNames,omitempty"`
 
 	ChangedAt time.Time `json:"changedAt"`
+	// OpenedAt is when somebody last opened it.
+	OpenedAt time.Time `json:"openedAt,omitzero"`
 
 	// HasText is false for a document that's at rest, or that nobody has any text for.
 	HasText bool `json:"hasText,omitempty"`

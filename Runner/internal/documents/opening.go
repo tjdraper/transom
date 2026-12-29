@@ -55,6 +55,10 @@ func (c *Client) Open(ctx context.Context, asked protocol.OpenDocument, answer A
 		f.willRead(image.Version, image.Text, end)
 	}
 	answer(result, nil)
+	if asked.Have == nil {
+		// A client that has it already is only back, or was started again.
+		s.noteOpened(d)
+	}
 	s.release(d)
 }
 
@@ -222,7 +226,7 @@ func (c *Client) gather(asked protocol.UploadDocument) (text, id string, refusal
 	} else if gathered = c.uploads[id]; gathered == nil || gathered.documentID != asked.DocumentID {
 		return "", "", protocol.NotFound("upload", "There's no such upload.")
 	}
-	if gathered.text.Len()+len(asked.Text) > largestFile {
+	if gathered.text.Len()+len(asked.Text) > LargestFile {
 		delete(c.uploads, id)
 		return "", "", protocol.Unreadable("tooLarge", "The text is too large.")
 	}

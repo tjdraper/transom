@@ -25,9 +25,11 @@ type watchingFor struct {
 // opened is a project the client has open.
 type opened struct {
 	listener *projects.Listener
-	path     string
-	ctx      context.Context
-	stop     context.CancelFunc
+	// forgetNames lets go of the names of its files, which are kept for searching.
+	forgetNames func()
+	path        string
+	ctx         context.Context
+	stop        context.CancelFunc
 	// repositories are the ones it has asked for a file from, by their own folders, with how to stop
 	// following each.
 	repositories map[string]context.CancelFunc
@@ -58,14 +60,27 @@ func (w *watchingFor) stop() {
 func (o *opened) close() {
 	o.stop()
 	o.listener.Close()
+	o.forgetNames()
 }
 
 func (w *watchingFor) openProject(ctx context.Context, id string) (protocol.Project, *protocol.Error) {
-	listener, refusal := w.client.server.Projects.Open(ctx, id, func(change watching.TreeChange) { w.hear(id, change) })
+	server := w.client.server
+	folder, refusal := server.Projects.Folder(id)
 	if refusal != nil {
 		return protocol.Project{}, refusal
 	}
-	project := &opened{listener: listener, path: listener.Project.Path, repositories: map[string]context.CancelFunc{}}
+	hearOfNames, forgetNames := server.Names.Open(folder)
+	listener, refusal := server.Projects.Open(ctx, id, func(change watching.TreeChange) {
+		hearOfNames(change)
+		w.hear(id, change)
+	})
+	if refusal != nil {
+		forgetNames()
+		return protocol.Project{}, refusal
+	}
+	project := &opened{
+		listener: listener, forgetNames: forgetNames, path: listener.Project.Path, repositories: map[string]context.CancelFunc{},
+	}
 	project.ctx, project.stop = context.WithCancel(w.client.ctx)
 	w.mu.Lock()
 	before := w.open[id]

@@ -17,6 +17,7 @@ import (
 	"github.com/tjdraper/transom/Runner/internal/devices"
 	"github.com/tjdraper/transom/Runner/internal/documents"
 	"github.com/tjdraper/transom/Runner/internal/files"
+	"github.com/tjdraper/transom/Runner/internal/finding"
 	"github.com/tjdraper/transom/Runner/internal/folders"
 	"github.com/tjdraper/transom/Runner/internal/identity"
 	"github.com/tjdraper/transom/Runner/internal/ignoring"
@@ -28,6 +29,7 @@ import (
 	"github.com/tjdraper/transom/Runner/internal/repositories"
 	"github.com/tjdraper/transom/Runner/internal/saving"
 	"github.com/tjdraper/transom/Runner/internal/secrets"
+	"github.com/tjdraper/transom/Runner/internal/textsearch"
 	"github.com/tjdraper/transom/Runner/internal/watching"
 )
 
@@ -121,6 +123,8 @@ func Run(ctx context.Context, options Options) error {
 		Log:      options.Log,
 
 		Documents: open,
+		Names:     finding.New(reached, rules, options.Log),
+		Texts:     &textsearch.Searcher{Access: reached, Rules: rules, Documents: open},
 	})
 	if err != nil {
 		return err //nolint:wrapcheck // It says what failed.
