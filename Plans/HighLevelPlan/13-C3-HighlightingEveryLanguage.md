@@ -24,7 +24,8 @@ References like §3 point to [00-Info.md](00-Info.md).
 | A frame of scrolling | 0.25 ms median, 0.6 ms worst, for the core's part |
 | Coloring that PHP file when it opens | 65 ms in the background, and about 150 ms the first time, while its queries are compiled. The text shows before that |
 | Launching | About 270 ms, the same as before |
-| The Mac app's size | 60 MB for its binary on one kind of processor. About 47 MB of that is parsers, a third of it SQL's |
+| The Mac app's size | 103 MB for its binary, which is 52 MB for each kind of processor, mostly parsers. The whole app is about 30 MB to download |
+| The iPhone and iPad app's size | Not known yet. The app there has no editor, so the parsers are left out of it. Expect about 50 MB more in F2 |
 
 Measured on an M4 Mac, in a Release build, with `swift run -c release Speed <file>` in `Core/`.
 
