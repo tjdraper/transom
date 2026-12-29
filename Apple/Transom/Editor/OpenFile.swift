@@ -5,7 +5,8 @@ import os
 import TransomCore
 import TransomKit
 
-/// A file open in a tab: its text on screen, and the link that keeps it and the runner's the same.
+/// An open file: its text, which every tab that shows it shares, and the link that keeps it and the
+/// runner's the same.
 final class OpenFile {
     private static let logger = Logger(subsystem: "transom.app", category: "files")
 
@@ -16,21 +17,16 @@ final class OpenFile {
     private(set) var isReady = false
     /// Whether any of it is.
     private(set) var hasText = false
-    /// Called when the text changed other than by typing here.
-    var onTextChange: (() -> Void)?
-    /// Called when anything else about the file did.
-    var onStatusChange: (() -> Void)?
+    /// Every tab that shows it, in any window and any of the runner's projects.
+    private(set) var tabs: [FileTab] = []
 
     private(set) var link: DocumentLink?
     private var following: Task<Void, Never>?
-    // Where to go once the text is here.
-    private var startingPosition: EditorPosition?
     private let started = ContinuousClock.now
 
-    init(path: String, on runner: Runner, at position: EditorPosition?) {
+    init(path: String, on runner: Runner) {
         self.runner = runner
         status = DocumentStatus(path: path)
-        startingPosition = position
         document = transom.Document.create()
         following = Task { [weak self, client = runner.client] in
             let link = await client.open(path)
@@ -53,13 +49,28 @@ final class OpenFile {
         status.state.unsaved || status.isWaiting
     }
 
-    /// Where the cursor and the text are, or were left when the text hasn't come yet.
-    var position: EditorPosition? {
-        isReady ? document.editorPosition : startingPosition
+    func join(_ tab: FileTab) {
+        tabs.append(tab)
+    }
+
+    /// Closes the file with its last tab.
+    func leave(_ tab: FileTab) {
+        commitComposing()
+        tabs.removeAll { $0 === tab }
+        if tabs.isEmpty {
+            close()
+        }
+    }
+
+    /// Shows what changed in every editor that has the file, apart from one that already does.
+    func showText(except editor: EditorView? = nil) {
+        for tab in tabs where editor == nil || tab.editor !== editor {
+            tab.textChanged()
+        }
     }
 
     /// Changes the text. Whatever has arrived from elsewhere is made to it first.
-    func edit(_ change: (transom.Document) -> Void) {
+    func edit(_ change: () -> Void) {
         guard isReady, let link else {
             NSSound.beep()
             return
@@ -67,26 +78,27 @@ final class OpenFile {
         if !link.isTyping {
             take(link.startTyping())
         }
-        change(document)
+        change()
         finishTyping()
     }
 
     /// Changes the selection, which also commits what an input method was composing.
-    func select(_ change: (transom.Document) -> Void) {
-        change(document)
+    func select(_ change: () -> Void) {
+        let wasComposing = document.isComposing()
+        change()
         finishTyping()
+        if wasComposing {
+            showText()
+        }
     }
 
     /// Ends what an input method is composing, so it can be saved.
     func commitComposing() {
-        document.commitMarkedText()
-        finishTyping()
+        select { document.commitMarkedText() }
     }
 
-    func close() {
-        if link?.isTyping == true {
-            commitComposing()
-        }
+    private func close() {
+        runner.files.closed(self)
         following?.cancel()
         if let link {
             Task { [client = runner.client] in await client.close(link) }
@@ -102,7 +114,7 @@ final class OpenFile {
     // While an input method is composing, everything typed is held back, and so are changes from
     // elsewhere, which would move the text under it.
     private func finishTyping() {
-        guard let link, link.isTyping, !document.hasMarkedText() else {
+        guard let link, link.isTyping, !document.isComposing() else {
             return
         }
         var changes: [Change] = []
@@ -126,20 +138,40 @@ final class OpenFile {
             let arrivals = link.takeArrivals()
             if !arrivals.isEmpty {
                 take(arrivals)
-                onTextChange?()
+                showText()
             }
         }
         let newStatus = link.status
         if newStatus != status {
             status = newStatus
-            onStatusChange?()
+            if let same = newStatus.sameAs {
+                runner.files.join(self, to: same)
+                return
+            }
+            for tab in tabs {
+                tab.statusChanged()
+            }
+            showSaveRefusal()
         }
+    }
+
+    private var shownRefusal: RunnerError?
+
+    private func showSaveRefusal() {
+        if let refusal = status.saveRefusal, refusal != shownRefusal {
+            let title = String(localized: "“\(path.lastPathComponent)” couldn’t be saved")
+            FailureAlert.show(title, refusal, over: tabs.first(where: \.isInFront)?.window)
+        }
+        shownRefusal = status.saveRefusal
     }
 
     private func take(_ arrivals: [TextArrival]) {
         for arrival in arrivals {
             switch arrival {
             case let .start(text):
+                for tab in tabs {
+                    tab.keepPosition()
+                }
                 document.setText(std.string(text))
                 hasText = true
                 isReady = false
@@ -150,9 +182,8 @@ final class OpenFile {
                 isReady = true
                 let milliseconds = Int((ContinuousClock.now - started) / .milliseconds(1))
                 Self.logger.info("opened a file in \(milliseconds, privacy: .public) ms")
-                if let position = startingPosition {
-                    document.restore(position)
-                    startingPosition = nil
+                for tab in tabs {
+                    tab.restorePosition()
                 }
             case let .changes(changes):
                 for change in changes {

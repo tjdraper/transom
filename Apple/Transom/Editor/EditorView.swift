@@ -11,6 +11,9 @@ final class EditorView: NSView {
     private var isAdjusting = false
     /// Called when the cursor or the scroll position may have moved.
     var onMove: (() -> Void)?
+    /// Called when it gets the keyboard.
+    var onFocus: (() -> Void)?
+    private var isStale = false
 
     override var isFlipped: Bool { true }
 
@@ -56,6 +59,7 @@ final class EditorView: NSView {
 
     /// Lays out again after a change, keeping the same text at the top.
     func refresh(revealing offset: transom.ByteOffset? = nil) {
+        isStale = false
         let surface = canvas.surface
         surface.size = canvas.bounds.size
         surface.updateMetrics()
@@ -63,13 +67,32 @@ final class EditorView: NSView {
         var origin = scrollView.contentView.bounds.origin
         let isPulledPastTop = origin.y < 0
         if !isPulledPastTop {
-            origin.y = canvas.document.anchoredTopRow() * surface.font.rowHeight
+            origin.y = canvas.textView.anchoredTopRow() * surface.font.rowHeight
         }
         if let offset {
             origin = revealing(offset, from: origin)
         }
         draw(from: origin)
         onMove?()
+    }
+
+    var position: EditorPosition {
+        canvas.textView.editorPosition(in: canvas.document)
+    }
+
+    /// Shows a change made elsewhere, or waits until it's on screen again.
+    func textChanged() {
+        if window?.isVisible == true {
+            refresh()
+        } else {
+            isStale = true
+        }
+    }
+
+    func refreshIfStale() {
+        if isStale {
+            refresh()
+        }
     }
 
     private func draw(from requested: NSPoint) {
@@ -103,7 +126,7 @@ final class EditorView: NSView {
 
     private func revealing(_ offset: transom.ByteOffset, from origin: NSPoint) -> NSPoint {
         let surface = canvas.surface
-        let position = canvas.document.position(offset)
+        let position = canvas.textView.position(offset)
         let rowHeight = surface.font.rowHeight
         let top = CGFloat(position.row) * rowHeight
         var result = origin

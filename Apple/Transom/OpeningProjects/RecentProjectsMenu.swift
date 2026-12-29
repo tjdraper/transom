@@ -11,6 +11,11 @@ struct RunnerProject: Identifiable {
         runner.id + project.id
     }
 
+    /// Its name, with its runner's when that isn't this Mac.
+    var title: String {
+        runner.isThisMac ? project.name : "\(project.name) — \(runner.name)"
+    }
+
     /// Every runner's projects, the most recently opened first.
     static func recent(on runners: [Runner]) -> [RunnerProject] {
         // The runner writes every time in the same form, in UTC, so they sort as text.
@@ -32,9 +37,7 @@ final class RecentProjectsMenu: NSObject, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         for entry in RunnerProject.recent(on: runners.all).prefix(Self.longest) {
-            let title = entry.runner.isThisMac
-                ? entry.project.name : "\(entry.project.name) — \(entry.runner.name)"
-            let item = NSMenuItem(title: title, action: #selector(open(_:)), keyEquivalent: "")
+            let item = NSMenuItem(title: entry.title, action: #selector(open(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = entry
             item.toolTip = entry.project.path

@@ -54,6 +54,14 @@ extension RunnerClient {
         pump()
     }
 
+    /// Every file with unsaved edits, whether the runner has them all yet or not.
+    public func unsavedPaths() async throws -> Set<String> {
+        takeTyped()
+        let waiting = session.documents.filter(\.hasUnanswered).map(\.path)
+        let listed: DocumentList = try await request("documents/listUnsaved", ProjectReference(id: nil))
+        return Set(waiting + listed.documents.map(\.path))
+    }
+
     /// Saves a project's unsaved files, apart from those `links` follow, and gives those that were
     /// refused.
     public func saveOthers(

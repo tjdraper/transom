@@ -6,6 +6,8 @@ import TransomCore
 /// Takes the keyboard and mouse for the text.
 final class EditorCanvas: NSView, NSMenuItemValidation {
     let file: OpenFile
+    /// This editor's own cursors and scroll position.
+    let textView: transom.DocumentView
     let surface: EditorSurface
     weak var editor: EditorView?
     private var dragUnit: DragUnit = .character
@@ -18,7 +20,8 @@ final class EditorCanvas: NSView, NSMenuItemValidation {
 
     init(file: OpenFile) {
         self.file = file
-        surface = EditorSurface(document: file.document, font: EditorFont(size: 13))
+        textView = transom.DocumentView.create(file.document)
+        surface = EditorSurface(document: file.document, textView: textView, font: EditorFont(size: 13))
         super.init(frame: .zero)
         wantsLayer = true
         layer?.addSublayer(surface.root)
@@ -48,6 +51,8 @@ final class EditorCanvas: NSView, NSMenuItemValidation {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        // Leaving a window, as when its splits change, takes the keyboard without saying so.
+        surface.showsCarets = window?.firstResponder === self
         updateAppearance()
     }
 
@@ -69,6 +74,7 @@ final class EditorCanvas: NSView, NSMenuItemValidation {
 
     override func becomeFirstResponder() -> Bool {
         surface.showsCarets = true
+        editor?.onFocus?()
         editor?.refresh()
         return true
     }
@@ -80,21 +86,27 @@ final class EditorCanvas: NSView, NSMenuItemValidation {
         return true
     }
 
-    /// Changes the text, and shows it.
-    func edit(_ change: (transom.Document) -> Void) {
-        file.edit(change)
+    /// Changes the text, and shows it, here and in every other editor that has the file.
+    func edit(_ change: (transom.DocumentView) -> Void) {
+        file.edit { change(textView) }
         didEdit()
+        file.showText(except: editor)
+    }
+
+    /// Changes the selection, which also commits what an input method was composing.
+    func select(_ change: (transom.DocumentView) -> Void) {
+        file.select { change(textView) }
     }
 
     private func didEdit() {
-        editor?.refresh(revealing: document.primarySelection().head)
+        editor?.refresh(revealing: textView.primarySelection().head)
         inputContext?.invalidateCharacterCoordinates()
         NSAccessibility.post(element: self, notification: .valueChanged)
         NSAccessibility.post(element: self, notification: .selectedTextChanged)
     }
 
     func didMoveSelection() {
-        editor?.refresh(revealing: document.primarySelection().head)
+        editor?.refresh(revealing: textView.primarySelection().head)
         NSAccessibility.post(element: self, notification: .selectedTextChanged)
     }
 
@@ -116,10 +128,10 @@ final class EditorCanvas: NSView, NSMenuItemValidation {
         let offset = surface.offset(at: point)
         dragStart = offset
         if event.modifierFlags.isSuperset(of: [.option, .shift]) {
-            document.addCursor(offset)
+            textView.addCursor(offset)
         } else if event.modifierFlags.contains(.shift) {
-            dragStart = document.primarySelection().anchor
-            document.setSelection(dragStart, offset)
+            dragStart = textView.primarySelection().anchor
+            textView.setSelection(dragStart, offset)
         } else {
             select(clicks: event.clickCount, at: offset)
         }
@@ -130,13 +142,13 @@ final class EditorCanvas: NSView, NSMenuItemValidation {
         switch clicks {
         case 1:
             dragUnit = .character
-            document.setSelection(offset, offset)
+            textView.setSelection(offset, offset)
         case 2:
             dragUnit = .word
-            document.selectWord(offset)
+            textView.selectWord(offset)
         default:
             dragUnit = .line
-            document.selectLine(offset)
+            textView.selectLine(offset)
         }
     }
 
@@ -147,26 +159,26 @@ final class EditorCanvas: NSView, NSMenuItemValidation {
     private func extendSelection(to point: CGPoint) {
         let offset = surface.offset(at: point)
         guard dragUnit != .character else {
-            document.setSelection(dragStart, offset)
+            textView.setSelection(dragStart, offset)
             didMoveSelection()
             return
         }
         let isWord = dragUnit == .word
         func unit(at offset: transom.ByteOffset) -> (transom.ByteOffset, transom.ByteOffset) {
             if isWord {
-                document.selectWord(offset)
+                textView.selectWord(offset)
             } else {
-                document.selectLine(offset)
+                textView.selectLine(offset)
             }
-            let selection = document.primarySelection()
+            let selection = textView.primarySelection()
             return (selection.anchor, selection.head)
         }
         let start = unit(at: dragStart)
         let end = unit(at: offset)
         if offset < dragStart {
-            document.setSelection(start.1, end.0)
+            textView.setSelection(start.1, end.0)
         } else {
-            document.setSelection(start.0, end.1)
+            textView.setSelection(start.0, end.1)
         }
         didMoveSelection()
     }
@@ -194,7 +206,7 @@ final class EditorCanvas: NSView, NSMenuItemValidation {
         hidePointer()
         let modifiers = event.modifierFlags.intersection([.command, .option, .shift, .control])
         if modifiers == [.command, .option, .shift], let key = event.specialKey, key == .upArrow || key == .downArrow {
-            file.select { $0.addCursorOnNextRow(key == .upArrow) }
+            select { $0.addCursorOnNextRow(key == .upArrow) }
             didMoveSelection()
             return
         }
@@ -202,7 +214,7 @@ final class EditorCanvas: NSView, NSMenuItemValidation {
     }
 
     func move(_ motion: transom.Motion, extending: Bool = false) {
-        file.select { $0.move(motion, extending) }
+        select { $0.move(motion, extending) }
         didMoveSelection()
     }
 
@@ -231,7 +243,7 @@ final class EditorCanvas: NSView, NSMenuItemValidation {
         case #selector(insertNewline(_:)): edit { $0.insertNewline() }
         case #selector(insertTab): edit { $0.insertIndent() }
         case #selector(cancelOperation):
-            file.select { $0.keepOnlyPrimary() }
+            select { $0.keepOnlyPrimary() }
             didMoveSelection()
         default: super.doCommand(by: selector)
         }
@@ -240,13 +252,13 @@ final class EditorCanvas: NSView, NSMenuItemValidation {
     // MARK: Menu commands
 
     override func selectAll(_: Any?) {
-        file.select { $0.selectAll() }
+        select { $0.selectAll() }
         editor?.refresh()
     }
 
     @objc func copy(_: Any?) {
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(String(document.selectedText()), forType: .string)
+        NSPasteboard.general.setString(String(textView.selectedText()), forType: .string)
     }
 
     @objc func cut(_ sender: Any?) {
@@ -268,7 +280,7 @@ final class EditorCanvas: NSView, NSMenuItemValidation {
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        let selection = document.primarySelection()
+        let selection = textView.primarySelection()
         return switch item.action {
         case #selector(copy(_:)): selection.anchor != selection.head
         case #selector(cut(_:)): file.isReady && selection.anchor != selection.head

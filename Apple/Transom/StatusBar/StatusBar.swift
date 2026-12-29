@@ -4,8 +4,8 @@ import Observation
 import TransomCore
 import TransomKit
 
-/// The bar below a tab. Each item says one thing about the file or the project, and a click changes or
-/// opens it.
+/// The bar below a window's editors, about the one being used. Each item says one thing about the file
+/// or the project, and a click changes or opens it.
 final class StatusBar: NSView {
     /// In order. The empty ones are filled in by the slices that add what they show: linting and problems
     /// by D5, and indexing by D3.
@@ -19,8 +19,12 @@ final class StatusBar: NSView {
         }
     }
 
-    weak var file: OpenFile? {
+    weak var tab: FileTab? {
         didSet { update() }
+    }
+
+    private var file: OpenFile? {
+        tab?.file
     }
 
     private let project: OpenProject
@@ -114,27 +118,21 @@ final class StatusBar: NSView {
         set(.unsaved, count == 0 ? nil : String(localized: "\(count) unsaved"), symbol: "circle.fill")
     }
 
-    /// The project's unsaved files, with what was typed here a moment ago.
     private var unsaved: [String] {
-        let open = ProjectWindows.shared.tabs(of: project).compactMap(\.file)
-        let openPaths = Set(open.map(\.path))
-        let elsewhere = project.unsaved.map(\.path).filter { !openPaths.contains($0) }
-        return (open.filter(\.isUnsaved).map(\.path) + elsewhere).sorted {
-            $0.localizedStandardCompare($1) == .orderedAscending
-        }
+        project.unsavedPaths.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }
 
     private func showFile() {
         set(.trouble, trouble, symbol: "exclamationmark.triangle")
-        guard let file, file.isReady else {
+        guard let file, file.isReady, let textView = tab?.editor?.canvas.textView else {
             for item in [Item.position, .language, .indentation, .encoding, .lineEndings] {
                 set(item, nil)
             }
             return
         }
         let document = file.document
-        let place = document.place(of: document.primarySelection().head)
-        let cursors = document.selectionCount()
+        let place = document.place(of: textView.primarySelection().head)
+        let cursors = textView.selectionCount()
         let position = "\(place.line + 1):\(place.column + 1)"
         set(.position, cursors > 1 ? String(localized: "\(cursors) cursors") : position)
         buttons[.position]?.setAccessibilityLabel(
@@ -177,7 +175,7 @@ final class StatusBar: NSView {
     private func open(_ item: Item, from button: NSButton) {
         switch item {
         case .connection, .runner: NSApp.sendAction(#selector(AppDelegate.showRunners(_:)), to: nil, from: self)
-        case .position: NSApp.sendAction(#selector(TabWindowController.goToLine(_:)), to: nil, from: self)
+        case .position: NSApp.sendAction(#selector(EditorWindowController.goToLine(_:)), to: nil, from: self)
         case .unsaved: pop(unsavedMenu(), from: button)
         case .indentation: pop(MainMenu.menu(of: .indentation), from: button)
         case .lineEndings: pop(MainMenu.menu(of: .lineEndings), from: button)
@@ -199,7 +197,7 @@ final class StatusBar: NSView {
             item.representedObject = path
             menu.addItem(item)
         }
-        if let save = Command.all.first(where: { $0.id == "save" }) {
+        if let save = Command.withID("saveAll") {
             menu.addItem(.separator())
             menu.addItem(save.menuItem())
         }
@@ -218,7 +216,7 @@ final class StatusBar: NSView {
 
     @objc private func openUnsaved(_ sender: NSMenuItem) {
         if let path = sender.representedObject as? String {
-            ProjectWindows.shared.open(path, in: project, from: window?.windowController as? TabWindowController)
+            (window?.windowController as? EditorWindowController)?.area.open(path)
         }
     }
 }

@@ -33,10 +33,11 @@ Transom is organized by what people do with it, such as opening a project or sea
 
 What's typed passes through these, and what other programs and devices change comes back the same way:
 
-1. **The core's `Document`** has the text on screen, and lists what was typed in it.
-2. **`OpenFile`,** in the app, passes that on, and makes the changes that arrive.
-3. **`DocumentLink`,** in TransomKit, is where the main thread and the client meet. Neither waits for the other, and it's what keeps a change from elsewhere from crossing one that's being typed.
-4. **`RunnerClient`** holds the conversation with one runner, off the main thread. It puts edits on this computer's disk before it sends them.
+1. **The core's `DocumentView`** is one editor's cursors, scroll position, and layout. The same file can have several, in splits and in other windows.
+2. **The core's `Document`** has the text they share, with its undo, and lists what was typed in it.
+3. **`OpenFile`,** in the app, passes that on, and makes the changes that arrive. Every tab with the file shares it.
+4. **`DocumentLink`,** in TransomKit, is where the main thread and the client meet. Neither waits for the other, and it's what keeps a change from elsewhere from crossing one that's being typed.
+5. **`RunnerClient`** holds the conversation with one runner, off the main thread. It puts edits on this computer's disk before it sends them.
 
 ## Shared code
 

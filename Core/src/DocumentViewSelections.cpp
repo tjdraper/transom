@@ -1,4 +1,4 @@
-#include "TransomCore/Document.h"
+#include "TransomCore/DocumentView.h"
 
 #include "TransomCore/Characters.h"
 
@@ -7,12 +7,12 @@
 
 namespace transom {
 
-SelectionSpan Document::selection(std::int32_t index) const {
+SelectionSpan DocumentView::selection(std::int32_t index) const {
     const Selection& selection = selections_[static_cast<std::size_t>(index)];
     return {.anchor = selection.anchor, .head = selection.head};
 }
 
-void Document::normalizeSelections() {
+void DocumentView::normalizeSelections() {
     const Selection primary = selections_[static_cast<std::size_t>(primary_)];
     std::ranges::sort(selections_, [](const Selection& left, const Selection& right) {
         return left.range().start < right.range().start ||
@@ -46,13 +46,79 @@ void Document::normalizeSelections() {
     }
 }
 
-void Document::setSelection(ByteOffset anchor, ByteOffset head) {
-    const auto clamped = [&](ByteOffset offset) { return std::clamp(offset, ByteOffset{0}, text_.endOffset()); };
+void DocumentView::moveSelections(ByteRange removed, std::int64_t inserted) {
+    const auto moved = [&](ByteOffset offset) {
+        if (offset < removed.end) {
+            return offset <= removed.start ? offset : removed.start + std::min(offset - removed.start, inserted);
+        }
+        // What's typed right at a cursor goes after it.
+        return removed.isEmpty() && offset == removed.start ? offset : offset + (inserted - removed.length());
+    };
+    for (Selection& selection : selections_) {
+        // One inside the change needs settling even when its offset is the same, since the text there isn't.
+        if (selection.range().end > removed.start) {
+            selection = {.anchor = moved(selection.anchor), .head = moved(selection.head), .goalX = {}};
+            isUnsettled_ = true;
+        }
+    }
+}
+
+void DocumentView::settleSelections() {
+    if (!std::exchange(isUnsettled_, false)) {
+        return;
+    }
+    const auto wholeCharacter = [&](ByteOffset offset) {
+        while (offset > ByteOffset{0} && document_->isInsideCharacter(offset)) {
+            offset = offset - 1;
+        }
+        return offset;
+    };
+    for (Selection& selection : selections_) {
+        selection.anchor = wholeCharacter(selection.anchor);
+        selection.head = wholeCharacter(selection.head);
+    }
+    normalizeSelections();
+}
+
+void DocumentView::takeSelections(const std::vector<Selection>& selections) {
+    selections_ = selections;
+    primary_ = std::min(primary_, selectionCount() - 1);
+}
+
+std::vector<std::pair<DocumentView::Place, DocumentView::Place>> DocumentView::places() const {
+    const auto placeOf = [&](ByteOffset offset) {
+        const LineIndex line = rope().line(offset);
+        return Place{.line = line, .byte = offset - rope().lineStart(line)};
+    };
+    std::vector<std::pair<Place, Place>> places;
+    places.reserve(selections_.size());
+    for (const Selection& selection : selections_) {
+        places.emplace_back(placeOf(selection.anchor), placeOf(selection.head));
+    }
+    return places;
+}
+
+void DocumentView::takePlaces(const std::vector<std::pair<Place, Place>>& places) {
+    const auto offsetOf = [&](const Place& place) {
+        // There can be fewer lines, since a carriage return alone only becomes an ending when converted.
+        const LineIndex line = std::min(place.line, LineIndex{rope().lineCount() - 1});
+        return std::min(rope().lineStart(line) + place.byte, document_->visibleEnd(line));
+    };
+    selections_.clear();
+    for (const auto& [anchor, head] : places) {
+        selections_.push_back({.anchor = offsetOf(anchor), .head = offsetOf(head), .goalX = {}});
+    }
+    isUnsettled_ = false;
+    normalizeSelections();
+}
+
+void DocumentView::setSelection(ByteOffset anchor, ByteOffset head) {
+    const auto clamped = [&](ByteOffset offset) { return std::clamp(offset, ByteOffset{0}, rope().endOffset()); };
     selections_ = {{.anchor = clamped(anchor), .head = clamped(head), .goalX = {}}};
     primary_ = 0;
 }
 
-void Document::addCursor(ByteOffset offset) {
+void DocumentView::addCursor(ByteOffset offset) {
     commitMarkedText();
     const auto existing = std::ranges::find(selections_, Selection{.anchor = offset, .head = offset, .goalX = {}});
     if (existing != selections_.end() && selections_.size() > 1) {
@@ -65,7 +131,7 @@ void Document::addCursor(ByteOffset offset) {
     normalizeSelections();
 }
 
-void Document::addCursorOnNextRow(bool isAbove) {
+void DocumentView::addCursorOnNextRow(bool isAbove) {
     commitMarkedText();
     const Selection& edge = isAbove ? selections_.front() : selections_.back();
     const RowPosition from = position(edge.head);
@@ -80,66 +146,66 @@ void Document::addCursorOnNextRow(bool isAbove) {
     normalizeSelections();
 }
 
-void Document::keepOnlyPrimary() {
+void DocumentView::keepOnlyPrimary() {
     commitMarkedText();
     selections_ = {selections_[static_cast<std::size_t>(primary_)]};
     primary_ = 0;
 }
 
-void Document::selectWord(ByteOffset offset) {
-    const ByteRange line = lineRange(text_.line(offset));
+void DocumentView::selectWord(ByteOffset offset) {
+    const ByteRange line = lineRange(rope().line(offset));
     if (line.isEmpty()) {
         setSelection(offset, offset);
         return;
     }
-    const ByteOffset inside = offset >= line.end ? previousCharacterBoundary(text_, line.end) : offset;
-    const CharacterClass kind = classify(characterAt(text_, inside).character);
+    const ByteOffset inside = offset >= line.end ? previousCharacterBoundary(rope(), line.end) : offset;
+    const CharacterClass kind = classify(characterAt(rope(), inside).character);
     ByteOffset start = inside;
     while (start > line.start) {
-        const ByteOffset previous = previousCharacterBoundary(text_, start);
-        if (classify(characterAt(text_, previous).character) != kind) {
+        const ByteOffset previous = previousCharacterBoundary(rope(), start);
+        if (classify(characterAt(rope(), previous).character) != kind) {
             break;
         }
         start = previous;
     }
     ByteOffset end = inside;
-    while (end < line.end && classify(characterAt(text_, end).character) == kind) {
-        end = nextCharacterBoundary(text_, end);
+    while (end < line.end && classify(characterAt(rope(), end).character) == kind) {
+        end = nextCharacterBoundary(rope(), end);
     }
     setSelection(start, end);
 }
 
-void Document::selectLine(ByteOffset offset) {
-    const LineIndex line = text_.line(offset);
-    setSelection(text_.lineStart(line), text_.lineStart(line + 1));
+void DocumentView::selectLine(ByteOffset offset) {
+    const LineIndex line = rope().line(offset);
+    setSelection(rope().lineStart(line), rope().lineStart(line + 1));
 }
 
-void Document::selectAll() {
+void DocumentView::selectAll() {
     commitMarkedText();
-    selections_ = {{.anchor = {0}, .head = text_.endOffset(), .goalX = {}}};
+    selections_ = {{.anchor = {0}, .head = rope().endOffset(), .goalX = {}}};
     primary_ = 0;
 }
 
-ByteOffset Document::moved(const Selection& selection, Motion motion) {
+ByteOffset DocumentView::moved(const Selection& selection, Motion motion) {
     const ByteOffset head = selection.head;
     switch (motion) {
     case Motion::Left:
-        return previousCharacterBoundary(text_, head);
+        return previousCharacterBoundary(rope(), head);
     case Motion::Right:
-        return nextCharacterBoundary(text_, head);
+        return nextCharacterBoundary(rope(), head);
     case Motion::WordLeft:
-        return previousWordBoundary(text_, head);
+        return previousWordBoundary(rope(), head);
     case Motion::WordRight:
-        return nextWordBoundary(text_, head);
+        return nextWordBoundary(rope(), head);
     case Motion::RowStart: {
         const ByteOffset rowStart = offsetAt(position(head).row, 0);
-        const ByteRange line = lineRange(text_.line(head));
+        const ByteRange line = lineRange(rope().line(head));
         if (rowStart != line.start) {
             return rowStart;
         }
         ByteOffset textStart = line.start;
-        while (textStart < line.end && classify(characterAt(text_, textStart).character) == CharacterClass::Space) {
-            textStart = nextCharacterBoundary(text_, textStart);
+        while (textStart < line.end && classify(characterAt(rope(), textStart).character) == CharacterClass::Space) {
+            textStart = nextCharacterBoundary(rope(), textStart);
         }
         return head == textStart ? line.start : textStart;
     }
@@ -148,7 +214,7 @@ ByteOffset Document::moved(const Selection& selection, Motion motion) {
     case Motion::DocumentStart:
         return {0};
     case Motion::DocumentEnd:
-        return text_.endOffset();
+        return rope().endOffset();
     case Motion::Up:
     case Motion::Down:
         return head;
@@ -156,7 +222,7 @@ ByteOffset Document::moved(const Selection& selection, Motion motion) {
     return head;
 }
 
-void Document::move(Motion motion, bool isExtending) {
+void DocumentView::move(Motion motion, bool isExtending) {
     commitMarkedText();
     if (motion == Motion::Up || motion == Motion::Down) {
         moveByRows(motion == Motion::Up ? -1 : 1, isExtending);
@@ -180,7 +246,7 @@ void Document::move(Motion motion, bool isExtending) {
     normalizeSelections();
 }
 
-void Document::moveByRows(std::int64_t rows, bool isExtending) {
+void DocumentView::moveByRows(std::int64_t rows, bool isExtending) {
     commitMarkedText();
     for (Selection& selection : selections_) {
         const RowPosition from = position(selection.head);
@@ -189,7 +255,7 @@ void Document::moveByRows(std::int64_t rows, bool isExtending) {
         if (target < 0) {
             selection.head = {0};
         } else if (target >= rowCount()) {
-            selection.head = text_.endOffset();
+            selection.head = rope().endOffset();
         } else {
             selection.head = offsetAt(target, x);
         }
@@ -201,13 +267,13 @@ void Document::moveByRows(std::int64_t rows, bool isExtending) {
     normalizeSelections();
 }
 
-std::string Document::selectedText() const {
+std::string DocumentView::selectedText() const {
     std::string result;
     for (std::size_t index = 0; index < selections_.size(); ++index) {
         if (index > 0) {
             result.push_back('\n');
         }
-        result += text_.string(selections_[index].range());
+        result += rope().string(selections_[index].range());
     }
     return result;
 }

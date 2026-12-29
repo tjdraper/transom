@@ -14,8 +14,9 @@ find_package(Threads REQUIRED)
 add_library(TransomCore STATIC
     src/Characters.cpp
     src/Document.cpp
-    src/DocumentLayout.cpp
-    src/DocumentSelections.cpp
+    src/DocumentViewEditing.cpp
+    src/DocumentViewLayout.cpp
+    src/DocumentViewSelections.cpp
     src/LineTable.cpp
     src/Rope.cpp
     src/RowLayout.cpp

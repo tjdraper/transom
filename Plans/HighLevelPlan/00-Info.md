@@ -27,7 +27,7 @@ Check off a slice here when its "done when" is true.
 ### Phase C: The Mac app
 
 - [x] [C1. Windows, the file tree, tabs, and the status bar](11-C1-WindowsTreeTabsAndStatusBar.md): UI, 2–3 sessions
-- [ ] [C2. Project tabs, file tabs, and split editors](12-C2-ProjectTabsFileTabsAndSplitEditors.md): UI, 2–3 sessions
+- [x] [C2. Project tabs, file tabs, and split editors](12-C2-ProjectTabsFileTabsAndSplitEditors.md): UI, 2–3 sessions
 - [ ] [C3. Highlighting every language](13-C3-HighlightingEveryLanguage.md): Engine, 1–2 sessions
 - [ ] [C4. Editing](14-C4-Editing.md): UI, 3 sessions
 - [ ] [C5. Find, folding, and display](15-C5-FindFoldingAndDisplay.md): UI, 2 sessions

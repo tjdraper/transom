@@ -2,13 +2,11 @@
 import AppKit
 import TransomKit
 
-/// The file tree of one window. Its tabs share it, and whichever is in front shows it, so changing tabs
-/// never scrolls it, closes a folder, or changes what's selected.
+/// A project's file tree, in its window.
 final class FileTreePane: NSViewController {
     let project: OpenProject
     var state: TreeState
-    /// The tab that shows it.
-    weak var holder: TabWindowController?
+    weak var window: ProjectWindowController?
 
     let outline = FileTreeOutline()
     private let scrollView = NSScrollView()
@@ -47,12 +45,13 @@ final class FileTreePane: NSViewController {
         outline.doubleAction = #selector(openClicked)
         outline.menu = MainMenu.contextMenu(of: .fileTree)
         outline.registerForDraggedTypes([.transomTreePath])
-        outline.setDraggingSourceOperationMask(.move, forLocal: true)
+        outline.setDraggingSourceOperationMask([.move, .generic], forLocal: true)
         outline.setDraggingSourceOperationMask(.copy, forLocal: false)
         outline.setAccessibilityLabel(String(localized: "Files"))
 
         scrollView.documentView = outline
         scrollView.hasVerticalScroller = true
+        scrollView.autohidesScrollers = true
         scrollView.drawsBackground = false
         notice.textColor = .secondaryLabelColor
         notice.alignment = .center
@@ -130,7 +129,7 @@ final class FileTreePane: NSViewController {
                 outline.expandItem(item)
             }
         } else {
-            ProjectWindows.shared.open(item.path, in: project, from: holder)
+            ProjectWindows.shared.open(item.path, in: project)
         }
     }
 
@@ -168,13 +167,6 @@ final class FileTreePane: NSViewController {
 
     // MARK: Restoring
 
-    func restore(_ state: TreeState) {
-        self.state = state
-        if isViewLoaded {
-            restoreExpanded()
-        }
-    }
-
     private func restoreExpanded() {
         let wanted = Set(state.expanded)
         guard !wanted.isEmpty else {
@@ -208,7 +200,7 @@ final class FileTreePane: NSViewController {
     }
 
     private func remember() {
-        holder?.invalidateRestorableState()
+        window?.recordSoon()
     }
 
     func updateNotice() {

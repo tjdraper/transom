@@ -209,6 +209,20 @@ struct RunnerClientTests {
         await client.stop()
     }
 
+    @Test func aFileTypedInAMomentAgoIsUnsavedToo() async throws {
+        // Arrange
+        let client = await client(of: FakeRunner(text: "#"))
+        let screen = try await openScreen(client)
+
+        // Act
+        try screen.type("x")
+        let unsaved = try await client.unsavedPaths()
+
+        // Assert. The runner knows of the other.
+        #expect(unsaved == ["/a", "/b"])
+        await client.stop()
+    }
+
     @Test func aRecordThatCantBeReadIsLeftAlone() async throws {
         // Arrange
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

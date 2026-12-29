@@ -137,6 +137,11 @@ final class FakeRunner: Sendable {
                 let refusal = JSONValue.object(["code": .integer(1024), "message": .string("No room.")])
                 let saved = contents.refusesToSave ? ["error": refusal] : ["state": Self.state]
                 return Envelope(id: request.id, result: .object(["documents": .array([.object(saved)])]))
+            case "documents/listUnsaved":
+                return Envelope(id: request.id, result: .object(["documents": .array([.object([
+                    "documentId": .string("doc_2"), "path": .string("/b"), "version": .integer(1),
+                    "conflicts": .integer(0),
+                ])])]))
             case "never/answered", "cancel":
                 return nil
             case "echo":

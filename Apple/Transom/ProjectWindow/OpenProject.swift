@@ -3,7 +3,7 @@ import AppKit
 import Observation
 import TransomKit
 
-/// A project with at least one window. It outlives a lost connection, and is opened on the runner again
+/// A project with a window. It outlives a lost connection, and is opened on the runner again
 /// with each new one.
 @Observable
 final class OpenProject {
@@ -18,6 +18,8 @@ final class OpenProject {
     private(set) var failure: RunnerError?
     @ObservationIgnored var onUnsavedChange: (() -> Void)?
     @ObservationIgnored let undoManager = UndoManager()
+    /// Whether its windows came back after a relaunch, and its runner hasn't answered yet.
+    @ObservationIgnored var isComingBack = false
 
     init(_ project: Project, on runner: Runner) {
         self.project = project
@@ -38,14 +40,38 @@ final class OpenProject {
                 project = opened.project
                 unsaved = opened.unsaved
                 failure = nil
+                isComingBack = false
                 folders.connected()
             } catch let refusal as RunnerError {
                 failure = refusal
+                if refusal.code == .notFound, isComingBack {
+                    isComingBack = false
+                    await ProjectWindows.shared.dropIfUnneeded(self)
+                }
             } catch {
                 // The connection was lost again, and the next one opens it.
                 return
             }
         }
+    }
+
+    /// The files open here that belong to it: those in its own windows, and any in another project's that
+    /// are in its folder too.
+    var openFiles: [OpenFile] {
+        runner.files.all.filter { file in
+            file.path.isInside(project.path) || file.tabs.contains { $0.project === self }
+        }
+    }
+
+    /// Its unsaved files, with what was typed here a moment ago.
+    var unsavedPaths: [String] {
+        let open = openFiles
+        let openPaths = Set(open.map(\.path))
+        return open.filter(\.isUnsaved).map(\.path) + unsaved.map(\.path).filter { !openPaths.contains($0) }
+    }
+
+    var hasUnsaved: Bool {
+        !unsavedPaths.isEmpty
     }
 
     func close() {

@@ -12,22 +12,22 @@ struct EditorPositionTests {
 
     @Test func aPositionComesBack() {
         // Arrange
-        let text = String(repeating: "日本 line\n", count: 200)
-        let before = Self.document(text)
+        let document = Self.document(String(repeating: "日本 line\n", count: 200))
+        let before: transom.DocumentView = transom.DocumentView.create(document)
         before.restore(EditorPosition(
             anchor: .init(line: 120, column: 1), head: .init(line: 121, column: 4), topLine: 100, rowInTopLine: 0.5
-        ))
-        let position = before.editorPosition
+        ), in: document)
+        let position = before.editorPosition(in: document)
 
         // Act
-        let after = Self.document(text)
-        after.restore(position)
+        let after: transom.DocumentView = transom.DocumentView.create(document)
+        after.restore(position, in: document)
 
         // Assert
         #expect(position == EditorPosition(
             anchor: .init(line: 120, column: 1), head: .init(line: 121, column: 4), topLine: 100, rowInTopLine: 0.5
         ))
-        #expect(after.editorPosition == position)
+        #expect(after.editorPosition(in: document) == position)
     }
 
     @Test func aPositionPastTheEndIsMovedToTheNearest() {

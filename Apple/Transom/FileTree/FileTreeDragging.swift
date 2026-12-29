@@ -3,9 +3,11 @@ import AppKit
 
 extension NSPasteboard.PasteboardType {
     static let transomTreePath = NSPasteboard.PasteboardType("transom.tree-path")
+    /// The same, only for a file, which an editor can open.
+    static let transomTreeFile = NSPasteboard.PasteboardType("transom.tree-file")
 }
 
-/// Moving files by dragging them from one folder to another.
+/// Dragging files from one folder to another, which moves them, or to an editor, which opens them.
 extension FileTreePane {
     func outlineView(_: NSOutlineView, pasteboardWriterForItem item: Any) -> (any NSPasteboardWriting)? {
         guard let item = item as? TreeItem, item.isUsable else {
@@ -13,6 +15,9 @@ extension FileTreePane {
         }
         let dragged = NSPasteboardItem()
         dragged.setString(item.path, forType: .transomTreePath)
+        if !item.isFolder {
+            dragged.setString(item.path, forType: .transomTreeFile)
+        }
         // Other apps on this Mac can take the file itself.
         if project.runner.isThisMac {
             dragged.setString(URL(filePath: item.path).absoluteString, forType: .fileURL)
@@ -49,6 +54,15 @@ extension FileTreePane {
             }
         }
         return true
+    }
+
+    /// The files being dragged from the tree of `project`, without any folders among them.
+    static func files(in info: any NSDraggingInfo, from project: OpenProject) -> [String] {
+        guard let source = info.draggingSource as? FileTreeOutline,
+              (source.delegate as? FileTreePane)?.project === project else {
+            return []
+        }
+        return (info.draggingPasteboard.pasteboardItems ?? []).compactMap { $0.string(forType: .transomTreeFile) }
     }
 
     private func isOwnDrag(_ info: any NSDraggingInfo) -> Bool {

@@ -2,6 +2,7 @@
 module TransomCore {
     header "TransomCore/Characters.h"
     header "TransomCore/Document.h"
+    header "TransomCore/DocumentView.h"
     header "TransomCore/LineTable.h"
     header "TransomCore/Positions.h"
     header "TransomCore/Rope.h"

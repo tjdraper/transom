@@ -23,6 +23,7 @@ final class Runner: Identifiable {
     /// False when this Mac's disk can't take what's typed before the runner has it.
     private(set) var isKeepingEdits = true
     @ObservationIgnored let client: RunnerClient
+    @ObservationIgnored let files = OpenFiles()
     @ObservationIgnored private var listening: Task<Void, Never>?
     @ObservationIgnored private var followers: [WeakFollower] = []
 

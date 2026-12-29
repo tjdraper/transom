@@ -9,11 +9,11 @@ struct Command {
     }
 
     enum Submenu: Hashable {
-        case openRecent, indentation, encoding, rereadAs, lineEndings
+        case openRecent, showFileTab, indentation, encoding, rereadAs, lineEndings
     }
 
     enum ContextMenu {
-        case fileTree, editor
+        case fileTree, editor, fileTab
     }
 
     struct Shortcut {
@@ -38,6 +38,10 @@ struct Command {
     var startsGroup = false
     var contextMenus: Set<ContextMenu> = []
 
+    static func withID(_ id: String) -> Command? {
+        all.first { $0.id == id }
+    }
+
     func menuItem(withShortcut: Bool = true) -> NSMenuItem {
         let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
         if withShortcut, let shortcut {
@@ -54,6 +58,7 @@ extension Command.Submenu {
     var title: String {
         switch self {
         case .openRecent: String(localized: "Open Recent")
+        case .showFileTab: String(localized: "Show File Tab")
         case .indentation: String(localized: "Indentation")
         case .encoding: String(localized: "Save with Encoding")
         case .rereadAs: String(localized: "Read Again with Encoding")

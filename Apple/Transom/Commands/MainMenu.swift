@@ -24,13 +24,24 @@ enum MainMenu {
 
     static func contextMenu(of kind: Command.ContextMenu) -> NSMenu {
         let menu = NSMenu()
-        for command in Command.all where command.contextMenus.contains(kind) {
-            if command.startsGroup, !menu.items.isEmpty {
+        fill(menu, withContextMenu: kind)
+        return menu
+    }
+
+    static func fill(_ menu: NSMenu, withContextMenu kind: Command.ContextMenu) {
+        // Groups stay apart here when the command that starts one isn't in this menu.
+        var isGroupStarting = false
+        for command in Command.all {
+            isGroupStarting = isGroupStarting || command.startsGroup
+            guard command.contextMenus.contains(kind) else {
+                continue
+            }
+            if isGroupStarting, !menu.items.isEmpty {
                 menu.addItem(.separator())
             }
+            isGroupStarting = false
             menu.addItem(command.menuItem(withShortcut: false))
         }
-        return menu
     }
 
     static func menu(of submenu: Command.Submenu) -> NSMenu {
@@ -45,7 +56,7 @@ enum MainMenu {
         var submenus: Set<Command.Submenu> = []
         for command in commands {
             if let submenu = command.submenu {
-                if submenus.isEmpty {
+                if submenus.isEmpty, command.startsGroup {
                     menu.addItem(.separator())
                 }
                 if submenus.insert(submenu).inserted {

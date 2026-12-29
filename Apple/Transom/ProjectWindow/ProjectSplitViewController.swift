@@ -1,28 +1,23 @@
 #if os(macOS)
 import AppKit
 
-/// A window's file tree beside what its tab shows.
+/// A project's file tree beside its editors. The tree isn't one of the system's sidebars, which are as
+/// tall as the window, and would push the projects' tabs to their right.
 final class ProjectSplitViewController: NSSplitViewController {
-    weak var tab: TabWindowController?
-    let content: TabContentViewController
-    private(set) var pane: FileTreePane?
-    private(set) var isOnScreen = false
-    private let place = NSViewController()
-    private var isTakingTree = false
+    let pane: FileTreePane
+    var onTreeChange: (() -> Void)?
+    private var isPlaced = false
 
-    init(project: OpenProject) {
-        content = TabContentViewController(project: project)
+    init(tree: FileTreePane) {
+        pane = tree
         super.init(nibName: nil, bundle: nil)
-        place.view = NSView()
-        let sidebar = NSSplitViewItem(sidebarWithViewController: place)
-        sidebar.minimumThickness = 150
-        sidebar.maximumThickness = 600
-        sidebar.canCollapse = true
-        sidebar.holdingPriority = .defaultLow + 10
-        addSplitViewItem(sidebar)
-        let main = NSSplitViewItem(viewController: content)
-        main.minimumThickness = 300
-        addSplitViewItem(main)
+        splitView.dividerStyle = .thin
+        let item = NSSplitViewItem(viewController: pane)
+        item.minimumThickness = 150
+        item.maximumThickness = 600
+        item.canCollapse = true
+        item.holdingPriority = .defaultLow + 10
+        addSplitViewItem(item)
     }
 
     @available(*, unavailable)
@@ -30,95 +25,64 @@ final class ProjectSplitViewController: NSSplitViewController {
         fatalError("Not used from a nib")
     }
 
-    private var sidebar: NSSplitViewItem {
+    func add(_ content: NSViewController) {
+        let item = NSSplitViewItem(viewController: content)
+        item.minimumThickness = 300
+        addSplitViewItem(item)
+    }
+
+    private var treeItem: NSSplitViewItem {
         splitViewItems[0]
     }
 
-    // It comes before the window is drawn, so the tree is there when the tab is.
+    // Its width can only be set once the window has its size, and it's set before the window is drawn.
     override func viewWillAppear() {
         super.viewWillAppear()
-        isOnScreen = true
-        tab?.openWaitingFile()
-        takeTree()
-        // A new tab's window can become the key one before it has the tree.
-        if let tab {
-            ProjectWindows.shared.follow(tab)
+        if !isPlaced {
+            placeTree()
         }
-        // macOS can show a tab for a moment while it puts a window's tabs together, so which one is in
-        // front is only certain afterwards.
-        Task { ProjectWindows.shared.giveTreesToFrontTabs() }
     }
 
-    override func viewWillLayout() {
-        super.viewWillLayout()
-        content.tab = tab
-    }
-
-    override func viewDidDisappear() {
-        super.viewDidDisappear()
-        isOnScreen = false
-    }
-
-    /// Shows the tree the window's tabs share, moving it here from the tab that had it.
-    func takeTree() {
-        guard let tab, isOnScreen else {
-            return
-        }
-        let shared = ProjectWindows.shared.pane(for: tab)
-        tab.restoredTree = nil
-        guard shared.holder !== tab || pane !== shared else {
-            return
-        }
-        isTakingTree = true
-        if pane !== shared {
-            pane?.view.removeFromSuperview()
-            pane?.removeFromParent()
-        }
-        shared.view.removeFromSuperview()
-        shared.removeFromParent()
-        shared.holder?.split.pane = nil
-        shared.holder = tab
-        pane = shared
-        place.addChild(shared)
-        shared.view.frame = place.view.bounds
-        shared.view.autoresizingMask = [.width, .height]
-        shared.view.translatesAutoresizingMaskIntoConstraints = true
-        place.view.addSubview(shared.view)
-        sidebar.isCollapsed = shared.state.isCollapsed
-        if !shared.state.isCollapsed {
+    private func placeTree() {
+        isPlaced = true
+        let width = pane.state.width
+        treeItem.isCollapsed = pane.state.isCollapsed
+        if !pane.state.isCollapsed {
             view.layoutSubtreeIfNeeded()
-            splitView.setPosition(shared.state.width, ofDividerAt: 0)
+            splitView.setPosition(width, ofDividerAt: 0)
         }
-        isTakingTree = false
-    }
-
-    override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
-        guard item.action == #selector(toggleSidebar(_:)), let item = item as? NSMenuItem else {
-            return super.validateUserInterfaceItem(item)
-        }
-        item.title = sidebar.isCollapsed ? String(localized: "Show File Tree") : String(localized: "Hide File Tree")
-        return true
     }
 
     override func splitViewDidResizeSubviews(_ notification: Notification) {
         super.splitViewDidResizeSubviews(notification)
-        guard let pane, isOnScreen, !isTakingTree else {
+        guard isPlaced else {
             return
         }
-        pane.state.isCollapsed = sidebar.isCollapsed
-        if !sidebar.isCollapsed, place.view.frame.width >= sidebar.minimumThickness {
-            pane.state.width = place.view.frame.width
+        pane.state.isCollapsed = treeItem.isCollapsed
+        if !treeItem.isCollapsed, pane.view.frame.width >= treeItem.minimumThickness {
+            pane.state.width = pane.view.frame.width
         }
-        tab?.invalidateRestorableState()
+        onTreeChange?()
+    }
+
+    override func toggleSidebar(_: Any?) {
+        treeItem.animator().isCollapsed.toggle()
+    }
+
+    override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
+        guard item.action == #selector(toggleSidebar(_:)) else {
+            return super.validateUserInterfaceItem(item)
+        }
+        (item as? NSMenuItem)?.title = treeItem.isCollapsed
+            ? String(localized: "Show File Tree") : String(localized: "Hide File Tree")
+        return true
     }
 
     func focusTree() {
-        if sidebar.isCollapsed {
-            sidebar.animator().isCollapsed = false
+        if treeItem.isCollapsed {
+            treeItem.animator().isCollapsed = false
         }
-        guard let outline = pane?.outline else {
-            return
-        }
+        let outline = pane.outline
         view.window?.makeFirstResponder(outline)
         if outline.selectedRow < 0, outline.numberOfRows > 0 {
             outline.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)

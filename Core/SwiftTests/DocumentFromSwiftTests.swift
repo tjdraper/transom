@@ -6,11 +6,12 @@ struct DocumentFromSwiftTests {
         // Arrange
         let document: transom.Document = transom.Document.create()
         document.setText("one\n")
+        let view: transom.DocumentView = transom.DocumentView.create(document)
         let end = transom.ByteOffset(value: 3)
-        document.setSelection(end, end)
+        view.setSelection(end, end)
 
         // Act
-        document.insertText("日本")
+        view.insertText("日本")
 
         // Assert
         #expect(String(document.string()) == "one日本\n")
@@ -24,13 +25,14 @@ struct DocumentFromSwiftTests {
         // Arrange
         let document: transom.Document = transom.Document.create()
         document.setText("one\ntwo")
+        let view: transom.DocumentView = transom.DocumentView.create(document)
 
         // Act
-        document.layoutViewport(0, 10, 0, 500)
+        view.layoutViewport(0, 10, 0, 500)
 
         // Assert
-        #expect(document.fragmentCount() == 2)
-        let fragment = document.fragment(1)
+        #expect(view.fragmentCount() == 2)
+        let fragment = view.fragment(1)
         let units = UnsafeBufferPointer(start: fragment.text, count: Int(fragment.textLength))
         #expect(String(decoding: units, as: Swift.UTF16.self) == "two")
     }

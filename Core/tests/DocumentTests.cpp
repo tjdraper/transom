@@ -1,5 +1,6 @@
 #include "Checks.h"
 #include "TransomCore/Document.h"
+#include "TransomCore/DocumentView.h"
 #include "TransomCore/LineTable.h"
 #include "TransomCore/RowLayout.h"
 
@@ -21,14 +22,22 @@ namespace {
 
 struct Release {
     void operator()(Document* document) const { transomReleaseDocument(document); }
+    void operator()(DocumentView* view) const { transomReleaseDocumentView(view); }
 };
-using Owned = std::unique_ptr<Document, Release>;
+using OwnedDocument = std::unique_ptr<Document, Release>;
+using OwnedView = std::unique_ptr<DocumentView, Release>;
 
-Owned documentWith(std::string text) {
-    Owned document(Document::create());
+struct Opened {
+    OwnedDocument document;
+    OwnedView view;
+};
+
+Opened documentWith(std::string text) {
+    OwnedDocument document(Document::create());
+    OwnedView view(DocumentView::create(document.get()));
     document->setText(std::move(text));
     document->readFormat();
-    return document;
+    return {.document = std::move(document), .view = std::move(view)};
 }
 
 void replaceIn(std::string& text, ByteRange range, std::string_view inserted) {
@@ -44,14 +53,14 @@ void takePendingChanges(Document& document, std::string& text) {
     document.clearPendingChanges();
 }
 
-void checkFragments(const Document& document) {
+void checkFragments(const DocumentView& view) {
     std::int64_t previousRow = -1;
-    for (std::int32_t index = 0; index < document.fragmentCount(); ++index) {
-        const Fragment fragment = document.fragment(index);
+    for (std::int32_t index = 0; index < view.fragmentCount(); ++index) {
+        const Fragment fragment = view.fragment(index);
         check(fragment.row >= previousRow, "rows are in order");
         previousRow = fragment.row;
-        check(document.offsetInFragment(index, fragment.textLength) == fragment.end, "a fragment's end");
-        check(document.utf16InFragment(index, fragment.start) == 0, "a fragment's start");
+        check(view.offsetInFragment(index, fragment.textLength) == fragment.end, "a fragment's end");
+        check(view.utf16InFragment(index, fragment.start) == 0, "a fragment's start");
     }
 }
 
@@ -59,8 +68,8 @@ void testEditsUndoAndPendingChanges() {
     for (unsigned seed = 0; seed < 60; ++seed) {
         std::mt19937 random(seed);
         std::string expected = randomText(random, 200);
-        const Owned document = documentWith(expected);
-        document->setLayoutMetrics({.wrapWidth = seed % 2 == 0 ? 0.0 : 160.0});
+        const Opened document = documentWith(expected);
+        document.view->setLayoutMetrics({.wrapWidth = seed % 2 == 0 ? 0.0 : 160.0});
         std::string shared = expected;
         std::vector<std::string> versions{expected};
         for (int step = 0; step < 40; ++step) {
@@ -69,25 +78,25 @@ void testEditsUndoAndPendingChanges() {
             if (range.isEmpty() && inserted.empty()) {
                 inserted = "z";
             }
-            document->replace(range, inserted);
+            document.view->replace(range, inserted);
             replaceIn(expected, range, inserted);
-            check(document->string() == expected, "text after an edit");
-            takePendingChanges(*document, shared);
+            check(document.document->string() == expected, "text after an edit");
+            takePendingChanges(*document.document, shared);
             check(shared == expected, "pending changes make the same text");
             versions.push_back(expected);
-            check(document->layoutViewport(static_cast<double>(random() % 20), 30, 0, 500) >= 0, "the top row");
-            checkFragments(*document);
+            check(document.view->layoutViewport(static_cast<double>(random() % 20), 30, 0, 500) >= 0, "the top row");
+            checkFragments(*document.view);
         }
         for (std::size_t version = versions.size() - 1; version-- > 0;) {
-            document->undo();
-            check(document->string() == versions[version], "text after undo");
+            document.view->undo();
+            check(document.document->string() == versions[version], "text after undo");
         }
-        check(!document->canUndo(), "nothing left to undo");
+        check(!document.document->canUndo(), "nothing left to undo");
         for (std::size_t version = 1; version < versions.size(); ++version) {
-            document->redo();
-            check(document->string() == versions[version], "text after redo");
+            document.view->redo();
+            check(document.document->string() == versions[version], "text after redo");
         }
-        takePendingChanges(*document, shared);
+        takePendingChanges(*document.document, shared);
         check(shared == expected, "undo and redo are pending changes too");
     }
 }
@@ -96,7 +105,7 @@ void testChangesFromElsewhere() {
     for (unsigned seed = 0; seed < 60; ++seed) {
         std::mt19937 random(seed);
         std::string text = randomText(random, 200);
-        const Owned document = documentWith(text);
+        const Opened document = documentWith(text);
         for (int step = 0; step < 20; ++step) {
             const std::string before = text;
             const ByteRange first = randomRange(random, text, 10);
@@ -105,135 +114,248 @@ void testChangesFromElsewhere() {
             second = {.start = second.start + first.end.value, .end = second.end + first.end.value};
             const std::string one = randomText(random, 3) + "x";
             const std::string two = randomText(random, 3);
-            document->setSelection(second.start, second.end);
+            document.view->setSelection(second.start, second.end);
 
-            document->addArriving(first, one);
-            document->addArriving(second, two);
-            document->applyArriving();
+            document.document->addArriving(first, one);
+            document.document->addArriving(second, two);
+            document.document->applyArriving();
 
             replaceIn(text, second, two);
             replaceIn(text, first, one);
-            check(document->string() == text, "text after changes from elsewhere");
-            check(document->pendingChangeCount() == 0, "they aren't sent back");
-            document->undo();
-            check(document->string() == before, "they're undone as one step");
-            document->redo();
-            check(document->string() == text, "and redone");
-            document->clearPendingChanges();
+            check(document.document->string() == text, "text after changes from elsewhere");
+            check(document.document->pendingChangeCount() == 0, "they aren't sent back");
+            document.view->undo();
+            check(document.document->string() == before, "they're undone as one step");
+            document.view->redo();
+            check(document.document->string() == text, "and redone");
+            document.document->clearPendingChanges();
         }
     }
 }
 
 void testACursorStaysWithItsText() {
-    const Owned document = documentWith("one\ntwo\nthree\n");
-    document->setSelection({4}, {7});
-    document->addArriving({.start = {0}, .end = {3}}, "first");
-    document->addArriving({.start = {8}, .end = {13}}, "3");
-    document->applyArriving();
-    const SelectionSpan moved = document->primarySelection();
-    check(document->string() == "first\ntwo\n3\n", "both changes were made");
+    const Opened document = documentWith("one\ntwo\nthree\n");
+    document.view->setSelection({4}, {7});
+    document.document->addArriving({.start = {0}, .end = {3}}, "first");
+    document.document->addArriving({.start = {8}, .end = {13}}, "3");
+    document.document->applyArriving();
+    const SelectionSpan moved = document.view->primarySelection();
+    check(document.document->string() == "first\ntwo\n3\n", "both changes were made");
     check(moved.anchor == ByteOffset{6} && moved.head == ByteOffset{9}, "the same word is still selected");
 
-    document->setSelection({1}, {1});
-    document->replaceFromElsewhere("first\nzwei\n3\n");
-    check(document->string() == "first\nzwei\n3\n", "a whole new text");
-    check(document->primarySelection().head == ByteOffset{1}, "the cursor before the change stays");
-    document->undo();
-    check(document->string() == "first\ntwo\n3\n", "undone in one step");
+    document.view->setSelection({1}, {1});
+    document.document->replaceFromElsewhere("first\nzwei\n3\n");
+    check(document.document->string() == "first\nzwei\n3\n", "a whole new text");
+    check(document.view->primarySelection().head == ByteOffset{1}, "the cursor before the change stays");
+    document.view->undo();
+    check(document.document->string() == "first\ntwo\n3\n", "undone in one step");
 }
 
 void testANewTextOfWholeCharacters() {
     for (unsigned seed = 0; seed < 300; ++seed) {
         std::mt19937 random(seed);
-        const Owned document = documentWith(randomText(random, 6));
+        const Opened document = documentWith(randomText(random, 6));
         const std::string next = randomText(random, 6);
-        document->replaceFromElsewhere(next);
-        check(document->string() == next, "a whole new text, byte for byte");
-        const ByteOffset head = document->primarySelection().head;
+        document.document->replaceFromElsewhere(next);
+        check(document.document->string() == next, "a whole new text, byte for byte");
+        const ByteOffset head = document.view->primarySelection().head;
         check(characterStart(next, static_cast<std::size_t>(head.value)) == static_cast<std::size_t>(head.value),
               "the cursor is between characters");
     }
 }
 
 void testATextThatArrivesInPieces() {
-    const Owned document = documentWith("one\ntw");
-    document->append("o\nthree");
-    document->append("\n");
-    check(document->string() == "one\ntwo\nthree\n", "the pieces together");
-    check(document->lines() == 4, "their lines");
-    check(!document->canUndo() && document->pendingChangeCount() == 0, "arriving isn't an edit");
+    const Opened document = documentWith("one\ntw");
+    document.document->append("o\nthree");
+    document.document->append("\n");
+    check(document.document->string() == "one\ntwo\nthree\n", "the pieces together");
+    check(document.document->lines() == 4, "their lines");
+    check(!document.document->canUndo() && document.document->pendingChangeCount() == 0, "arriving isn't an edit");
 }
 
 void testLineEndings() {
-    const Owned windows = documentWith("one\r\ntwo\r\n");
-    check(windows->lineEnding() == LineEnding::CrLf, "Windows line endings are noticed");
-    windows->setSelection({3}, {3});
-    windows->insertNewline();
-    windows->paste("a\nb\r\nc\rd");
-    check(windows->string() == "one\r\na\r\nb\r\nc\r\nd\r\ntwo\r\n", "what's typed and pasted uses them");
+    const Opened windows = documentWith("one\r\ntwo\r\n");
+    check(windows.document->lineEnding() == LineEnding::CrLf, "Windows line endings are noticed");
+    windows.view->setSelection({3}, {3});
+    windows.view->insertNewline();
+    windows.view->paste("a\nb\r\nc\rd");
+    check(windows.document->string() == "one\r\na\r\nb\r\nc\r\nd\r\ntwo\r\n", "what's typed and pasted uses them");
 
-    const Owned mixed = documentWith("one\r\ntwo\nthree\r\nfour\n");
-    std::string shared = mixed->string();
-    mixed->setSelection({5}, {7});
-    mixed->convertLineEndings(LineEnding::CrLf);
-    check(mixed->string() == "one\r\ntwo\r\nthree\r\nfour\r\n", "converted to Windows endings");
-    mixed->convertLineEndings(LineEnding::Lf);
-    check(mixed->string() == "one\ntwo\nthree\nfour\n", "and to Unix endings");
-    check(mixed->selectedText() == "tw", "the selection stays on its text");
-    takePendingChanges(*mixed, shared);
-    check(shared == mixed->string(), "converting is a pending change");
-    mixed->undo();
-    mixed->undo();
-    check(mixed->string() == "one\r\ntwo\nthree\r\nfour\n", "undo brings back the mixed ones");
-    check(documentWith("")->lineEnding() == LineEnding::Lf, "an empty file has Unix endings");
+    const Opened mixed = documentWith("one\r\ntwo\nthree\r\nfour\n");
+    std::string shared = mixed.document->string();
+    mixed.view->setSelection({5}, {7});
+    mixed.document->convertLineEndings(LineEnding::CrLf);
+    check(mixed.document->string() == "one\r\ntwo\r\nthree\r\nfour\r\n", "converted to Windows endings");
+    mixed.document->convertLineEndings(LineEnding::Lf);
+    check(mixed.document->string() == "one\ntwo\nthree\nfour\n", "and to Unix endings");
+    check(mixed.view->selectedText() == "tw", "the selection stays on its text");
+    takePendingChanges(*mixed.document, shared);
+    check(shared == mixed.document->string(), "converting is a pending change");
+    mixed.view->undo();
+    mixed.view->undo();
+    check(mixed.document->string() == "one\r\ntwo\nthree\r\nfour\n", "undo brings back the mixed ones");
+    check(documentWith("").document->lineEnding() == LineEnding::Lf, "an empty file has Unix endings");
 }
 
 void testIndentation() {
-    const Owned tabs = documentWith("a {\n\tb\n\t\tc\n}\n");
-    check(tabs->indentation().usesTabs, "tabs are noticed");
-    const Owned two = documentWith("a:\n  b:\n    c\n  d\n");
-    check(!two->indentation().usesTabs && two->indentation().columns == 2, "two spaces are noticed");
-    two->setSelection({1}, {1});
-    two->insertIndent();
-    check(two->string().starts_with("a :\n"), "Tab reaches the next stop");
-    const Owned plain = documentWith("a\nb\n");
-    check(!plain->indentation().usesTabs && plain->indentation().columns == 4, "four spaces without a clue");
+    const Opened tabs = documentWith("a {\n\tb\n\t\tc\n}\n");
+    check(tabs.document->indentation().usesTabs, "tabs are noticed");
+    const Opened two = documentWith("a:\n  b:\n    c\n  d\n");
+    check(!two.document->indentation().usesTabs && two.document->indentation().columns == 2, "two spaces are noticed");
+    two.view->setSelection({1}, {1});
+    two.view->insertIndent();
+    check(two.document->string().starts_with("a :\n"), "Tab reaches the next stop");
+    const Opened plain = documentWith("a\nb\n");
+    check(!plain.document->indentation().usesTabs && plain.document->indentation().columns == 4,
+          "four spaces without a clue");
 }
 
 void testCursorsAndMarkedText() {
-    const Owned document = documentWith("one\ntwo\nthree\n");
-    document->setSelection({3}, {3});
-    document->addCursorOnNextRow(false);
-    document->addCursorOnNextRow(false);
-    document->insertText(";");
-    document->insertText("!");
-    check(document->string() == "one;!\ntwo;!\nthr;!ee\n", "typing at every cursor");
-    document->undo();
-    check(document->string() == "one\ntwo\nthree\n", "typing is undone as one step");
-    check(document->selectionCount() == 3, "undo brings the cursors back");
+    const Opened document = documentWith("one\ntwo\nthree\n");
+    document.view->setSelection({3}, {3});
+    document.view->addCursorOnNextRow(false);
+    document.view->addCursorOnNextRow(false);
+    document.view->insertText(";");
+    document.view->insertText("!");
+    check(document.document->string() == "one;!\ntwo;!\nthr;!ee\n", "typing at every cursor");
+    document.view->undo();
+    check(document.document->string() == "one\ntwo\nthree\n", "typing is undone as one step");
+    check(document.view->selectionCount() == 3, "undo brings the cursors back");
 
-    std::string shared = document->string();
-    document->clearPendingChanges();
-    document->setSelection({3}, {3});
-    document->setMarkedText("に", 1, 1);
-    document->setMarkedText("日本", 2, 2);
-    check(document->string() == "one日本\ntwo\nthree\n", "text being composed");
-    document->cancelMarkedText();
-    check(document->string() == "one\ntwo\nthree\n", "composing canceled");
-    document->setMarkedText("にほんご", 4, 4);
-    document->insertText("日本語");
-    check(document->string() == "one日本語\ntwo\nthree\n", "composed text replaced by the final text");
-    takePendingChanges(*document, shared);
-    check(shared == document->string(), "composing leaves the right pending changes");
-    document->undo();
-    check(document->string() == "one\ntwo\nthree\n", "the composed text is one undo step");
+    std::string shared = document.document->string();
+    document.document->clearPendingChanges();
+    document.view->setSelection({3}, {3});
+    document.view->setMarkedText("に", 1, 1);
+    document.view->setMarkedText("日本", 2, 2);
+    check(document.document->string() == "one日本\ntwo\nthree\n", "text being composed");
+    document.view->cancelMarkedText();
+    check(document.document->string() == "one\ntwo\nthree\n", "composing canceled");
+    document.view->setMarkedText("にほんご", 4, 4);
+    document.view->insertText("日本語");
+    check(document.document->string() == "one日本語\ntwo\nthree\n", "composed text replaced by the final text");
+    takePendingChanges(*document.document, shared);
+    check(shared == document.document->string(), "composing leaves the right pending changes");
+    document.view->undo();
+    check(document.document->string() == "one\ntwo\nthree\n", "the composed text is one undo step");
 
-    const Owned clusters = documentWith("a👩‍👩‍👧b🇯🇵🇫🇷e\u0301\r\n");
-    clusters->move(Motion::DocumentEnd, false);
+    const Opened clusters = documentWith("a👩‍👩‍👧b🇯🇵🇫🇷e\u0301\r\n");
+    clusters.view->move(Motion::DocumentEnd, false);
     for (int index = 0; index < 7; ++index) {
-        clusters->removeInDirection(Motion::Left);
+        clusters.view->removeInDirection(Motion::Left);
     }
-    check(clusters->string().empty(), "deleting takes whole characters");
+    check(clusters.document->string().empty(), "deleting takes whole characters");
+}
+
+// Three views of one text, edited in any of them, and by other programs.
+void testViewsShareTheirText() {
+    for (unsigned seed = 0; seed < 60; ++seed) {
+        std::mt19937 random(seed);
+        std::string expected = randomText(random, 200);
+        const Opened first = documentWith(expected);
+        Document& document = *first.document;
+        const OwnedView second(DocumentView::create(&document));
+        OwnedView third(DocumentView::create(&document));
+        const std::array<DocumentView*, 2> kept{first.view.get(), second.get()};
+        second->setLayoutMetrics({.wrapWidth = 160});
+        std::string shared = expected;
+        std::vector<std::string> versions{expected};
+        for (int step = 0; step < 40; ++step) {
+            if (step == 20) {
+                third.reset();
+                third.reset(DocumentView::create(&document));
+            }
+            DocumentView& editor = step % 3 == 2 ? *third : *kept.at(static_cast<std::size_t>(step % 3));
+            const ByteRange range = randomRange(random, expected, 20);
+            const std::string inserted = randomText(random, 4) + "z";
+            if (step % 7 == 6) {
+                document.addArriving(range, inserted);
+                document.applyArriving();
+                replaceIn(shared, range, inserted);
+            } else {
+                editor.replace(range, inserted);
+                takePendingChanges(document, shared);
+            }
+            replaceIn(expected, range, inserted);
+            versions.push_back(expected);
+            check(document.string() == expected && shared == expected, "the text after an edit in any view");
+            for (DocumentView* view : {kept[0], kept[1], third.get()}) {
+                const OwnedView fresh(DocumentView::create(&document));
+                fresh->setLayoutMetrics({.wrapWidth = view == second.get() ? 160.0 : 0.0});
+                view->layoutViewport(0, 1000, 0, 500);
+                fresh->layoutViewport(0, 1000, 0, 500);
+                check(view->rowCount() == fresh->rowCount(), "every view has the same rows as a new one");
+                check(view->fragmentCount() == fresh->fragmentCount(), "and the same fragments");
+                checkFragments(*view);
+                const auto head = static_cast<std::size_t>(view->primarySelection().head.value);
+                check(head <= expected.size() && characterStart(expected, head) == head,
+                      "a cursor stays between characters");
+            }
+        }
+        for (std::size_t version = versions.size() - 1; version-- > 0;) {
+            kept.at(version % 2)->undo();
+            check(document.string() == versions[version], "undone in any view");
+        }
+        for (std::size_t version = 1; version < versions.size(); ++version) {
+            kept.at(version % 2)->redo();
+            check(document.string() == versions[version], "redone in any view");
+        }
+        takePendingChanges(document, shared);
+        check(shared == expected, "and sent on once");
+    }
+}
+
+void testACursorStaysPutWhileAnotherViewIsTypedIn() {
+    const Opened typed = documentWith("one\ntwo\nthree\nfour\n");
+    const OwnedView other(DocumentView::create(typed.document.get()));
+    other->setSelection({8}, {13});
+    other->scrollTo({2}, 0.5);
+
+    typed.view->setSelection({3}, {3});
+    typed.view->insertText("!");
+    typed.view->insertNewline();
+    check(other->selectedText() == "three", "the same text is still selected in the other");
+    check(other->topLine() == LineIndex{3} && other->rowInTopLine() == 0.5, "and still at its top");
+    check(typed.view->primarySelection().head == ByteOffset{5}, "the one typed in follows the typing");
+
+    other->undo();
+    check(typed.document->string() == "one!\ntwo\nthree\nfour\n", "undo in the other takes the last step back");
+    check(other->primarySelection().head == ByteOffset{4}, "and goes to where it was made");
+
+    typed.view->setSelection({0}, {4});
+    other->setSelection({4}, {4});
+    other->insertText("?");
+    check(typed.view->selectedText() == "one!", "what's typed right after a selection isn't part of it");
+
+    typed.view->setSelection({7}, {7});
+    typed.document->convertLineEndings(LineEnding::CrLf);
+    check(typed.view->primarySelection().head == ByteOffset{8}, "each view's cursor stays on its line");
+    check(other->primarySelection().head == ByteOffset{5}, "whichever the endings are");
+    other->undo();
+    check(typed.view->primarySelection().head == ByteOffset{7}, "also when that's undone");
+}
+
+void testComposingInOneOfSeveralViews() {
+    const Opened first = documentWith("one\ntwo\n");
+    Document& document = *first.document;
+    OwnedView second(DocumentView::create(&document));
+    std::string shared = document.string();
+    second->setSelection({4}, {4});
+    first.view->setSelection({3}, {3});
+    first.view->setMarkedText("に", 1, 1);
+    check(document.isComposing() && !second->hasMarkedText(), "composing belongs to one view");
+    check(second->primarySelection().head == ByteOffset{7}, "and moves the others' cursors");
+
+    second->insertText("x");
+    check(document.string() == "oneに\nxtwo\n" && !document.isComposing(), "typing in another commits it");
+    second->setMarkedText("日本", 2, 2);
+    second.reset();
+    check(document.string() == "oneに\nx日本two\n" && !document.isComposing(), "so does closing the view");
+    takePendingChanges(document, shared);
+    check(shared == document.string(), "with the right pending changes");
+    first.view->undo();
+    first.view->undo();
+    first.view->undo();
+    check(document.string() == "one\ntwo\n" && !document.canUndo(), "and each can be undone");
 }
 
 void testLineTableMatchesAList() {
@@ -324,16 +446,16 @@ void testWrappedScrollingKeepsItsPlace() {
         }
         text += '\n';
     }
-    const Owned document = documentWith(text);
-    document->setLayoutMetrics({.wrapWidth = 320});
-    double top = document->layoutViewport(static_cast<double>(document->rowCount()) / 2, 40, 0, 320);
+    const Opened document = documentWith(text);
+    document.view->setLayoutMetrics({.wrapWidth = 320});
+    double top = document.view->layoutViewport(static_cast<double>(document.view->rowCount()) / 2, 40, 0, 320);
     for (int step = 0; step < 2000 && top >= 1; ++step) {
-        const Fragment before = document->fragment(0);
+        const Fragment before = document.view->fragment(0);
         const double previousTop = top;
-        top = document->layoutViewport(top - 1, 40, 0, 320);
+        top = document.view->layoutViewport(top - 1, 40, 0, 320);
         bool isFound = false;
-        for (std::int32_t index = 0; index < document->fragmentCount() && !isFound; ++index) {
-            const Fragment fragment = document->fragment(index);
+        for (std::int32_t index = 0; index < document.view->fragmentCount() && !isFound; ++index) {
+            const Fragment fragment = document.view->fragment(index);
             if (fragment.start == before.start) {
                 isFound = true;
                 const double movedBy =
@@ -350,13 +472,13 @@ void testAScrollPositionComesBack() {
     for (int line = 0; line < 500; ++line) {
         text += "line\n";
     }
-    const Owned document = documentWith(text);
-    document->scrollTo({120}, 0.5);
-    check(document->anchoredTopRow() == 120.5, "scrolled to a line");
-    document->layoutViewport(document->anchoredTopRow(), 30, 0, 500);
-    check(document->topLine() == LineIndex{120} && document->rowInTopLine() == 0.5, "and it says so");
-    document->scrollTo({9000}, 0);
-    check(document->topLine() == LineIndex{500}, "a line past the end is the last one");
+    const Opened document = documentWith(text);
+    document.view->scrollTo({120}, 0.5);
+    check(document.view->anchoredTopRow() == 120.5, "scrolled to a line");
+    document.view->layoutViewport(document.view->anchoredTopRow(), 30, 0, 500);
+    check(document.view->topLine() == LineIndex{120} && document.view->rowInTopLine() == 0.5, "and it says so");
+    document.view->scrollTo({9000}, 0);
+    check(document.view->topLine() == LineIndex{500}, "a line past the end is the last one");
 }
 
 } // namespace
@@ -370,6 +492,9 @@ void testDocuments() {
     testLineEndings();
     testIndentation();
     testCursorsAndMarkedText();
+    testViewsShareTheirText();
+    testACursorStaysPutWhileAnotherViewIsTypedIn();
+    testComposingInOneOfSeveralViews();
     testLineTableMatchesAList();
     testALongLineIsLaidOutInPlace();
     testWrappedScrollingKeepsItsPlace();

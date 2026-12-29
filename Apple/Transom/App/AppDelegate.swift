@@ -36,8 +36,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ application: NSApplication) -> NSApplication.TerminateReply {
-        for tab in ProjectWindows.shared.allTabs {
-            tab.file?.commitComposing()
+        for file in runners.all.flatMap(\.files.all) {
+            file.commitComposing()
         }
         Task {
             await runners.settle()
@@ -51,20 +51,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc func openFolder(_: Any?) {
-        let project = NSApp.mainWindow?.windowController as? TabWindowController
-        projects.chooseFolder(on: project?.project.runner ?? runners.thisMac)
+        let window = NSApp.mainWindow?.windowController as? EditorWindowController
+        projects.chooseFolder(on: window?.project.runner ?? runners.thisMac)
+    }
+
+    @objc func openProjectInTab(_: Any?) {
+        projects.show(opening: .tab)
+    }
+
+    @objc func openProjectInWindow(_: Any?) {
+        projects.show(opening: .window)
     }
 
     @objc func showRunners(_: Any?) {
         runnersWindow.show()
     }
 
-    /// For a window that isn't a project's. A project's tab closes itself.
+    /// For a window without files. One with them closes the tab in front.
     @objc func closeTab(_: Any?) {
         NSApp.keyWindow?.performClose(nil)
     }
 
-    /// Closes every tab of the window in front, or a window that has none.
+    /// Closes the window in front, with every project that's a tab of it.
     @objc func closeWindow(_: Any?) {
         guard let window = NSApp.keyWindow else {
             return
@@ -76,8 +84,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc func toggleFollowingOpenFile(_: Any?) {
         ProjectWindows.shared.followsOpenFile.toggle()
-        if let tab = NSApp.mainWindow?.windowController as? TabWindowController {
-            ProjectWindows.shared.follow(tab)
+        for project in ProjectWindows.shared.projects {
+            ProjectWindows.shared.window(of: project)?.followOpenFile()
         }
     }
 }
@@ -88,7 +96,10 @@ extension AppDelegate: NSMenuItemValidation {
         case #selector(toggleFollowingOpenFile(_:)):
             item.state = ProjectWindows.shared.followsOpenFile ? .on : .off
             return true
-        case #selector(closeWindow(_:)), #selector(closeTab(_:)):
+        case #selector(closeWindow(_:)):
+            return NSApp.keyWindow != nil
+        case #selector(closeTab(_:)):
+            item.title = String(localized: "Close")
             return NSApp.keyWindow != nil
         default:
             return true

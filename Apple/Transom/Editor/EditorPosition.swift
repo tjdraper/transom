@@ -16,20 +16,22 @@ struct EditorPosition: Codable, Equatable {
     var rowInTopLine: Double = 0
 }
 
-extension transom.Document {
-    var editorPosition: EditorPosition {
+extension transom.DocumentView {
+    func editorPosition(in document: transom.Document) -> EditorPosition {
         let selection = primarySelection()
         return EditorPosition(
-            anchor: place(of: selection.anchor), head: place(of: selection.head),
+            anchor: document.place(of: selection.anchor), head: document.place(of: selection.head),
             topLine: topLine().value, rowInTopLine: rowInTopLine()
         )
     }
 
-    func restore(_ position: EditorPosition) {
-        setSelection(offset(of: position.anchor), offset(of: position.head))
+    func restore(_ position: EditorPosition, in document: transom.Document) {
+        setSelection(document.offset(of: position.anchor), document.offset(of: position.head))
         scrollTo(transom.LineIndex(value: position.topLine), position.rowInTopLine)
     }
+}
 
+extension transom.Document {
     func place(of offset: transom.ByteOffset) -> EditorPosition.Place {
         let line = lineOf(offset)
         return EditorPosition.Place(line: line.value, column: utf16(offset).value - utf16(startOf(line)).value)

@@ -7,23 +7,23 @@ import TransomCore
 extension EditorCanvas: @preconcurrency NSTextInputClient {
     func insertText(_ string: Any, replacementRange: NSRange) {
         let text = plainText(string)
-        edit { document in
+        edit { textView in
             if replacementRange.location != NSNotFound {
-                document.cancelMarkedText()
+                textView.cancelMarkedText()
                 let range = document.byteRange(replacementRange)
-                document.setSelection(range.start, range.end)
+                textView.setSelection(range.start, range.end)
             }
-            document.insertText(std.string(text))
+            textView.insertText(std.string(text))
         }
     }
 
     func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
-        edit { document in
-            if replacementRange.location != NSNotFound, !document.hasMarkedText() {
+        edit { textView in
+            if replacementRange.location != NSNotFound, !textView.hasMarkedText() {
                 let range = document.byteRange(replacementRange)
-                document.setSelection(range.start, range.end)
+                textView.setSelection(range.start, range.end)
             }
-            document.setMarkedText(
+            textView.setMarkedText(
                 std.string(plainText(string)), Int64(selectedRange.location), Int64(NSMaxRange(selectedRange))
             )
         }
@@ -34,17 +34,17 @@ extension EditorCanvas: @preconcurrency NSTextInputClient {
     }
 
     func selectedRange() -> NSRange {
-        let selection = document.primarySelection()
+        let selection = textView.primarySelection()
         return document.nsRange(min(selection.anchor, selection.head), max(selection.anchor, selection.head))
     }
 
     func markedRange() -> NSRange {
-        guard document.hasMarkedText() else { return NSRange(location: NSNotFound, length: 0) }
-        let range = document.markedRange()
+        guard textView.hasMarkedText() else { return NSRange(location: NSNotFound, length: 0) }
+        let range = textView.markedRange()
         return document.nsRange(range.start, range.end)
     }
 
-    func hasMarkedText() -> Bool { document.hasMarkedText() }
+    func hasMarkedText() -> Bool { textView.hasMarkedText() }
 
     func attributedSubstring(forProposedRange range: NSRange, actualRange: NSRangePointer?) -> NSAttributedString? {
         let clamped = document.clamped(range)

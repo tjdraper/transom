@@ -7,14 +7,21 @@ import TransomKit
 final class ProjectsWindow {
     private let runners: Runners
     private var window: NSWindow?
+    private var placement = ProjectPlacement.asPreferred
 
     init(runners: Runners) {
         self.runners = runners
     }
 
-    func show() {
+    func show(opening placement: ProjectPlacement = .asPreferred) {
+        self.placement = placement
         let window = window ?? makeWindow()
         self.window = window
+        window.subtitle = switch placement {
+        case .asPreferred: ""
+        case .tab: String(localized: "Open in a new tab")
+        case .window: String(localized: "Open in a new window")
+        }
         window.makeKeyAndOrderFront(nil)
     }
 
@@ -43,9 +50,10 @@ final class ProjectsWindow {
     }
 
     private func open(_ path: String, on runner: Runner) {
+        let placement = window?.isVisible == true ? placement : .asPreferred
         Task {
             do {
-                ProjectWindows.shared.show(try await runner.addProject(at: path), on: runner)
+                ProjectWindows.shared.show(try await runner.addProject(at: path), on: runner, as: placement)
                 window?.close()
             } catch {
                 let title = String(localized: "“\(path.lastPathComponent)” couldn’t be opened")
@@ -55,8 +63,10 @@ final class ProjectsWindow {
     }
 
     private func makeWindow() -> NSWindow {
-        let view = ProjectsView(runners: runners) { [weak self] entry in
-            ProjectWindows.shared.show(entry.project, on: entry.runner)
+        let view = ProjectsView(runners: runners) { [weak self] entry, placement in
+            ProjectWindows.shared.show(
+                entry.project, on: entry.runner, as: placement ?? self?.placement ?? .asPreferred
+            )
             self?.window?.close()
         } chooseFolder: { [weak self] runner in
             self?.chooseFolder(on: runner)
@@ -75,7 +85,8 @@ final class ProjectsWindow {
 
 private struct ProjectsView: View {
     let runners: Runners
-    let open: (RunnerProject) -> Void
+    /// Without a placement, it's the one the window was shown for.
+    let open: (RunnerProject, ProjectPlacement?) -> Void
     let chooseFolder: (Runner) -> Void
 
     @State private var search = ""
@@ -97,6 +108,9 @@ private struct ProjectsView: View {
             .focused($isListFocused)
             .contextMenu(forSelectionType: String.self) { ids in
                 Button("Open") { openAll(ids) }
+                Button("Open in New Tab") { openAll(ids, as: .tab) }
+                Button("Open in New Window") { openAll(ids, as: .window) }
+                Divider()
                 Button("Remove from List") { forget(ids) }
             } primaryAction: { ids in
                 openAll(ids)
@@ -112,7 +126,7 @@ private struct ProjectsView: View {
         .searchable(text: $search, placement: .toolbar, prompt: "Search projects")
         .onSubmit(of: .search) {
             if let first = projects.first {
-                open(first)
+                open(first, nil)
             }
         }
         .onAppear { isListFocused = true }
@@ -162,9 +176,9 @@ private struct ProjectsView: View {
         .padding(12)
     }
 
-    private func openAll(_ ids: Set<String>) {
+    private func openAll(_ ids: Set<String>, as placement: ProjectPlacement? = nil) {
         for entry in projects where ids.contains(entry.id) {
-            open(entry)
+            open(entry, placement)
         }
     }
 

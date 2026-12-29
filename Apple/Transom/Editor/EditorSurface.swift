@@ -16,6 +16,7 @@ final class EditorSurface {
     }
 
     let document: transom.Document
+    let textView: transom.DocumentView
     let root = CALayer()
     var font: EditorFont { didSet { invalidateDrawing() } }
     var theme = EditorTheme(isDark: false) { didSet { if theme != oldValue { invalidateDrawing() } } }
@@ -38,8 +39,9 @@ final class EditorSurface {
     private var selectionLayers: [CALayer] = []
     private var caretLayers: [CALayer] = []
 
-    init(document: transom.Document, font: EditorFont) {
+    init(document: transom.Document, textView: transom.DocumentView, font: EditorFont) {
         self.document = document
+        self.textView = textView
         self.font = font
         root.addSublayer(textClip)
         textClip.masksToBounds = true
@@ -51,8 +53,8 @@ final class EditorSurface {
     }
 
     var textLeft: CGFloat { gutterWidth + 6 }
-    var contentHeight: CGFloat { CGFloat(document.rowCount()) * font.rowHeight }
-    var contentWidth: CGFloat { textLeft + document.contentWidth() + 40 }
+    var contentHeight: CGFloat { CGFloat(textView.rowCount()) * font.rowHeight }
+    var contentWidth: CGFloat { textLeft + textView.contentWidth() + 40 }
 
     func updateMetrics() {
         let digits = max(String(document.lines()).count, 3)
@@ -61,7 +63,7 @@ final class EditorSurface {
         metrics.cellWidth = font.cellWidth
         metrics.wideWidth = font.wideWidth
         metrics.tabColumns = Int32(EditorFont.tabColumns)
-        document.setLayoutMetrics(metrics)
+        textView.setLayoutMetrics(metrics)
     }
 
     /// Draws the viewport from `topRow`, and returns the top row it settled on.
@@ -73,7 +75,7 @@ final class EditorSurface {
 
         self.scrollX = scrollX
         let left = scrollX - 50
-        topRow = document.layoutViewport(requested, size.height / font.rowHeight, left, left + size.width + 100)
+        topRow = textView.layoutViewport(requested, size.height / font.rowHeight, left, left + size.width + 100)
 
         root.backgroundColor = theme.background
         gutter.backgroundColor = theme.background
@@ -81,8 +83,8 @@ final class EditorSurface {
         textClip.frame = CGRect(x: gutterWidth, y: 0, width: max(size.width - gutterWidth, 0), height: size.height)
 
         placed.removeAll(keepingCapacity: true)
-        for index in 0..<document.fragmentCount() {
-            let fragment = document.fragment(index)
+        for index in 0..<textView.fragmentCount() {
+            let fragment = textView.fragment(index)
             let layer = textPool.layer(for: fragment.key, in: textContainer) { layer in
                 layer.show(shape(fragment), font: font, scale: scale)
             }
@@ -123,7 +125,7 @@ final class EditorSurface {
     // MARK: Gutter
 
     private func layoutGutter() {
-        let currentLine = document.lineOf(document.primarySelection().head)
+        let currentLine = document.lineOf(textView.primarySelection().head)
         for fragment in placed where fragment.info.startsLine {
             let line = fragment.info.line
             let isCurrent = line == currentLine
@@ -147,8 +149,8 @@ final class EditorSurface {
     private func layoutSelections() {
         var usedRects = 0
         var usedCarets = 0
-        for index in 0..<document.selectionCount() {
-            let selection = document.selection(index)
+        for index in 0..<textView.selectionCount() {
+            let selection = textView.selection(index)
             for rect in rects(from: min(selection.anchor, selection.head), to: max(selection.anchor, selection.head)) {
                 let layer = reuse(&selectionLayers, at: usedRects, in: selectionContainer)
                 usedRects += 1
@@ -166,8 +168,8 @@ final class EditorSurface {
                 }
             }
         }
-        if document.hasMarkedText() {
-            let marked = document.markedRange()
+        if textView.hasMarkedText() {
+            let marked = textView.markedRange()
             for rect in rects(from: marked.start, to: marked.end) {
                 let layer = reuse(&selectionLayers, at: usedRects, in: selectionContainer)
                 usedRects += 1
@@ -209,7 +211,7 @@ final class EditorSurface {
     // MARK: Geometry, in the viewport's coordinates
 
     private func x(of offset: transom.ByteOffset, in fragment: PlacedFragment) -> CGFloat {
-        let unit = document.utf16InFragment(fragment.index, offset)
+        let unit = textView.utf16InFragment(fragment.index, offset)
         return fragment.x + CTLineGetOffsetForStringIndex(fragment.line, CFIndex(unit), nil)
     }
 
@@ -245,7 +247,7 @@ final class EditorSurface {
         guard let fragment = row.last(where: { $0.x <= point.x }) ?? row.first else { return last.info.end }
         let position = CGPoint(x: point.x - fragment.x, y: 0)
         let unit = CTLineGetStringIndexForPosition(fragment.line, position)
-        let offset = document.offsetInFragment(fragment.index, Int32(max(unit, 0)))
+        let offset = textView.offsetInFragment(fragment.index, Int32(max(unit, 0)))
         // Before the carriage return of a Windows line ending, and not after it.
         return min(offset, document.visibleEnd(fragment.info.line))
     }

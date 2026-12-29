@@ -21,13 +21,13 @@ extension EditorCanvas {
 
     override func setAccessibilitySelectedTextRange(_ range: NSRange) {
         let bytes = document.byteRange(range)
-        file.select { $0.setSelection(bytes.start, bytes.end) }
+        select { $0.setSelection(bytes.start, bytes.end) }
         didMoveSelection()
     }
 
     override func accessibilitySelectedTextRanges() -> [NSValue]? {
-        (0..<document.selectionCount()).map { index in
-            let selection = document.selection(index)
+        (0..<textView.selectionCount()).map { index in
+            let selection = textView.selection(index)
             return NSValue(
                 range: document.nsRange(min(selection.anchor, selection.head), max(selection.anchor, selection.head)))
         }
@@ -45,7 +45,7 @@ extension EditorCanvas {
     }
 
     override func accessibilityInsertionPointLineNumber() -> Int {
-        Int(document.lineOf(document.primarySelection().head).value)
+        Int(document.lineOf(textView.primarySelection().head).value)
     }
 
     override func accessibilityLine(for index: Int) -> Int {

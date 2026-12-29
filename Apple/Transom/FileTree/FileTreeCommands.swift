@@ -46,7 +46,7 @@ extension FileTreePane: NSMenuItemValidation {
             run(String(localized: "“\(name)” couldn’t be created")) { [self] in
                 try await operations.create(path, isFolder: isFolder)
                 if !isFolder {
-                    ProjectWindows.shared.open(path, in: project, from: holder)
+                    ProjectWindows.shared.open(path, in: project)
                 }
                 reveal(path)
             }
