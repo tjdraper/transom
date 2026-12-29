@@ -1,6 +1,7 @@
 #include "TransomCore/Characters.h"
 
 #include <algorithm>
+#include <array>
 
 namespace transom {
 
@@ -106,6 +107,93 @@ CharacterClass classify(char32_t character) {
                    : CharacterClass::Word;
     }
     return CharacterClass::Punctuation;
+}
+
+std::optional<BracketKind> bracketKind(char character) {
+    switch (character) {
+    case '(':
+        return BracketKind{.partner = ')', .isOpening = true};
+    case '[':
+        return BracketKind{.partner = ']', .isOpening = true};
+    case '{':
+        return BracketKind{.partner = '}', .isOpening = true};
+    case ')':
+        return BracketKind{.partner = '(', .isOpening = false};
+    case ']':
+        return BracketKind{.partner = '[', .isOpening = false};
+    case '}':
+        return BracketKind{.partner = '{', .isOpening = false};
+    default:
+        return std::nullopt;
+    }
+}
+
+namespace {
+
+struct Cases {
+    char32_t firstUpper;
+    char32_t lastUpper;
+    // To the lowercase letter. Zero when the two cases take turns, starting with an uppercase one.
+    std::int32_t distance;
+};
+
+constexpr std::array kCases = {
+    Cases{'A', 'Z', 32},     Cases{0xC0, 0xD6, 32},    Cases{0xD8, 0xDE, 32},    Cases{0x100, 0x12F, 0},
+    Cases{0x132, 0x137, 0},  Cases{0x139, 0x148, 0},   Cases{0x14A, 0x177, 0},   Cases{0x178, 0x178, -121},
+    Cases{0x179, 0x17E, 0},  Cases{0x1CD, 0x1DC, 0},   Cases{0x1DE, 0x1EF, 0},   Cases{0x1F8, 0x21F, 0},
+    Cases{0x222, 0x233, 0},  Cases{0x386, 0x386, 38},  Cases{0x388, 0x38A, 37},  Cases{0x38C, 0x38C, 64},
+    Cases{0x38E, 0x38F, 63}, Cases{0x391, 0x3A1, 32},  Cases{0x3A3, 0x3AB, 32},  Cases{0x400, 0x40F, 80},
+    Cases{0x410, 0x42F, 32}, Cases{0x460, 0x481, 0},   Cases{0x48A, 0x4BF, 0},   Cases{0x4D0, 0x52F, 0},
+    Cases{0x531, 0x556, 48}, Cases{0x1E00, 0x1E95, 0}, Cases{0x1EA0, 0x1EFF, 0},
+};
+
+} // namespace
+
+char32_t lowercase(char32_t character) {
+    for (const Cases& cases : kCases) {
+        if (isBetween(character, cases.firstUpper, cases.lastUpper)) {
+            if (cases.distance != 0) {
+                return static_cast<char32_t>(static_cast<std::int32_t>(character) + cases.distance);
+            }
+            return (character - cases.firstUpper) % 2 == 0 ? character + 1 : character;
+        }
+    }
+    return character;
+}
+
+char32_t uppercase(char32_t character) {
+    for (const Cases& cases : kCases) {
+        if (cases.distance != 0) {
+            const auto upper = static_cast<char32_t>(static_cast<std::int32_t>(character) - cases.distance);
+            if (isBetween(upper, cases.firstUpper, cases.lastUpper)) {
+                return upper;
+            }
+        } else if (isBetween(character, cases.firstUpper, cases.lastUpper)) {
+            return (character - cases.firstUpper) % 2 == 0 ? character : character - 1;
+        }
+    }
+    return character;
+}
+
+void appendUtf8(std::string& text, char32_t character) {
+    const auto continued = [&](unsigned shift) {
+        text.push_back(static_cast<char>(0x80U | ((character >> shift) & 0x3FU)));
+    };
+    if (character < 0x80) {
+        text.push_back(static_cast<char>(character));
+    } else if (character < 0x800) {
+        text.push_back(static_cast<char>(0xC0U | (character >> 6U)));
+        continued(0);
+    } else if (character < 0x10000) {
+        text.push_back(static_cast<char>(0xE0U | (character >> 12U)));
+        continued(6);
+        continued(0);
+    } else {
+        text.push_back(static_cast<char>(0xF0U | (character >> 18U)));
+        continued(12);
+        continued(6);
+        continued(0);
+    }
 }
 
 ByteOffset nextCharacterBoundary(const Rope& text, ByteOffset offset) {

@@ -70,14 +70,60 @@ int main(int count, char** values) {
             view->setSelection(offset, offset);
             for (const char character : typed) {
                 keys.push_back(milliseconds([&] {
-                    view->insertText(std::string(1, character));
+                    view->typeText(std::string(1, character));
+                    static_cast<void>(view->bracketsAtCursor());
                     view->layoutViewport(view->anchoredTopRow(), 60, 0, 1200);
                 }));
                 finish();
             }
         }
         print("a key", keys);
+
+        const auto timed = [&](const char* what, const std::function<void()>& command) {
+            std::vector<double> times;
+            for (int place = 1; place < 40; ++place) {
+                const LineIndex line{document->lines() * place / 40};
+                view->scrollTo(line, 0);
+                view->setSelection(document->visibleEnd(line), document->visibleEnd(line));
+                finish();
+                times.push_back(milliseconds([&] {
+                    command();
+                    static_cast<void>(view->bracketsAtCursor());
+                    view->layoutViewport(view->anchoredTopRow(), 60, 0, 1200);
+                }));
+                finish();
+            }
+            print(what, times);
+        };
+        timed("a new line", [&] { view->insertNewline(); });
+        timed("a closing brace", [&] {
+            view->insertNewline();
+            view->typeText("}");
+        });
+        timed("delete", [&] { view->removeBackward(); });
+        timed("moving a line", [&] { view->moveLines(true); });
+        timed("commenting a line", [&] { view->toggleLineComment(); });
+        timed("the next occurrence", [&] {
+            view->addNextOccurrence();
+            view->addNextOccurrence();
+        });
         std::printf("  %-28s %d of %zu\n", "keys that needed a job", jobs, keys.size());
+
+        const LineIndex middle{document->lines() / 2};
+        view->scrollTo(middle, 0);
+        view->setSelection(document->startOf(middle), document->startOf(middle));
+        for (int cursor = 1; cursor < 20; ++cursor) {
+            view->addCursorOnNextRow(false);
+        }
+        std::vector<double> together;
+        for (const char character : typed) {
+            finish();
+            together.push_back(milliseconds([&] {
+                view->typeText(std::string(1, character));
+                view->layoutViewport(view->anchoredTopRow(), 60, 0, 1200);
+            }));
+        }
+        print("a key at 20 cursors", together);
 
         std::vector<double> scrolls;
         for (std::int64_t top = 0; top < std::min<std::int64_t>(view->rowCount(), 20000); top += 23) {

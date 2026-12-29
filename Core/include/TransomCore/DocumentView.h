@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -19,6 +20,9 @@ void transomRetainDocumentView(transom::DocumentView* view);
 void transomReleaseDocumentView(transom::DocumentView* view);
 
 namespace transom {
+
+class Surroundings;
+struct SurroundingLine;
 
 enum class Motion : std::uint8_t {
     Left,
@@ -33,10 +37,20 @@ enum class Motion : std::uint8_t {
     DocumentEnd,
 };
 
+struct BracketPair {
+    bool isFound = false;
+    // Each is one byte long. The first is the one by the cursor.
+    ByteOffset first;
+    ByteOffset second;
+};
+
 struct SelectionSpan {
     ByteOffset anchor;
     ByteOffset head;
 };
+
+// Swift can only make a list whose type has a name.
+using SelectionSpans = std::vector<SelectionSpan>;
 
 // A piece of a line for a view to shape and draw. Its pointers are valid until the view's
 // next layout.
@@ -98,8 +112,23 @@ public:
     [[nodiscard]] SelectionSpan selection(std::int32_t index) const;
     [[nodiscard]] SelectionSpan primarySelection() const { return selection(primary_); }
     void setSelection(ByteOffset anchor, ByteOffset head);
+    // Several at once, in any order. The last is the main one.
+    void selectSpans(const SelectionSpans& spans);
     void addCursor(ByteOffset offset);
+    // Going back the way it came takes away the last one instead.
     void addCursorOnNextRow(bool isAbove);
+    // One at the end of each selected line.
+    void addCursorsToLineEnds();
+    // Selects the word at the cursor, and from then on the next place with the same text too, starting over
+    // at the end. False when there's no other.
+    bool addNextOccurrence();
+    void removeLastOccurrence();
+    void selectAllOccurrences();
+    // Everything between two corners, with a selection in each row.
+    void selectColumns(RowPosition from, RowPosition until);
+    // Whether extending the selection makes it a rectangle.
+    [[nodiscard]] bool selectsColumns() const { return selectsColumns_; }
+    void setSelectsColumns(bool selectsColumns);
     void keepOnlyPrimary();
     void selectWord(ByteOffset offset);
     void selectLine(ByteOffset offset);
@@ -107,15 +136,47 @@ public:
     void move(Motion motion, bool isExtending);
     void moveByRows(std::int64_t rows, bool isExtending);
     [[nodiscard]] std::string selectedText() const;
+    // The bracket by the cursor, and the one that belongs with it.
+    [[nodiscard]] BracketPair bracketsAtCursor() const;
+    void moveToMatchingBracket(bool isExtending);
 
     // Editing, at every cursor.
     void insertText(const std::string& text);
-    // Types text from elsewhere with the file's own line endings.
-    void paste(const std::string& text);
-    void insertNewline();
-    void insertIndent();
+    // One character from the keyboard, with what that brings along, such as a closing bracket.
+    void typeText(const std::string& text);
+    // Text in place of some that's by the main cursor, and of the same by the others, as for an accent.
+    void replaceTyped(ByteRange range, const std::string& text);
     void replace(ByteRange range, const std::string& text);
     void removeInDirection(Motion motion);
+    // What Delete does: also a pair of brackets, or the indentation.
+    void removeBackward();
+    void insertNewline();
+    // Leaves the cursor where it is.
+    void splitLine();
+    void startNewLine(bool isAbove);
+    // Also a new indentation for selected lines.
+    void insertIndent();
+
+    // The selected text, or the cursors' lines when nothing is selected.
+    [[nodiscard]] bool copiesWholeLines() const;
+    [[nodiscard]] std::string copiedText() const;
+    void cut();
+    // Text from elsewhere, with the file's own line endings. Whole lines go above the cursor's.
+    void paste(const std::string& text, bool isWholeLines);
+    void pasteAsIs(const std::string& text);
+
+    // Whole lines, those with a cursor or a selection.
+    void duplicate();
+    void removeLines();
+    void moveLines(bool isUp);
+    void joinLines();
+    void indentLines();
+    void outdentLines();
+    void autoIndentLines();
+    void toggleLineComment();
+    void toggleBlockComment();
+    void toggleCase();
+
     // The document's last step, whichever view it was made in.
     void undo() { document_->undo(*this); }
     void redo() { document_->redo(*this); }
@@ -148,6 +209,7 @@ private:
         ByteRange range;
         Rope replaced;
         std::vector<Selection> selectionsBefore;
+        std::int32_t primaryBefore = 0;
     };
     struct ScrollAnchor {
         LineIndex line;
@@ -185,7 +247,66 @@ private:
     void rebuildFragments(double topRow, double rowsShown, double left, double right);
     void addFragment(LineIndex line, ByteRange bytes, std::int64_t row, double x, ByteOffset lineStart);
 
-    void applyTransaction(const std::vector<std::pair<ByteRange, Rope>>& replacements, Document::EditKind kind);
+    struct Edit {
+        ByteRange range;
+        Rope text;
+    };
+    struct LineBlock {
+        LineIndex first;
+        LineIndex last;
+    };
+    struct Typed;
+    struct Occurrences {
+        std::string text;
+        bool isWholeWords = false;
+        // In the order they were added.
+        std::vector<Selection> added;
+        std::vector<Selection> all;
+    };
+    struct RowCursors {
+        std::vector<Selection> before;
+        std::vector<Selection> after;
+        bool isAbove = false;
+    };
+
+    // The edits are in order, and count in the text before any is made. The selections are in the text after.
+    void applyEdits(const std::vector<Edit>& edits, std::vector<Selection> selections, Document::EditKind kind);
+    // The same, with the selections staying on their text.
+    void applyEdits(const std::vector<Edit>& edits, Document::EditKind kind);
+    void applyTyped(const std::vector<Typed>& typed, Document::EditKind kind);
+    void insertAs(const Rope& text, Document::EditKind kind);
+    void removeRanges(const std::vector<Edit>& edits);
+    [[nodiscard]] static ByteOffset moved(const std::vector<Edit>& edits, ByteOffset offset, bool isAfterInserted);
+    [[nodiscard]] Rope newline() const {
+        return Rope::fromText(std::string(Document::lineBreak(document_->lineEnding())));
+    }
+
+    [[nodiscard]] Typed typedAt(Surroundings& around, const Selection& selection, const std::string& text) const;
+    [[nodiscard]] Typed typedQuoteAt(Surroundings& around, ByteOffset offset, char quote) const;
+    [[nodiscard]] Typed typedTagEndAt(Surroundings& around, ByteOffset offset, char character) const;
+    void indentMember(Surroundings& around, const SurroundingLine& line, std::vector<Edit>& edits) const;
+    [[nodiscard]] Typed newlineInMarkdown(ByteRange range, std::string_view before, const std::string& ending) const;
+    [[nodiscard]] Typed newlineAt(Surroundings& around, const Selection& selection) const;
+    [[nodiscard]] Typed removedBackwardAt(Surroundings& around, const Selection& selection) const;
+    void indentTypedLines(Document::EditKind kind);
+    [[nodiscard]] bool isCommentClosed(ByteOffset offset) const;
+
+    // The lines of each selection, with those that share or touch lines as one.
+    [[nodiscard]] std::vector<LineBlock> lineBlocks() const;
+    [[nodiscard]] LineBlock linesOf(const Selection& selection) const;
+    [[nodiscard]] double xInLine(ByteOffset offset) const;
+    [[nodiscard]] ByteOffset offsetInLine(LineIndex line, double x) const;
+    void changeIndentation(int steps);
+    void pasteLines(const std::string& text);
+    [[nodiscard]] std::string atLevelOf(const std::string& lines, LineIndex index) const;
+    [[nodiscard]] std::string indentedForPasting(const std::string& text, const Selection& selection) const;
+    [[nodiscard]] std::optional<Selection> nextOccurrence(ByteOffset from, ByteOffset until) const;
+    void startOccurrences();
+    [[nodiscard]] ByteRange wordAt(ByteOffset offset) const;
+    void extendColumns(Motion motion, std::int64_t rows);
+    void applyIndents(const std::vector<Edit>& edits, Document::EditKind kind);
+    [[nodiscard]] std::optional<ByteRange> blockCommentAt(ByteRange range, const std::string& open,
+                                                          const std::string& close) const;
     void normalizeSelections();
     [[nodiscard]] ByteOffset moved(const Selection& selection, Motion motion);
 
@@ -200,6 +321,13 @@ private:
 
     std::vector<Selection> selections_{Selection{}};
     std::int32_t primary_ = 0;
+    Occurrences occurrences_;
+    std::vector<RowCursors> rowCursors_;
+    bool selectsColumns_ = false;
+    // The corners of a rectangle that's being selected, and the selections it made.
+    RowPosition columnsFrom_;
+    RowPosition columnsUntil_;
+    std::vector<Selection> columnSelections_;
     bool isUnsettled_ = false;
     std::optional<Marked> marked_;
 };

@@ -7,7 +7,7 @@ Transom is organized by what people do with it, such as opening a project or sea
 | Folder | What it is | Reached by |
 | --- | --- | --- |
 | `Runner/` | The `transom` binary, in Go: the runner, and the command that talks to it | Every client, only through the protocol |
-| `Core/` | The text editor's logic in C++20: text, undo, selections, layout, and highlighting now, then folding and indentation. It draws nothing | Both apps, directly |
+| `Core/` | The text editor's logic in C++20: text, undo, selections, editing, layout, highlighting, indentation, and EditorConfig now, then folding. It draws nothing | Both apps, directly |
 | `Apple/` | The app for Mac, iPad, and iPhone, and `TransomKit`, the protocol's client in Swift | |
 | `Linux/` | The app for Linux, in C++20 and Qt 6 Quick, with the protocol's client in `src/Protocol/` | |
 | `Protocol/` | The spec, and the fixtures every client tests against | All three clients' tests |
@@ -46,6 +46,17 @@ What's typed passes through these, and what other programs and devices change co
 2. **`SyntaxTree`** has a tree for the file's language, and one for each piece of another language inside it. An edit reparses only the trees it touches.
 3. **`Highlighter`** keeps the styles of the lines on screen. Laying out a view brings them up to date, and stops after 2 ms.
 4. **`ParseJob`** does what didn't fit in that. The app runs it on another thread, hands it back, and lays out again. Until then, the lines keep the styles they have, and typing goes on.
+
+## Editing
+
+1. **`DocumentView`** has a method for each command, which works at every cursor. `DocumentViewTyping.cpp` has what a key brings along, such as a closing bracket, and the files beside it have lines, comments, and cursors.
+2. **`Surroundings`** says what's around a cursor: whether it's in code, a string, or a comment, in which language, and which bracket belongs with which. It's made for one command, and reads the text as it was before.
+3. **`Indenter`** works out how far a line is indented, from the lines above it and what `Languages/` says.
+4. **One command is one undo step.** What follows from it, such as a closing brace moving out, joins that step, and so does what saving does to the text.
+
+## EditorConfig
+
+The runner finds the `.editorconfig` files that cover a file, and says when they change. The core's `EditorConfig` reads them, since every app needs the same answer. `OpenFile` asks for them, uses their indentation, and makes the text as they say before it's saved.
 
 ## Shared code
 

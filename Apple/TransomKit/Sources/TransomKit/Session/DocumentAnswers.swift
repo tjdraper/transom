@@ -87,6 +87,7 @@ extension OpenDocument {
     }
 
     private func chosen(_ envelope: Envelope) throws {
+        isChoosing = false
         if let error = envelope.error {
             refusal = error
             return

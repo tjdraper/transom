@@ -112,9 +112,8 @@ extension EditorWindowController: NSMenuItemValidation {
         guard let file, canSave() else {
             return
         }
-        file.commitComposing()
-        if let link = file.link {
-            Task { [client = project.runner.client] in await client.save([link]) }
+        if let prepared = file.prepareToSave() {
+            Task { [client = project.runner.client] in await client.save([prepared]) }
         }
     }
 
@@ -127,10 +126,10 @@ extension EditorWindowController: NSMenuItemValidation {
         for file in files {
             file.commitComposing()
         }
-        let links = files.filter(\.isUnsaved).compactMap(\.link)
+        let prepared = files.filter(\.isUnsaved).compactMap { $0.prepareToSave() }
         let open = files.compactMap(\.link)
         Task { [client = project.runner.client, id = project.project.id] in
-            await client.save(links)
+            await client.save(prepared)
             do {
                 let refused = try await client.saveOthers(inProject: id, except: open)
                 if let first = refused.first {
@@ -353,10 +352,10 @@ extension EditorWindowController: NSMenuItemValidation {
         guard let file, let value = sender.representedObject as? String else {
             return
         }
-        var indentation = transom.Indentation()
+        var indentation = file.document.indentation()
         indentation.usesTabs = value == "tabs"
-        indentation.columns = Int32(value) ?? 4
-        file.document.setIndentation(indentation)
+        indentation.columns = Int32(value) ?? indentation.tabColumns
+        file.setIndentation(indentation)
         statusBar.update()
     }
 
@@ -378,12 +377,12 @@ extension EditorWindowController: NSMenuItemValidation {
     }
 
     private func changeEncoding(_ sender: NSMenuItem, reread: Bool) {
-        guard let link = file?.link, let encoding = sender.representedObject as? String else {
+        guard let file, let encoding = sender.representedObject as? String else {
             return
         }
-        Task { [client = project.runner.client] in
+        Task {
             do {
-                try await client.setEncoding(encoding, reread: reread, of: link)
+                try await file.setEncoding(encoding, reread: reread)
             } catch is DocumentNotReady {
                 FailureAlert.show(
                     String(localized: "The encoding couldn’t be changed"),

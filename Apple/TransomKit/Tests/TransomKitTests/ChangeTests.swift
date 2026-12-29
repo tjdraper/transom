@@ -116,4 +116,46 @@ struct ChangeTests {
             try #require(Array(split.utf8) == want, "\(text.debugDescription) with \(composed), split")
         }
     }
+
+    @Test func joiningWhatWasTypedInOrderKeepsTheText() throws {
+        var random = RandomEdits()
+        for _ in 0 ..< 20_000 {
+            // Arrange
+            let text = random.text(length: 12)
+            var edited = text
+            var typed: [Change] = []
+            for _ in 0 ..< 6 {
+                guard let change = random.changes(to: edited).first else {
+                    continue
+                }
+                edited = try Change.apply([change], to: edited)
+                typed.append(change)
+            }
+
+            // Act
+            let joined = try Change.apply(Change.composeInOrder(typed), to: text)
+
+            // Assert
+            try #require(Array(joined.utf8) == Array(edited.utf8), "\(text.debugDescription) with \(typed)")
+        }
+    }
+
+    @Test func manyChangesAreJoinedInOnePass() {
+        // Arrange. A comment mark at the start of each of many lines, and then more indentation.
+        let count = 50_000
+        let marks = (0 ..< count).map { line in
+            Change(start: ByteOffset(line * 13), end: ByteOffset(line * 13), text: "// ")
+        }
+        let spaces = (0 ..< count).map { line in
+            Change(start: ByteOffset(line * 14), end: ByteOffset(line * 14), text: " ")
+        }
+
+        // Act
+        let start = ContinuousClock.now
+        let joined = Change.composeInOrder(marks + spaces)
+
+        // Assert. One at a time, it would take minutes.
+        #expect(joined.count == count)
+        #expect(ContinuousClock.now - start < .seconds(5))
+    }
 }

@@ -30,7 +30,12 @@ type Editing struct {
 	Brackets     [][]string        `json:"brackets"`
 	Quotes       []string          `json:"quotes"`
 	IndentAfter  []string          `json:"indentAfter"`
+	StatementEnd string            `json:"statementEnd"`
+	IndentWords  []string          `json:"indentWords"`
 	OutdentWords []string          `json:"outdentWords"`
+	HasTags      bool              `json:"hasTags"`
+	// IndentationMatters is whether a line's indentation changes what it means.
+	IndentationMatters bool `json:"indentationMatters"`
 }
 
 // Load reads the module in each folder of modules.

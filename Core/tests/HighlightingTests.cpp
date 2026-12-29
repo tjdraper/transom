@@ -193,7 +193,7 @@ void testFilesTooLargeAreLeftPlain() {
     Opened opened = open("a.php", line);
     check(hasStyles(*opened.view), "a short file");
     opened.view->setSelection({14}, {14});
-    opened.view->paste(minified);
+    opened.view->paste(minified, false);
     parse(opened);
     check(!hasStyles(*opened.view), "a very long line that was pasted");
     opened.view->undo();

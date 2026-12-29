@@ -8,9 +8,8 @@ final class FileTabView: NSView {
     private weak var bar: FileTabBar?
     private let label = NSTextField(labelWithString: "")
     private let closeButton = NSButton()
-    private let pin = FileTabView.mark("pin.fill", size: 9)
-    private let dot = FileTabView.mark("circle.fill", size: 7)
-    private let marks = NSStackView()
+    private let pin = FileTabView.mark("pin.fill", size: 9, color: .secondaryLabelColor)
+    private let dot = FileTabView.mark("circle.fill", size: 9, color: .systemOrange)
     private var isFront = false
     private var isInUse = true
     private var isHovered = false
@@ -25,16 +24,10 @@ final class FileTabView: NSView {
         label.alignment = .center
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         closeButton.isBordered = false
-        closeButton.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: nil)
-        closeButton.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 9, weight: .semibold)
-        closeButton.contentTintColor = .secondaryLabelColor
         closeButton.refusesFirstResponder = true
         closeButton.target = self
         closeButton.action = #selector(closeClicked)
-        closeButton.toolTip = String(localized: "Close this tab")
-        marks.setViews([pin, dot], in: .leading)
-        marks.spacing = 4
-        for view in [label, closeButton, marks] {
+        for view in [label, closeButton, pin, dot] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
@@ -46,8 +39,10 @@ final class FileTabView: NSView {
             label.centerYAnchor.constraint(equalTo: centerYAnchor),
             label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 28),
             label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -28),
-            marks.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -9),
-            marks.centerYAnchor.constraint(equalTo: centerYAnchor),
+            dot.centerXAnchor.constraint(equalTo: closeButton.centerXAnchor),
+            dot.centerYAnchor.constraint(equalTo: centerYAnchor),
+            pin.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -9),
+            pin.centerYAnchor.constraint(equalTo: centerYAnchor),
         ])
         setAccessibilityElement(true)
         setAccessibilityRole(.radioButton)
@@ -59,10 +54,10 @@ final class FileTabView: NSView {
         fatalError("Not used from a nib")
     }
 
-    private static func mark(_ symbol: String, size: CGFloat) -> NSImageView {
+    private static func mark(_ symbol: String, size: CGFloat, color: NSColor) -> NSImageView {
         let view = NSImageView(image: NSImage(systemSymbolName: symbol, accessibilityDescription: nil) ?? NSImage())
         view.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: size, weight: .regular)
-        view.contentTintColor = .secondaryLabelColor
+        view.contentTintColor = color
         return view
     }
 
@@ -72,7 +67,6 @@ final class FileTabView: NSView {
         self.isFront = isFront
         self.isInUse = isInUse
         pin.isHidden = !tab.isPinned
-        dot.isHidden = !tab.isUnsaved
         showState()
         describe(name)
     }
@@ -96,7 +90,24 @@ final class FileTabView: NSView {
         label.textColor = isFront && isInUse ? .labelColor : .secondaryLabelColor
         label.font = .systemFont(ofSize: 12, weight: isFront ? .medium : .regular)
         closeButton.isHidden = !isHovered
+        dot.isHidden = isHovered || !tab.isUnsaved
+        showCloseButton()
         needsDisplay = true
+    }
+
+    /// The dot grows into it, as in a window's own close button, so it still says the file is unsaved.
+    private func showCloseButton() {
+        let isUnsaved = tab.isUnsaved
+        let symbol = isUnsaved ? "xmark.circle.fill" : "xmark"
+        closeButton.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        closeButton.symbolConfiguration = isUnsaved
+            ? NSImage.SymbolConfiguration(pointSize: 14, weight: .regular)
+            .applying(NSImage.SymbolConfiguration(paletteColors: [.white, .systemOrange]))
+            : NSImage.SymbolConfiguration(pointSize: 9, weight: .semibold)
+        closeButton.contentTintColor = isUnsaved ? nil : .secondaryLabelColor
+        closeButton.toolTip = isUnsaved
+            ? String(localized: "Close this tab. Its changes aren’t saved, and are kept for when you open it again.")
+            : String(localized: "Close this tab")
     }
 
     override func updateTrackingAreas() {

@@ -30,10 +30,22 @@ namespace transom {
 
 enum class LineEnding : std::uint8_t { Lf, CrLf };
 
-// What pressing Tab types, read from the file.
+// What pressing Tab types, and how wide a tab in the file is.
 struct Indentation {
     bool usesTabs = false;
     int columns = 4;
+    int tabColumns = 4;
+    friend bool operator==(const Indentation& left, const Indentation& right) {
+        return left.usesTabs == right.usesTabs && left.columns == right.columns && left.tabColumns == right.tabColumns;
+    }
+};
+
+// What saving a file does to its text first.
+struct SaveRules {
+    bool trimsLineEnds = false;
+    bool endsWithNewline = false;
+    bool convertsLineEndings = false;
+    LineEnding lineEnding = LineEnding::Lf;
 };
 
 // Replaces `range` of the text as it was just before.
@@ -89,6 +101,8 @@ public:
     void convertLineEndings(LineEnding ending);
     [[nodiscard]] Indentation indentation() const { return indentation_; }
     void setIndentation(Indentation indentation) { indentation_ = indentation; }
+    // Makes the text as it should be saved. Undo takes it back along with the edit before it.
+    void prepareToSave(const SaveRules& rules);
 
     // Colors the text as this language, from the start. Call it once all of the text is here.
     void highlight(Language language);
@@ -103,6 +117,12 @@ public:
     [[nodiscard]] std::vector<StyleSpan> styles(LineIndex line);
     // The last line hidden by folding what starts on this one.
     [[nodiscard]] std::optional<LineIndex> foldEnd(LineIndex line);
+
+    // The language of the character at `offset`, which can be another one inside the file's own.
+    [[nodiscard]] Language languageAt(ByteOffset offset);
+    // The bracket that belongs with the one at `offset`.
+    [[nodiscard]] std::optional<ByteOffset> matchingBracket(ByteOffset offset);
+    [[nodiscard]] bool isBetweenJsxTags(ByteOffset offset);
 
     [[nodiscard]] std::int64_t lines() const { return text_.lineCount(); }
     [[nodiscard]] LineIndex lineOf(ByteOffset offset) const { return text_.line(offset); }
@@ -130,8 +150,6 @@ private:
     friend void ::transomRetainDocument(Document* document);
     friend void ::transomReleaseDocument(Document* document);
 
-    static constexpr int kDefaultColumns = 4;
-
     struct LoggedChange {
         ByteRange range;
         Rope text;
@@ -141,7 +159,9 @@ private:
         Rope removed;
         Rope inserted;
     };
-    enum class EditKind : std::uint8_t { Typing, Deleting, Other };
+    // The last two join the step before them, whatever kind that was. Following is part of what was just
+    // typed, and Tidying is what saving did after it.
+    enum class EditKind : std::uint8_t { Typing, Deleting, Other, Following, Tidying };
     struct Transaction {
         std::vector<Change> changes;
         // Those of the view it was made in, which the view it's undone in takes. Empty when it wasn't
@@ -180,6 +200,8 @@ private:
     [[nodiscard]] std::vector<StyleSpan> preparedStyles(LineIndex line) const;
 
     [[nodiscard]] ByteRange lineRange(LineIndex line) const { return {text_.lineStart(line), text_.lineEnd(line)}; }
+    [[nodiscard]] std::vector<ByteRange> trailingSpaces() const;
+    [[nodiscard]] bool isInString(ByteOffset offset);
     [[nodiscard]] bool isInsideCharacter(ByteOffset offset) const;
 
     std::atomic<int> references_{1};

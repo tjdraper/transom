@@ -96,6 +96,8 @@ final class Runner: Identifiable {
             for project in openProjects {
                 project.folders.changed(paths)
             }
+        case let .editorConfigChanged(projectID):
+            readEditorConfigs(inProject: projectID)
         case let .unsaved(unsaved):
             for project in openProjects where project.project.id == unsaved.projectID {
                 project.unsaved = unsaved.documents
@@ -104,6 +106,14 @@ final class Runner: Identifiable {
             isKeepingEdits = isKeeping
             if !isKeeping {
                 Self.logger.error("edits waiting for a runner can't be kept on disk, or some couldn't be read")
+            }
+        }
+    }
+
+    private func readEditorConfigs(inProject projectID: String) {
+        for project in openProjects where project.project.id == projectID {
+            for file in files.all where file.path.isInside(project.project.path) {
+                file.readEditorConfig()
             }
         }
     }
@@ -118,6 +128,9 @@ final class Runner: Identifiable {
         let open = openProjects
         for project in open {
             project.connected()
+        }
+        for file in files.all {
+            file.readEditorConfig()
         }
         do {
             let list: ProjectList = try await client.request("projects/list", Nothing())

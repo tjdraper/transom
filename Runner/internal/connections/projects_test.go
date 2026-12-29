@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -407,6 +408,60 @@ func TestTheClientHearsOfANewCommit(t *testing.T) {
 	asked[protocol.Empty](client, "projects/close", protocol.ProjectID{ProjectID: project.ProjectID})
 	git(t, folder, "commit", "-qm", "Four", "--allow-empty")
 	client.hearsNothing("git/changed")
+}
+
+func TestTheClientHearsOfAChangedEditorConfig(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	above := folderOf(t)
+	folder := filepath.Join(above, "shop")
+	nearest := filepath.Join(folder, "src/.editorconfig")
+	write(t, filepath.Join(above, ".editorconfig"), "root = true\n")
+	write(t, filepath.Join(folder, "src/a.txt"), "")
+	client := start(t, nil).asking(t)
+	project := client.opened(folder)
+	isIt := func(changed protocol.ProjectID) bool {
+		return changed == protocol.ProjectID{ProjectID: project.ProjectID}
+	}
+	expect := func(texts ...string) {
+		t.Helper()
+		found := asked[protocol.EditorConfigFiles](client, "editorConfig/read", protocol.Path{Path: filepath.Join(folder, "src/a.txt")})
+		var got []string
+		for _, file := range found.Files {
+			if strings.HasPrefix(file.Path, above) {
+				got = append(got, file.Text)
+			}
+		}
+		if !slices.Equal(got, texts) {
+			t.Errorf("got %q, want %q", got, texts)
+		}
+	}
+	expect("root = true\n")
+
+	// Act and assert
+	write(t, nearest, "[*]\n")
+	hear(client, "editorConfig/changed", isIt)
+	expect("[*]\n", "root = true\n")
+	write(t, filepath.Join(folder, "src/b.txt"), "")
+	write(t, filepath.Join(above, ".editorconfig"), "root = false\n")
+	client.hearsNothing("editorConfig/changed")
+	write(t, nearest, "[*]\nindent_size = 2\n")
+	hear(client, "editorConfig/changed", isIt)
+	must(t, os.Remove(nearest))
+	hear(client, "editorConfig/changed", isIt)
+	expect("root = false\n")
+	asked[protocol.Empty](client, "projects/close", protocol.ProjectID{ProjectID: project.ProjectID})
+	write(t, nearest, "[*]\n")
+	client.hearsNothing("editorConfig/changed")
+}
+
+func TestARelativePathHasNoEditorConfig(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	client := start(t, nil).asking(t)
+
+	// Act and assert
+	refusedWith(t, client, protocol.CodeInvalidParams, "editorConfig/read", protocol.Path{Path: "src/a.txt"})
 }
 
 func TestAProjectsFolderCanGoAndComeBack(t *testing.T) {

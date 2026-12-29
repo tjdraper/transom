@@ -4,5 +4,8 @@
   "grammar": "twig",
   "blockComment": ["{#", "#}"],
   "brackets": [["(", ")"], ["[", "]"], ["{", "}"]],
-  "quotes": ["'", "\""]
+  "quotes": ["'", "\""],
+  "indentWords": ["apply", "autoescape", "block", "else", "elseif", "embed", "for", "if", "macro", "sandbox", "verbatim", "with"],
+  "outdentWords": ["else", "elseif", "endapply", "endautoescape", "endblock", "endembed", "endfor", "endif", "endmacro", "endsandbox", "endverbatim", "endwith"],
+  "hasTags": true
 }

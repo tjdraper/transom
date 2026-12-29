@@ -16,10 +16,34 @@ enum MainMenu {
             case .file: addRecentProjects(to: menu, delegate: recentProjects)
             case .window: NSApp.windowsMenu = menu
             case .help: NSApp.helpMenu = menu
-            case .edit, .view, .navigate: break
+            case .edit, .selection, .view, .navigate, .code: break
             }
         }
         NSApp.mainMenu = main
+        showSharedShortcuts(inEditor: false)
+    }
+
+    /// A menu drops a shortcut that two of its items have, so only the one that would work now has it.
+    static func showSharedShortcuts(inEditor isEditing: Bool) {
+        for command in EditorShortcuts.shared {
+            let isShown = EditorShortcuts.belongsToEditor(command) == isEditing
+            if let item = item(for: command, in: NSApp.mainMenu), let shortcut = command.shortcut {
+                item.keyEquivalent = isShown ? shortcut.key : ""
+                item.keyEquivalentModifierMask = shortcut.modifiers
+            }
+        }
+    }
+
+    private static func item(for command: Command, in menu: NSMenu?) -> NSMenuItem? {
+        for item in menu?.items ?? [] {
+            if item.identifier?.rawValue == command.id {
+                return item
+            }
+            if let found = self.item(for: command, in: item.submenu) {
+                return found
+            }
+        }
+        return nil
     }
 
     static func contextMenu(of kind: Command.ContextMenu) -> NSMenu {
@@ -84,6 +108,7 @@ enum MainMenu {
         menu.insertItem(.separator(), at: 1)
         menu.insertItem(item, at: 2)
         NSApp.servicesMenu = services
+        NSApp.registerServicesMenuSendTypes([.string], returnTypes: [.string])
     }
 
     private static func addRecentProjects(to menu: NSMenu, delegate: any NSMenuDelegate) {
@@ -102,8 +127,10 @@ private extension Command.Place {
         case .app: "Transom"
         case .file: String(localized: "File")
         case .edit: String(localized: "Edit")
+        case .selection: String(localized: "Selection")
         case .view: String(localized: "View")
         case .navigate: String(localized: "Go")
+        case .code: String(localized: "Code")
         case .window: String(localized: "Window")
         case .help: String(localized: "Help")
         }

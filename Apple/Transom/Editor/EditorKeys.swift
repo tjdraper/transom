@@ -33,14 +33,42 @@ enum EditorKeys {
         #selector(NSResponder.moveToEndOfDocumentAndModifySelection(_:)): (.DocumentEnd, true),
     ]
 
+    static let pages: [Selector: Int64] = [
+        #selector(NSResponder.pageUpAndModifySelection(_:)): -1,
+        #selector(NSResponder.pageDownAndModifySelection(_:)): 1,
+    ]
+
     static let deletions: [Selector: transom.Motion] = [
-        #selector(NSResponder.deleteBackward(_:)): .Left,
+        #selector(NSResponder.deleteBackwardByDecomposingPreviousCharacter(_:)): .Left,
         #selector(NSResponder.deleteForward(_:)): .Right,
         #selector(NSResponder.deleteWordBackward(_:)): .WordLeft,
         #selector(NSResponder.deleteWordForward(_:)): .WordRight,
         #selector(NSResponder.deleteToBeginningOfLine(_:)): .RowStart,
+        #selector(NSResponder.deleteToBeginningOfParagraph(_:)): .RowStart,
         #selector(NSResponder.deleteToEndOfLine(_:)): .RowEnd,
         #selector(NSResponder.deleteToEndOfParagraph(_:)): .RowEnd,
     ]
+}
+
+/// The shortcuts of the commands that act on the text.
+enum EditorShortcuts {
+    private static let commands = Command.all.filter { $0.shortcut != nil && belongsToEditor($0) }
+
+    /// Those whose shortcut does something else outside the editor, and what that is.
+    static let shared = Command.all.filter { command in
+        Command.all.contains { $0.id != command.id && $0.shortcut != nil && $0.shortcut == command.shortcut }
+    }
+
+    static func belongsToEditor(_ command: Command) -> Bool {
+        EditorCanvas.instancesRespond(to: command.action)
+    }
+
+    static func command(for event: NSEvent) -> Command? {
+        commands.first { $0.shortcut?.matches(event) == true }
+    }
+
+    static func isShared(_ event: NSEvent) -> Bool {
+        shared.contains { $0.shortcut?.matches(event) == true }
+    }
 }
 #endif

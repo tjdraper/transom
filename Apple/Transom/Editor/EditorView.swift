@@ -63,6 +63,7 @@ final class EditorView: NSView {
         let surface = canvas.surface
         surface.size = canvas.bounds.size
         surface.updateMetrics()
+        surface.updateBrackets()
         updateContentSize()
         var origin = scrollView.contentView.bounds.origin
         let isPulledPastTop = origin.y < 0
@@ -147,10 +148,18 @@ final class EditorView: NSView {
     }
 
     func scrollRows(_ rows: Double) {
+        scroll(by: CGSize(width: 0, height: rows * canvas.surface.font.rowHeight))
+    }
+
+    func scroll(by distance: CGSize) {
         let clip = scrollView.contentView
-        let limit = max(spacer.frame.height - clip.bounds.height, 0)
-        let target = min(max(clip.bounds.origin.y + rows * canvas.surface.font.rowHeight, 0), limit)
-        clip.scroll(to: NSPoint(x: clip.bounds.origin.x, y: target))
+        let origin = clip.bounds.origin
+        let limit = CGPoint(
+            x: max(spacer.frame.width - clip.bounds.width, 0), y: max(spacer.frame.height - clip.bounds.height, 0)
+        )
+        clip.scroll(to: NSPoint(
+            x: min(max(origin.x + distance.width, 0), limit.x), y: min(max(origin.y + distance.height, 0), limit.y)
+        ))
         scrollView.reflectScrolledClipView(clip)
     }
 }

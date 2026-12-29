@@ -15,6 +15,7 @@ import (
 
 	"github.com/tjdraper/transom/Runner/internal/devices"
 	"github.com/tjdraper/transom/Runner/internal/documents"
+	"github.com/tjdraper/transom/Runner/internal/editorconfig"
 	"github.com/tjdraper/transom/Runner/internal/files"
 	"github.com/tjdraper/transom/Runner/internal/finding"
 	"github.com/tjdraper/transom/Runner/internal/folders"
@@ -49,6 +50,8 @@ type Options struct {
 	Folders  *folders.Lister
 	Files    *files.Files
 	Commits  *lastcommit.Reader
+
+	EditorConfig *editorconfig.Reader
 
 	Documents *documents.Store
 	Names     *finding.Finder

@@ -3,6 +3,8 @@
 #include "TransomCore/Rope.h"
 
 #include <cstdint>
+#include <optional>
+#include <string>
 
 namespace transom {
 
@@ -21,6 +23,19 @@ bool extendsPrevious(char32_t character);
 
 enum class CharacterClass : std::uint8_t { Space, Newline, Word, Punctuation };
 CharacterClass classify(char32_t character);
+
+struct BracketKind {
+    char partner = 0;
+    bool isOpening = false;
+};
+// Nothing for a character that isn't `(`, `[`, `{`, or one that closes them.
+std::optional<BracketKind> bracketKind(char character);
+
+// For the scripts that have cases and one character for each: Latin, Greek, Cyrillic, and Armenian.
+char32_t uppercase(char32_t character);
+char32_t lowercase(char32_t character);
+
+void appendUtf8(std::string& text, char32_t character);
 
 // Approximate grapheme clusters: combining marks, emoji sequences, flags, and CRLF.
 ByteOffset nextCharacterBoundary(const Rope& text, ByteOffset offset);

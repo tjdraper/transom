@@ -6,14 +6,18 @@ import TransomCore
 /// Input methods, the accent popover, dictation, and the emoji picker all type through this.
 extension EditorCanvas: @preconcurrency NSTextInputClient {
     func insertText(_ string: Any, replacementRange: NSRange) {
-        let text = plainText(string)
+        let text = std.string(plainText(string))
         edit { textView in
-            if replacementRange.location != NSNotFound {
-                textView.cancelMarkedText()
-                let range = document.byteRange(replacementRange)
-                textView.setSelection(range.start, range.end)
+            if replacementRange.location == NSNotFound || textView.hasMarkedText() {
+                // One character at a time is someone typing. More is dictation, or an input method.
+                if text.size() == 1, !textView.hasMarkedText() {
+                    textView.typeText(text)
+                } else {
+                    textView.insertText(text)
+                }
+            } else {
+                textView.replaceTyped(document.byteRange(replacementRange), text)
             }
-            textView.insertText(std.string(text))
         }
     }
 
@@ -71,4 +75,6 @@ extension EditorCanvas: @preconcurrency NSTextInputClient {
         (value as? NSAttributedString)?.string ?? value as? String ?? ""
     }
 }
+
+extension EditorCanvas: NSTextInputTraits {}
 #endif

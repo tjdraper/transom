@@ -3,7 +3,7 @@ import AppKit
 import CoreText
 import TransomCore
 
-/// The editor's colors, light and dark. C10 makes these a choice.
+/// The editor's colors, light and dark. C11 makes these a choice.
 struct EditorTheme: Equatable {
     let isDark: Bool
 
@@ -11,9 +11,10 @@ struct EditorTheme: Equatable {
     var text: CGColor { hex(0x3D3929, 0xC9C7BC) }
     var cursor: CGColor { hex(0xC96442, 0xD17455) }
     var selection: CGColor { hex(0xC96442, 0xD17455, alpha: 0.22) }
+    var bracket: CGColor { hex(0x3D3929, 0xC9C7BC, alpha: 0.18) }
     var gray: CGColor { hex(0x83827D, 0x6B6963) }
 
-    /// Only a first choice of colors. C10 decides what each style gets.
+    /// Only a first choice of colors. C11 decides what each style gets.
     func color(for style: transom.StyleId) -> CGColor {
         switch style {
         case .Keyword, .Tag, .Heading: hex(0xC96442, 0xD17455)
@@ -46,9 +47,12 @@ nonisolated struct EditorFont {
     let baseline: CGFloat
     let paragraphStyle: CTParagraphStyle
 
-    static let tabColumns = 4
+    let size: CGFloat
+    let tabColumns: Int
 
-    init(size: CGFloat) {
+    init(size: CGFloat, tabColumns: Int = 4) {
+        self.size = size
+        self.tabColumns = tabColumns
         let font = NSFont.monospacedSystemFont(ofSize: size, weight: .regular) as CTFont
         self.font = font
         func width(_ string: String) -> CGFloat {
@@ -63,7 +67,7 @@ nonisolated struct EditorFont {
         rowHeight = ceil((ascent + descent) * 1.25)
         baseline = ((rowHeight - ascent - descent) / 2 + ascent).rounded()
 
-        var interval = cellWidth * CGFloat(Self.tabColumns)
+        var interval = cellWidth * CGFloat(tabColumns)
         var tabs = [] as CFArray
         paragraphStyle = withUnsafePointer(to: &interval) { intervalPointer in
             withUnsafePointer(to: &tabs) { tabsPointer in

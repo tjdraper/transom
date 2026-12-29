@@ -18,7 +18,7 @@ let package = Package(
             sources: ["src"],
             publicHeadersPath: "include",
             // Optimized in Debug builds too, since typing in one would otherwise lag.
-            cxxSettings: [.unsafeFlags(["-O2"] + warnings)]
+            cxxSettings: [.headerSearchPath("src"), .unsafeFlags(["-O2"] + warnings)]
         ),
         // A library, so that the Swift tests can run it on an iPhone.
         .target(

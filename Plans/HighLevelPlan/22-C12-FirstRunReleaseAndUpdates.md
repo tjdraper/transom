@@ -1,11 +1,17 @@
-# C11. First run, release, and updates
+# C12. First run, release, and updates
 
 **Phase C: The Mac app** · Mixed, 2–3 sessions, installed build, needs you
 
 References like §3 point to [00-Info.md](00-Info.md).
 
 - **First run:** turning on this computer's runner, the permissions macOS asks for, adding another runner, and opening a project.
-- **Settings:** a proper Mac Settings window. Settings about how the app looks and behaves stay on the device. Settings about a project's tools stay on its runner. It includes C5's choice to wrap lines.
+- **Settings:** a proper Mac Settings window. Settings about how the app looks and behaves stay on the device. Settings about a project's tools stay on its runner. It includes C6's choice to wrap lines, and C11's list of fonts.
+- **Choosing the settings folder** (§9), in Settings and on first run:
+  - Pointing at a folder that already has settings uses them. Pointing at an empty one copies this device's there. When both have some, it asks which to keep.
+  - A change made on another device shows here once the folder has it, without a relaunch, a font file added to its `Fonts` folder included. The folder is watched, never polled.
+  - Two devices changing different settings at the same time keep both changes. A file that can't be read is left alone, and said to be so.
+  - When the folder can't be reached, or iCloud hasn't downloaded it, the last settings go on being used. They're never replaced with the defaults.
+  - A setting from the folder never runs anything, since anyone who can write there could change it.
 - **The `transom` command** on the PATH, opening a file at a line and column, and waiting until it's closed with `--wait`, so it works as Git's editor.
 - **Opening files and folders from Finder,** by dropping them on the Dock icon, and with ⌘O, including a file in no project. A folder opens as a project.
   - A file in an open project opens as a tab there, even when another project is in front.
@@ -17,4 +23,4 @@ References like §3 point to [00-Info.md](00-Info.md).
 - **The runner's updates:** `transom update` on servers, from a signed feed, restarting the runner without losing unsaved edits.
 - **Release:** Developer ID, notarization, Sparkle, and a zip made with `ditto`'s flags that leave out extended attributes.
 
-**Done when:** a notarized build installs on a Mac that has never run Transom, runs its own runner, and updates itself, and a headless server updates its runner.
+**Done when:** a notarized build installs on a Mac that has never run Transom, runs its own runner, and updates itself, two Macs share settings through iCloud Drive, and a headless server updates its runner.

@@ -4,6 +4,7 @@
   "interpreters": ["php"],
   "grammar": "php",
   "lineComment": "//",
+  "statementEnd": ";",
   "blockComment": ["/*", "*/"],
   "brackets": [["(", ")"], ["[", "]"], ["{", "}"]],
   "quotes": ["'", "\"", "`"],

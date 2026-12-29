@@ -1,10 +1,12 @@
 #include "SyntaxTree.h"
 
+#include "TransomCore/Characters.h"
 #include "TransomCore/Language.h"
 
 #include <algorithm>
 #include <cstdlib>
 #include <iterator>
+#include <ranges>
 #include <span>
 #include <tuple>
 #include <utility>
@@ -662,6 +664,102 @@ std::vector<Fold> SyntaxTree::folds(const Rope& text, ByteRange range) const {
     const auto repeats = std::ranges::unique(found, {}, &Fold::start);
     found.erase(repeats.begin(), repeats.end());
     return found;
+}
+
+std::vector<SyntaxTree::Reading> SyntaxTree::readings(ByteOffset offset) const {
+    std::vector<Reading> found{{.layer = root_.get(), .start = {0}}};
+    const auto reads = [&](const Layer& layer, ByteOffset start) {
+        return std::ranges::any_of(layer.ranges, [&](ByteRange range) {
+            return start + range.start.value <= offset && offset < start + range.end.value;
+        });
+    };
+    for (bool isInnermost = false; !isInnermost;) {
+        const Reading outer = found.back();
+        isInnermost = true;
+        // The last one is painted over the others, so it's the one that counts.
+        for (const std::unique_ptr<Layer>& child : outer.layer->children | std::views::reverse) {
+            const ByteOffset start = outer.start + child->extent.start.value;
+            if (child->tree && reads(*child, start)) {
+                found.push_back({.layer = child.get(), .start = start});
+                isInnermost = false;
+                break;
+            }
+        }
+    }
+    return found;
+}
+
+std::vector<std::int32_t> SyntaxTree::grammarsAt(ByteOffset offset) const {
+    std::vector<std::int32_t> found;
+    for (const Reading& reading : readings(offset)) {
+        found.push_back(reading.layer->grammarIndex);
+    }
+    return found;
+}
+
+std::optional<ByteOffset> SyntaxTree::matchingBracket(const Rope& text, ByteOffset offset) const {
+    const Reading reading = readings(offset).back();
+    if (!reading.layer->tree) {
+        return std::nullopt;
+    }
+    const auto byte = static_cast<std::uint32_t>(offset - reading.start);
+    const TSNode root = ts_tree_root_node(reading.layer->tree.get());
+    const TSNode leaf = ts_node_descendant_for_byte_range(root, byte, byte + 1);
+    // Some grammars have brackets with a character before them as one token, such as `${` and `#[`.
+    constexpr std::int64_t kLongestToken = 3;
+    const auto textOf = [&](TSNode node) {
+        const ByteRange range = shifted(rangeOf(node), reading.start.value);
+        return range.length() <= kLongestToken ? text.string(range) : std::string();
+    };
+    const auto placeOf = [&](TSNode node, char bracket) -> std::optional<ByteOffset> {
+        if (ts_node_is_named(node) || ts_node_is_missing(node)) {
+            return std::nullopt;
+        }
+        const std::size_t found = textOf(node).find(bracket);
+        return found == std::string::npos
+                   ? std::nullopt
+                   : std::optional(reading.start + ts_node_start_byte(node) + static_cast<std::int64_t>(found));
+    };
+    const char bracket = text.string({.start = offset, .end = offset + 1}).front();
+    const std::optional<BracketKind> kind = bracketKind(bracket);
+    if (!kind || !placeOf(leaf, bracket)) {
+        return std::nullopt;
+    }
+    int depth = 0;
+    const auto next = kind->isOpening ? ts_node_next_sibling : ts_node_prev_sibling;
+    for (TSNode node = next(leaf); !ts_node_is_null(node); node = next(node)) {
+        if (placeOf(node, bracket)) {
+            ++depth;
+        } else if (const std::optional<ByteOffset> place = placeOf(node, kind->partner)) {
+            if (depth == 0) {
+                return place;
+            }
+            --depth;
+        }
+    }
+    return std::nullopt;
+}
+
+bool SyntaxTree::isBetweenJsxTags(ByteOffset offset) const {
+    const Reading reading = readings(offset).back();
+    if (!reading.layer->tree) {
+        return false;
+    }
+    const auto byte = static_cast<std::uint32_t>(offset - reading.start);
+    TSNode node = ts_node_descendant_for_byte_range(ts_tree_root_node(reading.layer->tree.get()), byte, byte + 1);
+    while (!ts_node_is_null(node)) {
+        const TSNode parent = ts_node_parent(node);
+        if (ts_node_is_null(parent)) {
+            return false;
+        }
+        const std::string_view kind = ts_node_type(parent);
+        const bool isElement = kind == "jsx_element" || kind == "jsx_fragment";
+        if (isElement && ts_node_start_byte(parent) < byte) {
+            return ts_node_start_byte(node) == byte || std::string_view(ts_node_type(node)) == "jsx_text";
+        }
+        node = parent;
+    }
+    return false;
 }
 
 std::vector<std::string> SyntaxTree::grammarsWithErrors() const {

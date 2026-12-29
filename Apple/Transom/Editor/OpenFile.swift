@@ -24,6 +24,13 @@ final class OpenFile {
     private let parsing: BackgroundParsing
     // What its language was set to by hand, which its name then has no say in.
     private var chosenLanguage: transom.Language?
+    private var editorConfig = transom.EditorConfigSettings()
+    // What the text itself uses, for whatever its `.editorconfig` files don't say.
+    private var foundIndentation = transom.Indentation()
+    // Chosen by hand, which nothing else then changes.
+    private var chosenIndentation: transom.Indentation?
+    private var hasChosenEncoding = false
+    private var hasTyped = false
     private var following: Task<Void, Never>?
     private let started = ContinuousClock.now
 
@@ -43,6 +50,7 @@ final class OpenFile {
                 self?.update()
             }
         }
+        readEditorConfig()
     }
 
     var path: String {
@@ -89,6 +97,70 @@ final class OpenFile {
         parsing.startIfNeeded { [weak self] in
             self?.showText()
         }
+    }
+
+    // MARK: EditorConfig
+
+    /// Asks the runner for the `.editorconfig` files that cover this one. Without a connection, the next
+    /// one asks again.
+    func readEditorConfig() {
+        let asked = path
+        Task { [weak self, client = runner.client] in
+            guard let found: EditorConfigFiles = try? await client.request(
+                "editorConfig/read", PathReference(path: asked)
+            ), let self, asked == path else {
+                return
+            }
+            var config = transom.EditorConfig()
+            for file in found.files {
+                config.addFile(std.string(file.path), std.string(file.text))
+            }
+            editorConfig = config.settings(std.string(asked))
+            applyEditorConfig()
+            showText()
+        }
+    }
+
+    private func applyEditorConfig() {
+        guard isReady else {
+            return
+        }
+        document.setIndentation(chosenIndentation ?? editorConfig.indentation(foundIndentation))
+        // An empty file has no line endings of its own yet.
+        if editorConfig.hasLineEnding(), document.lines() == 1, !document.isComposing() {
+            document.convertLineEndings(editorConfig.lineEnding(document.lineEnding()))
+        }
+    }
+
+    func setIndentation(_ indentation: transom.Indentation) {
+        chosenIndentation = indentation
+        applyEditorConfig()
+        showText()
+    }
+
+    func setEncoding(_ encoding: String, reread: Bool) async throws {
+        guard let link else {
+            return
+        }
+        try await runner.client.setEncoding(encoding, reread: reread, of: link)
+        hasChosenEncoding = true
+    }
+
+    /// Makes the text as its `.editorconfig` files say it should be saved. A file that nobody has edited
+    /// is left as it is.
+    func prepareToSave() -> DocumentToSave? {
+        commitComposing()
+        guard let link else {
+            return nil
+        }
+        guard isReady, isUnsaved || hasTyped else {
+            return DocumentToSave(link)
+        }
+        edit { document.prepareToSave(editorConfig.saveRules()) }
+        showText()
+        hasTyped = false
+        let encoding = editorConfig.encodingToSaveIn(document, std.string(status.state.encoding))
+        return DocumentToSave(link, encoding: hasChosenEncoding || encoding.empty() ? nil : String(encoding))
     }
 
     // MARK: Editing
@@ -141,16 +213,16 @@ final class OpenFile {
         guard let link, link.isTyping, !document.isComposing() else {
             return
         }
-        var changes: [Change] = []
-        for index in 0 ..< document.pendingChangeCount() {
+        let changes = Change.composeInOrder((0 ..< document.pendingChangeCount()).map { index in
             let change = document.pendingChange(index)
-            changes = Change.compose(changes, [Change(
+            return Change(
                 start: TransomKit.ByteOffset(Int(change.range.start.value)),
                 end: TransomKit.ByteOffset(Int(change.range.end.value)),
                 text: String(change.text)
-            )])
-        }
+            )
+        })
         document.clearPendingChanges()
+        hasTyped = hasTyped || !changes.isEmpty
         link.finishTyping(changes)
     }
 
@@ -168,7 +240,11 @@ final class OpenFile {
         let newStatus = link.status
         if newStatus != status {
             let isRenamed = newStatus.path.lastPathComponent != path.lastPathComponent
+            let isMoved = newStatus.path != path
             status = newStatus
+            if isMoved {
+                readEditorConfig()
+            }
             if isRenamed, isReady, chosenLanguage == nil {
                 highlight()
                 showText()
@@ -208,8 +284,10 @@ final class OpenFile {
                 document.append(std.string(text))
             case .finish:
                 document.readFormat()
+                foundIndentation = document.indentation()
                 highlight()
                 isReady = true
+                applyEditorConfig()
                 let milliseconds = Int((ContinuousClock.now - started) / .milliseconds(1))
                 Self.logger.info("opened a file in \(milliseconds, privacy: .public) ms")
                 for tab in tabs {

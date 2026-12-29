@@ -3,6 +3,7 @@ module TransomCore {
     header "TransomCore/Characters.h"
     header "TransomCore/Document.h"
     header "TransomCore/DocumentView.h"
+    header "TransomCore/EditorConfig.h"
     header "TransomCore/Language.h"
     header "TransomCore/LineTable.h"
     header "TransomCore/ParseJob.h"

@@ -112,6 +112,8 @@ int main(int count, char** values) {
         testRangesPastTheTextAreCut();
         testAnEmptyText();
         testDocuments();
+        testEditing();
+        testEditorConfig();
         testHighlighting();
     }
     const int failed = failureCount() + samples::check(argument) + samples::checkEdits(argument);

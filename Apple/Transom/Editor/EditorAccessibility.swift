@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+import CxxStdlib
 import TransomCore
 
 /// What VoiceOver reads. It asks for text by range and by line, so a long file is never handed over whole.
@@ -23,6 +24,10 @@ extension EditorCanvas {
         let bytes = document.byteRange(range)
         select { $0.setSelection(bytes.start, bytes.end) }
         didMoveSelection()
+    }
+
+    override func setAccessibilitySelectedText(_ text: String?) {
+        edit { $0.insertText(std.string(text ?? "")) }
     }
 
     override func accessibilitySelectedTextRanges() -> [NSValue]? {

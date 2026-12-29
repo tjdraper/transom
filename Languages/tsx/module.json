@@ -7,5 +7,6 @@
   "brackets": [["(", ")"], ["[", "]"], ["{", "}"]],
   "quotes": ["'", "\"", "`"],
   "indentAfter": ["=>"],
-  "outdentWords": ["case", "default"]
+  "outdentWords": ["case", "default"],
+  "hasTags": true
 }

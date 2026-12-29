@@ -1,6 +1,6 @@
 # Language modules
 
-A folder for each language. The apps' half of a module is here: which files are in the language, how it's highlighted and folded, and what the editor needs to know to edit it. [D1](../Plans/HighLevelPlan/22-D1-TrustAndInstallingTools.md) adds the runner's half: language servers, linters, fixers, and debuggers.
+A folder for each language. The apps' half of a module is here: which files are in the language, how it's highlighted and folded, and what the editor needs to know to edit it. [D1](../Plans/HighLevelPlan/23-D1-TrustAndInstallingTools.md) adds the runner's half: language servers, linters, fixers, and debuggers.
 
 | File | What it holds |
 | --- | --- |
@@ -26,10 +26,14 @@ The apps can't read these when they run, so **`Scripts/embed-languages.py` puts 
 | `parts` | Parsers that only read parts of this language, each with a folder of queries inside this one |
 | `lineComment` | What starts a comment that ends with the line |
 | `blockComment` | What starts and ends any other comment |
+| `statementEnd` | What every statement ends with. The next line is further in until it comes |
 | `brackets` | Each kind of bracket, as a pair. Typing one closes it, and the lines between two are indented |
 | `quotes` | What strings start and end with. Typing one closes it |
 | `indentAfter` | What makes the next line indented when a line ends with it, apart from an open bracket |
+| `indentWords` | The words that start an indented block when a line starts with one, for a language where nothing at the line's end says so |
 | `outdentWords` | The words that end an indented block when a line starts with one |
+| `hasTags` | `true` when it has tags such as HTML's, whose contents are indented |
+| `indentationMatters` | `true` when a line's indentation changes what it means, so it's never worked out from the lines above it |
 
 A module needs a `name`, a `grammar`, and at least one extension or file name. No two can claim the same extension or file name.
 

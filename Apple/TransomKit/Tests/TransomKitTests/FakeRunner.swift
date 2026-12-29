@@ -18,6 +18,7 @@ final class FakeRunner: Sendable {
     }
 
     private struct Contents {
+        var encoding = JSONValue.string("utf-8")
         // The first version is 1. Each has what another program did to make it, if one did.
         var versions: [(text: String, outside: Outside?)]
         var edits: [String: Int] = [:]
@@ -25,6 +26,13 @@ final class FakeRunner: Sendable {
         var refusesToSave = false
         var saves = 0
         var methods: [String] = []
+
+        var state: JSONValue {
+            .object([
+                "path": .string("/a"), "file": .string("present"), "writable": .bool(true),
+                "encoding": encoding, "unsaved": .bool(true), "conflicts": .array([]),
+            ])
+        }
     }
 
     final class Connection: MessageTransport {
@@ -108,7 +116,7 @@ final class FakeRunner: Sendable {
                 "version": .integer(Int64(contents.versions.count)),
                 "changes": try Self.changes(from: before, to: after),
                 "by": .object(["kind": .string("file")]),
-                "state": Self.state,
+                "state": contents.state,
             ])
             return (contents.connection, params)
         }
@@ -132,10 +140,15 @@ final class FakeRunner: Sendable {
                 return Envelope(id: request.id, result: try Self.open(params, in: contents))
             case "document/edit":
                 return Envelope(id: request.id, result: try Self.edit(params, in: &contents))
+            case "document/setEncoding":
+                contents.encoding = params.members["encoding"] ?? .null
+                return Envelope(id: request.id, result: .object([
+                    "version": .integer(Int64(contents.versions.count)), "state": contents.state,
+                ]))
             case "documents/save":
                 contents.saves += 1
                 let refusal = JSONValue.object(["code": .integer(1024), "message": .string("No room.")])
-                let saved = contents.refusesToSave ? ["error": refusal] : ["state": Self.state]
+                let saved = contents.refusesToSave ? ["error": refusal] : ["state": contents.state]
                 return Envelope(id: request.id, result: .object(["documents": .array([.object(saved)])]))
             case "documents/listUnsaved":
                 return Envelope(id: request.id, result: .object(["documents": .array([.object([
@@ -161,7 +174,7 @@ final class FakeRunner: Sendable {
             "documentId": .string("doc_1"),
             "version": .integer(Int64(contents.versions.count)),
             "size": .integer(Int64(current.utf8.count)),
-            "state": state,
+            "state": contents.state,
         ]
         if let have = try have?.decode(as: Int.self) {
             result["from"] = .integer(Int64(have))
@@ -189,7 +202,7 @@ final class FakeRunner: Sendable {
             }
         }
         let own = contents.edits[edit.editID] ?? Int(edit.version.rawValue)
-        var result: [String: JSONValue] = ["version": .integer(Int64(own)), "state": state]
+        var result: [String: JSONValue] = ["version": .integer(Int64(own)), "state": contents.state]
         if own < contents.versions.count {
             result["merged"] = .object([
                 "version": .integer(Int64(contents.versions.count)),
@@ -206,9 +219,4 @@ final class FakeRunner: Sendable {
             Change(start: 0, end: ByteOffset(endOf: before), text: after),
         ])
     }
-
-    private static let state = JSONValue.object([
-        "path": .string("/a"), "file": .string("present"), "writable": .bool(true),
-        "encoding": .string("utf-8"), "unsaved": .bool(true), "conflicts": .array([]),
-    ])
 }

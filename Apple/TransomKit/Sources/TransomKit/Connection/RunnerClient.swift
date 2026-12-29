@@ -290,6 +290,10 @@ extension RunnerClient {
             report.yield(.projects(try params.decode(as: ProjectList.self).projects))
         case "folders/changed":
             report.yield(.foldersChanged(try params.decode(as: PathList.self).paths))
+        case "editorConfig/changed":
+            if let id = try params.decode(as: ProjectReference.self).id {
+                report.yield(.editorConfigChanged(projectID: id))
+            }
         case "documents/unsaved":
             report.yield(.unsaved(try params.decode(as: UnsavedDocuments.self)))
         default:

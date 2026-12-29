@@ -9,7 +9,7 @@ References like §3 point to [00-Info.md](00-Info.md).
 - **The row above the keyboard:** Tab, arrows, brackets, undo, and characters the language uses often.
 - **The status bar** shrinks to what fits: problems, line, and connection. The rest opens from it.
 - **The palette** opens from a button, since most commands have nowhere else to be on a phone.
-- **Wrapping** is on by default here.
+- **Wrapping** is on by default here, whatever a shared settings folder says, unless it's turned off on the iPhone itself.
 - **Swiping back** must not fight with selecting text or scrolling sideways.
 
 **Done when:** you can find a file, follow a definition, fix a bug, and save it, with one hand, on a phone connection.

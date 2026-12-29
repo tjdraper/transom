@@ -129,6 +129,10 @@ Language Language::withId(const std::string& id) {
     return Language(firstLanguage([&](const LanguageInfo& language) { return language.id == id; }));
 }
 
+Language Language::withGrammar(std::int32_t grammar) {
+    return Language(firstLanguage([&](const LanguageInfo& language) { return language.grammar == grammar; }));
+}
+
 const LanguageInfo* Language::info() const {
     return isPlainText() ? nullptr : &languageTable()[static_cast<std::size_t>(index_)];
 }

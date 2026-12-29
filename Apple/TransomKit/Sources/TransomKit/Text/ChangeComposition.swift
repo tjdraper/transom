@@ -2,72 +2,123 @@ extension Change {
     /// Joins two lists of changes into one that does the same, where `next` counts in the text that
     /// `first` makes. Both have to fit their texts.
     public static func compose(_ first: [Change], _ next: [Change]) -> [Change] {
-        // From the last, so the offsets of the ones still to come stay right.
-        next.reversed().reduce(first) { composed, change in
-            ChangeComposition(next: change).composed(with: composed)
+        guard !first.isEmpty else {
+            return next
         }
-    }
-}
-
-private struct ChangeComposition {
-    let next: Change
-    private var merged: Change
-    private var before: [Change] = []
-    private var after: [Change] = []
-    private var shift: ByteOffset = 0
-    private var touched = false
-
-    init(next: Change) {
-        self.next = next
-        merged = next
-    }
-
-    func composed(with changes: [Change]) -> [Change] {
-        var composition = self
-        for change in changes {
-            composition.add(change)
+        guard !next.isEmpty else {
+            return first
+        }
+        var composition = ChangeComposition(first: first)
+        for change in next {
+            composition.make(change)
         }
         return composition.result()
     }
 
-    private mutating func add(_ change: Change) {
-        let start = change.start + shift
-        let end = start + ByteOffset(endOf: change.text)
-        let grown = shift + ByteOffset(endOf: change.text) - (change.end - change.start)
-        if end < next.start {
-            before.append(change)
-        } else if start > next.end {
-            after.append(change)
-            return
-        } else {
-            merge(change, from: start, upTo: end)
-        }
-        shift = grown
-    }
-
-    private mutating func merge(_ change: Change, from start: ByteOffset, upTo end: ByteOffset) {
-        if !touched {
-            touched = true
-            merged.start = min(next.start - shift, change.start)
-            if next.start > start {
-                let kept = Substring(change.text.utf8.prefix((next.start - start).bytes))
-                merged.text = String(kept) + merged.text
+    /// The same, for changes that each count in the text the ones before them made.
+    public static func composeInOrder(_ changes: [Change]) -> [Change] {
+        var composed: [Change] = []
+        // Those that go down through the text, which most commands make, are already one list. Only where
+        // they start over is there anything to join.
+        var run: [Change] = []
+        var runEnd: ByteOffset = 0
+        var shift: ByteOffset = 0
+        for change in changes {
+            if change.start < runEnd {
+                composed = compose(composed, run)
+                run = []
+                shift = 0
             }
+            run.append(Change(start: change.start - shift, end: change.end - shift, text: change.text))
+            shift += ByteOffset(endOf: change.text) - (change.end - change.start)
+            runEnd = change.start + ByteOffset(endOf: change.text)
         }
-        if next.end < end {
-            merged.text += String(Substring(change.text.utf8.dropFirst((next.end - start).bytes)))
+        return compose(composed, run)
+    }
+}
+
+/// Goes through both lists once, side by side, in the text between them.
+private struct ChangeComposition {
+    /// What `first` put in the middle text, whose bytes aren't in the text before it.
+    private struct Inserted {
+        let text: [UInt8]
+        var taken = 0
+
+        var left: Int { text.count - taken }
+
+        mutating func take(_ count: Int) -> ArraySlice<UInt8> {
+            defer { taken += count }
+            return text[taken ..< taken + count]
         }
-        // Counted in the first text, with what `next` covers past the end of this change.
-        merged.end = change.end + max(0, next.end - end)
     }
 
-    private func result() -> [Change] {
-        var joined = merged
-        if !touched {
-            joined.start -= shift
-            joined.end -= shift
+    private var waiting: ArraySlice<Change>
+    private var inserted = Inserted(text: [])
+    /// How far it has come in the middle text, and in the one before it.
+    private var middle = 0
+    private var before = 0
+
+    private var changes: [Change] = []
+    private var start = 0
+    private var text: [UInt8] = []
+
+    init(first: [Change]) {
+        waiting = first[...]
+    }
+
+    mutating func make(_ change: Change) {
+        advance(to: change.start.bytes, isKeeping: true)
+        text.append(contentsOf: change.text.utf8)
+        advance(to: change.end.bytes, isKeeping: false)
+    }
+
+    mutating func result() -> [Change] {
+        advance(to: .max, isKeeping: true)
+        finishChange()
+        return changes
+    }
+
+    private mutating func advance(to end: Int, isKeeping: Bool) {
+        while middle < end {
+            if inserted.left > 0 {
+                let taken = inserted.take(min(inserted.left, end - middle))
+                middle += taken.count
+                if isKeeping {
+                    text.append(contentsOf: taken)
+                }
+                continue
+            }
+            let untouched = waiting.first.map { $0.start.bytes - before } ?? .max
+            if untouched > 0 {
+                if untouched == .max, end == .max {
+                    return
+                }
+                let count = min(untouched, end - middle)
+                if isKeeping {
+                    finishChange()
+                }
+                before += count
+                middle += count
+                if isKeeping {
+                    start = before
+                }
+                continue
+            }
+            let change = waiting.removeFirst()
+            before = change.end.bytes
+            inserted = Inserted(text: Array(change.text.utf8))
         }
-        let isNothing = joined.start == joined.end && joined.text.utf8.isEmpty
-        return before + (isNothing ? [] : [joined]) + after
+    }
+
+    /// Everything since `start` is one change, since nothing between is as it was.
+    private mutating func finishChange() {
+        if before > start || !text.isEmpty {
+            // Both lists only cut between characters, so there's nothing in it that isn't text.
+            // swiftlint:disable:next optional_data_string_conversion
+            let written = String(decoding: text, as: UTF8.self)
+            changes.append(Change(start: ByteOffset(start), end: ByteOffset(before), text: written))
+        }
+        start = before
+        text = []
     }
 }

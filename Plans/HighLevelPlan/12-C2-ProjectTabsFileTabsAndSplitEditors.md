@@ -30,7 +30,7 @@ C1 used macOS's window tabs for files. macOS has only one level of them, so they
 - **A file dragged from the tree** opens where it's dropped: in the middle of an editor or on its tab bar as a tab, and at an edge as a split.
 - **Each editor has its own tabs,** and tabs drag between them. Closing an editor's last tab closes that part, and the others take its room.
 - **The same file can be open in several,** and in a file window. They share its text and undo, and what's typed in one shows in the others at once. Each has its own cursor, selection, and scroll position.
-- **The core's `Document` is divided for this,** into the text, with its undo, and a view of it. C4's cursors and C5's folding belong to the view, so this comes before them.
+- **The core's `Document` is divided for this,** into the text, with its undo, and a view of it. C4's cursors and C6's folding belong to the view, so this comes before them.
 - **The status bar** follows the editor being used, and so do Save, Go to Line, and the rest.
 
 ## File windows
@@ -82,6 +82,7 @@ On an M4 Mac with a 60 Hz display, in a Release build.
 - **The file tree isn't one of the system's sidebars,** which are as tall as the window. It's an ordinary pane, still hidden and shown with ⌃⌘S.
 - **Opening a file from the tree** shows it in the editor being used, even when another editor or a file window has it too. C1 went to the tab it was in.
 - **Several files dragged from the tree** open together, with the last in front. At an edge they share one new editor. Folders among them are left out.
+- **An unsaved file's tab has an orange dot where its close button goes.** With the pointer over the tab, the dot becomes an orange button with an ×, and a saved file's × is gray.
 - **An editor has one tab for each file.** Dropping a second one there leaves the first, at the dropped one's cursor and scroll position.
 - **Splitting by command shows the file on both sides.** Dragging moves the tab, or copies it with Option held. An editor's only tab, dragged to its own edge, shows on both sides.
 - **Undo is the file's,** so ⌘Z in any editor takes back the last change, wherever it was made, and goes there.
@@ -92,7 +93,7 @@ On an M4 Mac with a 60 Hz display, in a Release build.
 
 ## Limits
 
-- An app that switches windows with ⌥⇥, such as AltTab, takes that shortcut before Transom sees it. The menu still works, and C7 lets it be changed.
+- An app that switches windows with ⌥⇥, such as AltTab, takes that shortcut before Transom sees it. The menu still works, and C8 lets it be changed.
 - Windows left open by a build from before this slice don't come back once. Unsaved edits aren't affected.
 - Only each editor's main cursor comes back after a relaunch, not several.
 - Closing a project's window and opening it again still starts with no tabs.
@@ -100,9 +101,9 @@ On an M4 Mac with a 60 Hz display, in a Release build.
 ## For the slices that build on this
 
 - **C3:** highlighting belongs to the core's `Document`, since it's the same in every view. A `DocumentView`'s fragments are what carry the styles.
-- **C4 and C5:** cursors, selections, wrapping, and folding belong to `DocumentView`. A view hears of every change through `linesChanged` and `moveSelections`.
-- **C6:** `EditorPart` shows a tab's `EditorView`, and an image needs another kind of view there.
-- **C7:** a file tab's own menu is made from the command list. `FileTabMenu` says which tab a command is about.
-- **C8:** `OpenFile` is shared by every tab with the file, so a conflict's bar has to show in each of them.
-- **C9:** open a file with `EditorArea.open`, in the window being used.
+- **C4 and C6:** cursors, selections, wrapping, and folding belong to `DocumentView`. A view hears of every change through `linesChanged` and `moveSelections`.
+- **C7:** `EditorPart` shows a tab's `EditorView`, and an image needs another kind of view there.
+- **C8:** a file tab's own menu is made from the command list. `FileTabMenu` says which tab a command is about.
+- **C9:** `OpenFile` is shared by every tab with the file, so a conflict's bar has to show in each of them.
+- **C10:** open a file with `EditorArea.open`, in the window being used.
 - **F2:** `EditorArea` and its tabs are AppKit's. `EditorAreaRecord` isn't.

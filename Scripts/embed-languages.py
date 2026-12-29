@@ -21,7 +21,7 @@ QUERIES = ["highlights", "injections", "folds"]
 
 FIELDS = {
     "name", "extensions", "fileNames", "interpreters", "aliases", "grammar", "parts", "lineComment", "blockComment",
-    "brackets", "quotes", "indentAfter", "outdentWords",
+    "brackets", "quotes", "indentAfter", "indentWords", "outdentWords", "hasTags", "indentationMatters", "statementEnd",
 }
 
 
@@ -79,10 +79,11 @@ def main():
                  for field in ["extensions", "fileNames", "interpreters", "aliases"]]
         pairs = listed([pair(value) for value in module.get("brackets", [])], "Pair")
         words = [listed([quoted(value) for value in module.get(field, [])])
-                 for field in ["quotes", "indentAfter", "outdentWords"]]
+                 for field in ["quotes", "indentAfter", "indentWords", "outdentWords"]]
+        flags = ["true" if module.get(field) else "false" for field in ["hasTags", "indentationMatters"]]
         languages.append("    {" + ", ".join([
-            quoted(folder.name), quoted(module["name"]), str(len(grammars)), *names,
-            quoted(module.get("lineComment", "")), pair(module.get("blockComment", ["", ""])), pairs, *words,
+            quoted(folder.name), quoted(module["name"]), *names,
+            quoted(module.get("lineComment", "")), quoted(module.get("statementEnd", "")), pair(module.get("blockComment", ["", ""])), pairs, *words, str(len(grammars)), *flags,
         ]) + "},")
         grammars.append(grammar(folder.name, module["grammar"], folder))
         for part, symbol in module.get("parts", {}).items():

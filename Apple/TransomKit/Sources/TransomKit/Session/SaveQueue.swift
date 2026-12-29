@@ -2,6 +2,8 @@
 struct SaveQueue {
     private struct Saving {
         var document: OpenDocument
+        // What to save it in, until that has been asked for.
+        var encoding: String?
         var tries = 0
     }
 
@@ -11,11 +13,27 @@ struct SaveQueue {
     private var saving: [Saving] = []
     private var isSaving = false
 
-    mutating func add(_ documents: [OpenDocument]) {
-        for document in documents {
+    mutating func add(_ documents: [(document: OpenDocument, encoding: String?)]) {
+        for (document, encoding) in documents {
             document.saveRefusal = nil
+            saving.append(Saving(document: document, encoding: encoding))
         }
-        saving += documents.map { Saving(document: $0) }
+    }
+
+    /// A document that has just been given the encoding it's to be saved in, which has to be sent first.
+    mutating func nextToEncode() throws -> OpenDocument? {
+        guard !isSaving else {
+            return nil
+        }
+        for index in saving.indices where saving[index].document.isSettled {
+            let document = saving[index].document
+            guard let encoding = saving[index].encoding.take(), encoding != document.state.encoding else {
+                continue
+            }
+            try document.setEncoding(encoding, reread: false)
+            return document
+        }
+        return nil
     }
 
     mutating func replace(_ old: OpenDocument, with new: OpenDocument) {

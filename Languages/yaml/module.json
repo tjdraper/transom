@@ -6,5 +6,6 @@
   "lineComment": "#",
   "brackets": [["[", "]"], ["{", "}"]],
   "quotes": ["\"", "'"],
-  "indentAfter": [":", "|", ">", "|-", ">-"]
+  "indentAfter": [":", "|", ">", "|-", ">-"],
+  "indentationMatters": true
 }

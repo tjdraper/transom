@@ -31,6 +31,11 @@ public:
     ParseJob* startJob(const Rope& text);
     void finishJob(ParseJob& job);
 
+    // Nothing until all that was edited has been parsed, since a tree from before says nothing sure.
+    [[nodiscard]] const SyntaxTree* currentTree() const { return tree_.isCurrent() ? &tree_ : nullptr; }
+    // Also when it isn't current. Then it's right about everything but what was just edited.
+    [[nodiscard]] const SyntaxTree& tree() const { return tree_; }
+
     [[nodiscard]] std::vector<Fold> folds(const Rope& text, LineIndex first, LineIndex end) const;
     // Straight from the tree, for tests to compare with what was kept.
     [[nodiscard]] std::vector<LineStyles> read(const Rope& text, LineIndex first, LineIndex end) const;

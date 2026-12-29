@@ -3,6 +3,7 @@ public enum RunnerEvent: Equatable, Sendable {
     case state(ConnectionState)
     case projects([Project])
     case foldersChanged([String])
+    case editorConfigChanged(projectID: String)
     case unsaved(UnsavedDocuments)
     /// Whether this computer's disk takes the edits the runner hasn't answered.
     case keepingEdits(Bool)

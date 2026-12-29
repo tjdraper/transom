@@ -4,17 +4,29 @@ import CxxStdlib
 import TransomCore
 
 /// Takes the keyboard and mouse for the text.
-final class EditorCanvas: NSView, NSMenuItemValidation {
+final class EditorCanvas: NSView {
     let file: OpenFile
     /// This editor's own cursors and scroll position.
     let textView: transom.DocumentView
     let surface: EditorSurface
     weak var editor: EditorView?
-    private var dragUnit: DragUnit = .character
+    let selecting = MouseSelection()
     private var isPointerHidden = false
-    private var dragStart = transom.ByteOffset()
 
-    private enum DragUnit { case character, word, line }
+    // Code isn't prose, so the system corrects, completes, and restyles none of it.
+    var autocorrectionType = NSTextInputTraitType.no
+    var spellCheckingType = NSTextInputTraitType.no
+    var grammarCheckingType = NSTextInputTraitType.no
+    var smartQuotesType = NSTextInputTraitType.no
+    var smartDashesType = NSTextInputTraitType.no
+    var smartInsertDeleteType = NSTextInputTraitType.no
+    var textReplacementType = NSTextInputTraitType.no
+    var dataDetectionType = NSTextInputTraitType.no
+    var linkDetectionType = NSTextInputTraitType.no
+    var textCompletionType = NSTextInputTraitType.no
+    var inlinePredictionType = NSTextInputTraitType.no
+    var mathExpressionCompletionType = NSTextInputTraitType.no
+    var writingToolsBehavior = NSWritingToolsBehavior.none
 
     var document: transom.Document { file.document }
 
@@ -73,6 +85,7 @@ final class EditorCanvas: NSView, NSMenuItemValidation {
     }
 
     override func becomeFirstResponder() -> Bool {
+        MainMenu.showSharedShortcuts(inEditor: true)
         surface.showsCarets = true
         editor?.onFocus?()
         editor?.refresh()
@@ -80,6 +93,7 @@ final class EditorCanvas: NSView, NSMenuItemValidation {
     }
 
     override func resignFirstResponder() -> Bool {
+        MainMenu.showSharedShortcuts(inEditor: false)
         file.commitComposing()
         surface.showsCarets = false
         editor?.refresh()
@@ -110,79 +124,6 @@ final class EditorCanvas: NSView, NSMenuItemValidation {
         NSAccessibility.post(element: self, notification: .selectedTextChanged)
     }
 
-    // MARK: Mouse
-
-    override func scrollWheel(with event: NSEvent) { editor?.scrollView.scrollWheel(with: event) }
-
-    override func resetCursorRects() {
-        addCursorRect(
-            CGRect(x: surface.gutterWidth, y: 0, width: bounds.width - surface.gutterWidth, height: bounds.height),
-            cursor: .iBeam)
-    }
-
-    override func mouseDown(with event: NSEvent) {
-        window?.makeFirstResponder(self)
-        if inputContext?.handleEvent(event) == true { return }
-        let point = convert(event.locationInWindow, from: nil)
-        file.commitComposing()
-        let offset = surface.offset(at: point)
-        dragStart = offset
-        if event.modifierFlags.isSuperset(of: [.option, .shift]) {
-            textView.addCursor(offset)
-        } else if event.modifierFlags.contains(.shift) {
-            dragStart = textView.primarySelection().anchor
-            textView.setSelection(dragStart, offset)
-        } else {
-            select(clicks: event.clickCount, at: offset)
-        }
-        didMoveSelection()
-    }
-
-    private func select(clicks: Int, at offset: transom.ByteOffset) {
-        switch clicks {
-        case 1:
-            dragUnit = .character
-            textView.setSelection(offset, offset)
-        case 2:
-            dragUnit = .word
-            textView.selectWord(offset)
-        default:
-            dragUnit = .line
-            textView.selectLine(offset)
-        }
-    }
-
-    override func mouseDragged(with event: NSEvent) {
-        extendSelection(to: convert(event.locationInWindow, from: nil))
-    }
-
-    private func extendSelection(to point: CGPoint) {
-        let offset = surface.offset(at: point)
-        guard dragUnit != .character else {
-            textView.setSelection(dragStart, offset)
-            didMoveSelection()
-            return
-        }
-        let isWord = dragUnit == .word
-        func unit(at offset: transom.ByteOffset) -> (transom.ByteOffset, transom.ByteOffset) {
-            if isWord {
-                textView.selectWord(offset)
-            } else {
-                textView.selectLine(offset)
-            }
-            let selection = textView.primarySelection()
-            return (selection.anchor, selection.head)
-        }
-        let start = unit(at: dragStart)
-        let end = unit(at: offset)
-        if offset < dragStart {
-            textView.setSelection(start.1, end.0)
-        } else {
-            textView.setSelection(start.0, end.1)
-        }
-        didMoveSelection()
-    }
-
     // MARK: Keyboard
 
     /// Each call waits on the window server for several milliseconds, so it's made once, not for every key.
@@ -204,13 +145,24 @@ final class EditorCanvas: NSView, NSMenuItemValidation {
 
     override func keyDown(with event: NSEvent) {
         hidePointer()
-        let modifiers = event.modifierFlags.intersection([.command, .option, .shift, .control])
-        if modifiers == [.command, .option, .shift], let key = event.specialKey, key == .upArrow || key == .downArrow {
-            select { $0.addCursorOnNextRow(key == .upArrow) }
-            didMoveSelection()
-            return
+        // Before the text system, which has its own idea of keys such as ⌥⇧↑. What's being composed comes
+        // first, since an input method uses some of them too.
+        if hasMarkedText() || !perform(EditorShortcuts.command(for: event)) {
+            interpretKeyEvents([event])
         }
-        interpretKeyEvents([event])
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        // The menu would give a shortcut that the file tree has too to the tree.
+        let isShared = window?.firstResponder === self && EditorShortcuts.isShared(event)
+        return isShared && perform(EditorShortcuts.command(for: event)) || super.performKeyEquivalent(with: event)
+    }
+
+    private func perform(_ command: Command?) -> Bool {
+        guard let command, validateMenuItem(command.menuItem()) else {
+            return false
+        }
+        return NSApp.sendAction(command.action, to: self, from: nil)
     }
 
     func move(_ motion: transom.Motion, extending: Bool = false) {
@@ -227,8 +179,13 @@ final class EditorCanvas: NSView, NSMenuItemValidation {
     override func doCommand(by selector: Selector) {
         if let motion = EditorKeys.motions[selector] {
             move(motion.motion, extending: motion.isExtending)
+        } else if selector == #selector(deleteBackward(_:)) {
+            edit { $0.removeBackward() }
         } else if let motion = EditorKeys.deletions[selector] {
             remove(motion)
+        } else if let direction = EditorKeys.pages[selector] {
+            select { $0.moveByRows(direction * pageRows, true) }
+            didMoveSelection()
         } else {
             doOtherCommand(by: selector)
         }
@@ -242,52 +199,11 @@ final class EditorCanvas: NSView, NSMenuItemValidation {
         case #selector(scrollToEndOfDocument): editor?.scrollRows(1e12)
         case #selector(insertNewline(_:)): edit { $0.insertNewline() }
         case #selector(insertTab): edit { $0.insertIndent() }
+        case #selector(insertBacktab): edit { $0.outdentLines() }
         case #selector(cancelOperation):
             select { $0.keepOnlyPrimary() }
             didMoveSelection()
         default: super.doCommand(by: selector)
-        }
-    }
-
-    // MARK: Menu commands
-
-    override func selectAll(_: Any?) {
-        select { $0.selectAll() }
-        editor?.refresh()
-    }
-
-    @objc func copy(_: Any?) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(String(textView.selectedText()), forType: .string)
-    }
-
-    @objc func cut(_ sender: Any?) {
-        copy(sender)
-        edit { $0.insertText(std.string("")) }
-    }
-
-    @objc func paste(_: Any?) {
-        guard let string = NSPasteboard.general.string(forType: .string) else { return }
-        edit { $0.paste(std.string(string)) }
-    }
-
-    @objc func undo(_: Any?) {
-        edit { $0.undo() }
-    }
-
-    @objc func redo(_: Any?) {
-        edit { $0.redo() }
-    }
-
-    func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        let selection = textView.primarySelection()
-        return switch item.action {
-        case #selector(copy(_:)): selection.anchor != selection.head
-        case #selector(cut(_:)): file.isReady && selection.anchor != selection.head
-        case #selector(paste(_:)): file.isReady && NSPasteboard.general.string(forType: .string) != nil
-        case #selector(undo(_:)): file.isReady && document.canUndo()
-        case #selector(redo(_:)): file.isReady && document.canRedo()
-        default: true
         }
     }
 }

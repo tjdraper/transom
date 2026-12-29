@@ -14,7 +14,8 @@ namespace transom {
 namespace {
 
 constexpr std::int64_t kLongLineBytes = 4096;
-constexpr std::size_t kLongLinesKept = 16;
+// More than fit on a tall screen, since laying out all of them again for every frame would be far too slow.
+constexpr std::size_t kLongLinesKept = 256;
 
 bool contains(std::string_view text, char character) {
     return text.find(character) != std::string_view::npos;

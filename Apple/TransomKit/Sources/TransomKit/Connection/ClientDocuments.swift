@@ -48,9 +48,9 @@ extension RunnerClient {
 
     /// Saves open documents once what's typed in them has been answered. One that's refused says why
     /// in its status.
-    public func save(_ links: [DocumentLink]) {
+    public func save(_ saves: [DocumentToSave]) {
         takeTyped()
-        session.save(links.compactMap(document(of:)))
+        session.save(saves.compactMap { save in document(of: save.link).map { ($0, save.encoding) } })
         pump()
     }
 
@@ -138,6 +138,17 @@ extension RunnerClient {
             status.sameAs = followers.first { $0.document === same }?.link
         }
         return status
+    }
+}
+
+/// An open document, and the encoding to save it in when its file should have another one.
+public struct DocumentToSave: Sendable {
+    public let link: DocumentLink
+    public let encoding: String?
+
+    public init(_ link: DocumentLink, encoding: String? = nil) {
+        self.link = link
+        self.encoding = encoding
     }
 }
 

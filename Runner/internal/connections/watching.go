@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"sync"
 
+	"github.com/tjdraper/transom/Runner/internal/editorconfig"
 	"github.com/tjdraper/transom/Runner/internal/folders"
 	"github.com/tjdraper/transom/Runner/internal/projects"
 	"github.com/tjdraper/transom/Runner/internal/protocol"
@@ -36,6 +37,8 @@ type opened struct {
 	// isUnversioned is whether it asked for a file that was in none.
 	isUnversioned bool
 	isAwaiting    bool
+	// editorConfig follows them once a file's have been asked for.
+	editorConfig *editorconfig.Follower
 }
 
 func newWatchingFor(client *connection) *watchingFor {
@@ -199,12 +202,7 @@ func (w *watchingFor) readCommitted(ctx context.Context, path string) (protocol.
 func (w *watchingFor) followRepository(path string, repository repositories.Repository, found bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	id, project := "", (*opened)(nil)
-	for candidate, open := range w.open {
-		if watching.IsWithin(open.path, filepath.Clean(path)) && (project == nil || len(open.path) > len(project.path)) {
-			id, project = candidate, open
-		}
-	}
+	id, project := w.holding(path)
 	if project == nil {
 		return
 	}
@@ -220,6 +218,42 @@ func (w *watchingFor) followRepository(path string, repository repositories.Repo
 	w.client.server.Commits.Follow(following, w.client.server.Watcher, repository, w.client.server.Log, func() {
 		w.client.notify("git/changed", protocol.ProjectID{ProjectID: id})
 	})
+}
+
+// readEditorConfig answers editorConfig/read, and tells the client from then on when the answer may
+// have changed, if the file is in a project it has open.
+func (w *watchingFor) readEditorConfig(ctx context.Context, path string) (protocol.EditorConfigFiles, *protocol.Error) {
+	// They're followed before they're read, so a change in between isn't missed.
+	if follower := w.editorConfigFollower(path); follower != nil {
+		follower.Add(ctx, path)
+	}
+	return w.client.server.EditorConfig.Read(ctx, path)
+}
+
+func (w *watchingFor) editorConfigFollower(path string) *editorconfig.Follower {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	id, project := w.holding(path)
+	if project == nil {
+		return nil
+	}
+	if project.editorConfig == nil {
+		server := w.client.server
+		project.editorConfig = server.EditorConfig.Follow(project.ctx, server.Watcher, project.path, server.Log, func() {
+			w.client.notify("editorConfig/changed", protocol.ProjectID{ProjectID: id})
+		})
+	}
+	return project.editorConfig
+}
+
+// holding is the innermost open project that path is in, if any. It needs the lock.
+func (w *watchingFor) holding(path string) (id string, project *opened) {
+	for candidate, open := range w.open {
+		if watching.IsWithin(open.path, filepath.Clean(path)) && (project == nil || len(open.path) > len(project.path)) {
+			id, project = candidate, open
+		}
+	}
+	return id, project
 }
 
 // openFolders are the folders of the projects the client has open, by the projects' IDs.

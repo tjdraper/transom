@@ -7,5 +7,6 @@
   "blockComment": ["#[[", "]]"],
   "brackets": [["(", ")"], ["[", "]"], ["{", "}"]],
   "quotes": ["\""],
+  "indentWords": ["block", "else", "elseif", "foreach", "function", "if", "macro", "while"],
   "outdentWords": ["else", "elseif", "endblock", "endforeach", "endfunction", "endif", "endmacro", "endwhile"]
 }

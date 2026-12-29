@@ -5,8 +5,8 @@ import TransomCore
 
 extension Command {
     /// Every command, in the order the menus show them.
-    static let all: [Command] = app + openingAndSaving + closing + file + languages + textFormat + edit + view
-        + navigate + window + fileTabs + projectTabs + otherWindows
+    static let all: [Command] = app + openingAndSaving + closing + file + languages + textFormat + edit + lines
+        + selection + view + navigate + code + window + fileTabs + projectTabs + otherWindows
 
     /// The value of the command that shows the last tab, whichever number it is.
     static let lastTab = "last"
@@ -192,6 +192,10 @@ extension Command {
             action: #selector(NSText.paste(_:)), shortcut: Shortcut("v"), contextMenus: [.editor]
         ),
         Command(
+            id: "pasteAsIs", title: String(localized: "Paste Without Indenting"), place: .edit,
+            action: #selector(EditorCanvas.pasteAsIs(_:)), shortcut: Shortcut("v", [.command, .option, .shift])
+        ),
+        Command(
             id: "selectAll", title: String(localized: "Select All"), place: .edit,
             action: #selector(NSResponder.selectAll(_:)), shortcut: Shortcut("a"), contextMenus: [.editor]
         ),
@@ -229,6 +233,10 @@ extension Command {
         Command(
             id: "goToLine", title: String(localized: "Go to Line…"), place: .navigate,
             action: #selector(EditorWindowController.goToLine(_:)), shortcut: Shortcut("l")
+        ),
+        Command(
+            id: "goToMatchingBracket", title: String(localized: "Go to Matching Bracket"), place: .navigate,
+            action: #selector(EditorCanvas.goToMatchingBracket(_:)), shortcut: Shortcut("m", .control)
         ),
     ]
 

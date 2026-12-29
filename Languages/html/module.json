@@ -4,5 +4,6 @@
   "grammar": "html",
   "blockComment": ["<!--", "-->"],
   "brackets": [["(", ")"], ["[", "]"], ["{", "}"]],
-  "quotes": ["'", "\""]
+  "quotes": ["'", "\""],
+  "hasTags": true
 }

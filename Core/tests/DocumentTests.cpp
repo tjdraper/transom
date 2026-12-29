@@ -178,7 +178,7 @@ void testLineEndings() {
     check(windows.document->lineEnding() == LineEnding::CrLf, "Windows line endings are noticed");
     windows.view->setSelection({3}, {3});
     windows.view->insertNewline();
-    windows.view->paste("a\nb\r\nc\rd");
+    windows.view->paste("a\nb\r\nc\rd", false);
     check(windows.document->string() == "one\r\na\r\nb\r\nc\r\nd\r\ntwo\r\n", "what's typed and pasted uses them");
 
     const Opened mixed = documentWith("one\r\ntwo\nthree\r\nfour\n");

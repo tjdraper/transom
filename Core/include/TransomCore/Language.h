@@ -21,6 +21,8 @@ public:
     static Language at(std::int32_t index);
     // Plain text when there's none.
     static Language withId(const std::string& id);
+    // Plain text for a parser that only reads parts of other languages.
+    static Language withGrammar(std::int32_t grammar);
 
     [[nodiscard]] bool isPlainText() const { return index_ < 0; }
     // As people see it, and empty for plain text.

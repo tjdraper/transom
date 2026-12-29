@@ -118,6 +118,21 @@ void DocumentView::setSelection(ByteOffset anchor, ByteOffset head) {
     primary_ = 0;
 }
 
+void DocumentView::selectSpans(const std::vector<SelectionSpan>& spans) {
+    commitMarkedText();
+    if (spans.empty()) {
+        return;
+    }
+    selections_.clear();
+    for (const SelectionSpan& span : spans) {
+        selections_.push_back({.anchor = std::clamp(span.anchor, ByteOffset{0}, rope().endOffset()),
+                               .head = std::clamp(span.head, ByteOffset{0}, rope().endOffset()),
+                               .goalX = {}});
+    }
+    primary_ = selectionCount() - 1;
+    normalizeSelections();
+}
+
 void DocumentView::addCursor(ByteOffset offset) {
     commitMarkedText();
     const auto existing = std::ranges::find(selections_, Selection{.anchor = offset, .head = offset, .goalX = {}});
@@ -127,21 +142,6 @@ void DocumentView::addCursor(ByteOffset offset) {
         return;
     }
     selections_.push_back({.anchor = offset, .head = offset, .goalX = {}});
-    primary_ = selectionCount() - 1;
-    normalizeSelections();
-}
-
-void DocumentView::addCursorOnNextRow(bool isAbove) {
-    commitMarkedText();
-    const Selection& edge = isAbove ? selections_.front() : selections_.back();
-    const RowPosition from = position(edge.head);
-    const double x = edge.goalX.value_or(from.x);
-    const std::int64_t row = from.row + (isAbove ? -1 : 1);
-    if (row < 0 || row >= rowCount()) {
-        return;
-    }
-    const ByteOffset offset = offsetAt(row, x);
-    selections_.push_back({.anchor = offset, .head = offset, .goalX = x});
     primary_ = selectionCount() - 1;
     normalizeSelections();
 }
@@ -228,6 +228,10 @@ void DocumentView::move(Motion motion, bool isExtending) {
         moveByRows(motion == Motion::Up ? -1 : 1, isExtending);
         return;
     }
+    if (selectsColumns_ && isExtending) {
+        extendColumns(motion, 0);
+        return;
+    }
     const bool isHorizontal = motion == Motion::Left || motion == Motion::Right;
     const bool isForward = motion == Motion::Right || motion == Motion::WordRight || motion == Motion::RowEnd ||
                            motion == Motion::DocumentEnd;
@@ -248,6 +252,10 @@ void DocumentView::move(Motion motion, bool isExtending) {
 
 void DocumentView::moveByRows(std::int64_t rows, bool isExtending) {
     commitMarkedText();
+    if (selectsColumns_ && isExtending) {
+        extendColumns(Motion::Down, rows);
+        return;
+    }
     for (Selection& selection : selections_) {
         const RowPosition from = position(selection.head);
         const double x = selection.goalX.value_or(from.x);

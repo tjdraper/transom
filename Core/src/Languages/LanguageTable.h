@@ -26,18 +26,22 @@ struct Pair {
 struct LanguageInfo {
     std::string_view id;
     std::string_view name;
-    // Its place in `grammarSources()`.
-    std::int32_t grammar = 0;
     std::span<const std::string_view> extensions;
     std::span<const std::string_view> fileNames;
     std::span<const std::string_view> interpreters;
     std::span<const std::string_view> aliases;
     std::string_view lineComment;
+    std::string_view statementEnd;
     Pair blockComment;
     std::span<const Pair> brackets;
     std::span<const std::string_view> quotes;
     std::span<const std::string_view> indentAfter;
+    std::span<const std::string_view> indentWords;
     std::span<const std::string_view> outdentWords;
+    // Its place in `grammarSources()`.
+    std::int32_t grammar = 0;
+    bool hasTags = false;
+    bool indentationMatters = false;
 };
 
 std::span<const GrammarSource> grammarSources();

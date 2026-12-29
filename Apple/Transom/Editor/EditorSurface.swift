@@ -38,6 +38,7 @@ final class EditorSurface {
     private var gutterPool = RowLayerPool()
     private var selectionLayers: [CALayer] = []
     private var caretLayers: [CALayer] = []
+    private var brackets = transom.BracketPair()
 
     init(document: transom.Document, textView: transom.DocumentView, font: EditorFont) {
         self.document = document
@@ -57,13 +58,29 @@ final class EditorSurface {
     var contentWidth: CGFloat { textLeft + textView.contentWidth() + 40 }
 
     func updateMetrics() {
+        let tabColumns = Int(document.indentation().tabColumns)
+        if font.tabColumns != tabColumns {
+            font = EditorFont(size: font.size, tabColumns: tabColumns)
+        }
         let digits = max(String(document.lines()).count, 3)
         gutterWidth = CGFloat(digits) * font.cellWidth + 26
         var metrics = transom.LayoutMetrics()
         metrics.cellWidth = font.cellWidth
         metrics.wideWidth = font.wideWidth
-        metrics.tabColumns = Int32(EditorFont.tabColumns)
+        metrics.tabColumns = Int32(font.tabColumns)
         textView.setLayoutMetrics(metrics)
+    }
+
+    /// Looks for the bracket that belongs with the one by the cursor. That can take longer than drawing, so
+    /// scrolling goes on with what was found.
+    func updateBrackets() {
+        brackets = showsCarets && textView.selectionCount() == 1 ? textView.bracketsAtCursor() : transom.BracketPair()
+    }
+
+    /// The place in the text's rows that a point is in, also past the end of a line.
+    func rowPosition(at point: CGPoint) -> transom.RowPosition {
+        let row = Int64((topRow + Double(point.y / font.rowHeight)).rounded(.down))
+        return transom.RowPosition(row: row, x: Double(max(point.x - textLeft + scrollX, 0)))
     }
 
     /// Draws the viewport from `topRow`, and returns the top row it settled on.
@@ -155,6 +172,16 @@ final class EditorSurface {
     private func layoutSelections() {
         var usedRects = 0
         var usedCarets = 0
+        if brackets.isFound {
+            for place in [brackets.first, brackets.second] {
+                for rect in rects(from: place, to: transom.ByteOffset(value: place.value + 1)) {
+                    let layer = reuse(&selectionLayers, at: usedRects, in: selectionContainer)
+                    usedRects += 1
+                    layer.backgroundColor = theme.bracket
+                    layer.frame = rect.offsetBy(dx: -gutterWidth, dy: 0)
+                }
+            }
+        }
         for index in 0..<textView.selectionCount() {
             let selection = textView.selection(index)
             for rect in rects(from: min(selection.anchor, selection.head), to: max(selection.anchor, selection.head)) {
@@ -176,11 +203,18 @@ final class EditorSurface {
         }
         if textView.hasMarkedText() {
             let marked = textView.markedRange()
-            for rect in rects(from: marked.start, to: marked.end) {
-                let layer = reuse(&selectionLayers, at: usedRects, in: selectionContainer)
-                usedRects += 1
-                layer.backgroundColor = theme.text
-                layer.frame = CGRect(x: rect.minX - gutterWidth, y: rect.maxY - 2, width: rect.width, height: 1)
+            // The clause that's being converted has a thicker line, as elsewhere in macOS.
+            let clause = textView.primarySelection()
+            let lines = [(marked.start, marked.end, 1.0), (clause.anchor, clause.head, 2.0)]
+            for (start, end, height) in lines {
+                for rect in rects(from: start, to: end) {
+                    let layer = reuse(&selectionLayers, at: usedRects, in: selectionContainer)
+                    usedRects += 1
+                    layer.backgroundColor = theme.text
+                    layer.frame = CGRect(
+                        x: rect.minX - gutterWidth, y: rect.maxY - 1 - height, width: rect.width, height: height
+                    )
+                }
             }
         }
         hide(selectionLayers, from: usedRects)

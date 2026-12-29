@@ -53,6 +53,48 @@ func isInside(folder, path string) bool {
 		(len(path) == len(folder) || path[len(folder)] == '/')
 }
 
+// GuardedFolder is the folder macOS asks about that opening path goes into, or empty.
+func (a *Access) GuardedFolder(path string) string {
+	if !a.IsMac {
+		return ""
+	}
+	found, _ := guardOf(a.Home, path)
+	return found.folder
+}
+
+// AsksMore reports whether opening path could make macOS ask about a folder that opening reached
+// wouldn't.
+func (a *Access) AsksMore(path, reached string) bool {
+	if !a.IsMac {
+		return false
+	}
+	allowed := a.guardsOf(reached)
+	for folder := range a.guardsOf(path) {
+		if !allowed[folder] {
+			return true
+		}
+	}
+	return false
+}
+
+// guardsOf are the guarded folders that path is in by its name, and by where its links lead, even if
+// it isn't there.
+func (a *Access) guardsOf(path string) map[string]bool {
+	found := map[string]bool{}
+	missing, there := "", filepath.Clean(path)
+	resolved, err := filepath.EvalSymlinks(there)
+	for err != nil && there != filepath.Dir(there) {
+		missing, there = filepath.Join(filepath.Base(there), missing), filepath.Dir(there)
+		resolved, err = filepath.EvalSymlinks(there)
+	}
+	for _, name := range []string{path, filepath.Join(resolved, missing)} {
+		if guarded, ok := guardNamed(a.Home, name); ok {
+			found[strings.ToLower(guarded.folder)] = true
+		}
+	}
+	return found
+}
+
 // IsGuard reports whether path is itself a folder macOS asks about, so opening it could wait where
 // opening the folder it's in didn't. The path must have no links.
 func (a *Access) IsGuard(path string) bool {

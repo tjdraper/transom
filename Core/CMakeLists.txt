@@ -16,9 +16,16 @@ add_subdirectory(../Grammars Grammars)
 add_library(TransomCore STATIC
     src/Characters.cpp
     src/Document.cpp
+    src/DocumentViewComments.cpp
     src/DocumentViewEditing.cpp
     src/DocumentViewLayout.cpp
+    src/DocumentViewLines.cpp
+    src/DocumentViewOccurrences.cpp
     src/DocumentViewSelections.cpp
+    src/DocumentViewTyping.cpp
+    src/EditorConfig.cpp
+    src/Editing/Indenter.cpp
+    src/Editing/Surroundings.cpp
     src/Highlighting/Grammar.cpp
     src/Highlighting/Highlighter.cpp
     src/Highlighting/ParseJob.cpp
@@ -32,10 +39,11 @@ add_library(TransomCore STATIC
 )
 target_include_directories(TransomCore PUBLIC include)
 target_link_libraries(TransomCore PUBLIC Threads::Threads PRIVATE TransomGrammars)
+target_include_directories(TransomCore PRIVATE src)
 transom_strict(TransomCore)
 
 enable_testing()
-add_executable(CoreTests tests/Checks.cpp tests/CoreTests.cpp tests/DocumentTests.cpp tests/HighlightingTests.cpp tests/Samples/SampleChecks.cpp)
+add_executable(CoreTests tests/Checks.cpp tests/CoreTests.cpp tests/DocumentTests.cpp tests/EditingTests.cpp tests/EditorConfigTests.cpp tests/HighlightingTests.cpp tests/Samples/SampleChecks.cpp)
 target_include_directories(CoreTests PRIVATE tests/Samples/include)
 target_link_libraries(CoreTests PRIVATE TransomCore TransomGrammars)
 transom_strict(CoreTests)

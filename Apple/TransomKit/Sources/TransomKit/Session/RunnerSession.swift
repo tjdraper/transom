@@ -99,6 +99,11 @@ public final class RunnerSession {
     /// Saves documents once everything typed in them has been answered. One that can't be saved is
     /// left out, which its `state` or `refusal` explains, and a lost connection forgets the rest.
     public func save(_ saved: [OpenDocument]) {
+        save(saved.map { ($0, nil) })
+    }
+
+    /// The same, each in an encoding when it has one, whatever its file has now.
+    func save(_ saved: [(document: OpenDocument, encoding: String?)]) {
         saves.add(saved)
     }
 
@@ -256,6 +261,9 @@ public final class RunnerSession {
             }
         }
         documents.removeAll { $0.isClosed }
+        if let document = try saves.nextToEncode(), let due = try document.next(canClose: canClose) {
+            return try send(due.method, params: due.params, awaiting: .document(document, due.request))
+        }
         guard let save = saves.next() else {
             return nil
         }

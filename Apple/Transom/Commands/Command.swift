@@ -5,7 +5,7 @@ import AppKit
 /// `Command.all`.
 struct Command {
     enum Place: CaseIterable {
-        case app, file, edit, view, navigate, window, help
+        case app, file, edit, selection, view, navigate, code, window, help
     }
 
     enum Submenu: Hashable {
@@ -16,13 +16,23 @@ struct Command {
         case fileTree, editor, fileTab
     }
 
-    struct Shortcut {
+    struct Shortcut: Equatable {
         let key: String
         let modifiers: NSEvent.ModifierFlags
 
         init(_ key: String, _ modifiers: NSEvent.ModifierFlags = .command) {
             self.key = key
             self.modifiers = modifiers
+        }
+
+        /// By the key itself, whatever Shift or Option would make it type.
+        func matches(_ event: NSEvent) -> Bool {
+            guard event.modifierFlags.intersection([.command, .option, .shift, .control]) == modifiers else {
+                return false
+            }
+            // What a menu calls Delete isn't what the key sends.
+            let typed = [event.characters(byApplyingModifiers: []), event.charactersIgnoringModifiers]
+            return typed.contains { $0?.replacingOccurrences(of: "\u{7F}", with: "\u{8}").lowercased() == key }
         }
     }
 

@@ -33,6 +33,7 @@ var handlers = map[string]handler{
 	"files/delete":        changing(deleteFiles),
 	"files/read":          handled(readFile),
 	"git/committed":       handled(readCommitted),
+	"editorConfig/read":   handled(readEditorConfig),
 	"search/files":        handled(searchFiles),
 	"search/text":         handled(searchText),
 	"question/answer":     handled(answerQuestion),
@@ -161,4 +162,8 @@ func readFile(ctx context.Context, client *connection, asked *protocol.ReadFile)
 
 func readCommitted(ctx context.Context, client *connection, asked *protocol.Path) (protocol.CommittedText, *protocol.Error) {
 	return client.watching.readCommitted(ctx, asked.Path)
+}
+
+func readEditorConfig(ctx context.Context, client *connection, asked *protocol.Path) (protocol.EditorConfigFiles, *protocol.Error) {
+	return client.watching.readEditorConfig(ctx, asked.Path)
 }

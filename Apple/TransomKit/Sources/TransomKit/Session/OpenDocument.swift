@@ -58,6 +58,8 @@ public final class OpenDocument {
     var unread: [ArrivingText] = []
     var upload: Upload?
     var choice: Choice?
+    // Until the runner has answered the last choice.
+    var isChoosing = false
     var isClosing = false
     // True once the runner has been asked to stop sending changes.
     var isLeaving = false
@@ -138,6 +140,7 @@ public final class OpenDocument {
     // Whether the text on screen is the newest the client has been told of.
     var isSettled: Bool {
         !isScreenAhead && step == .follow && isLoaded && waiting == nil && typed.isEmpty && !isBehind && reading == nil
+            && !isChoosing
     }
 
     var isScreenAhead: Bool {
@@ -158,6 +161,7 @@ public final class OpenDocument {
         unread = []
         upload = nil
         choice = nil
+        isChoosing = false
         refusal = nil
         if waiting?.changes.isEmpty == true {
             waiting = nil
@@ -165,10 +169,11 @@ public final class OpenDocument {
     }
 
     private func choose(_ method: String, _ params: some Encodable) throws {
-        guard isSettled, choice == nil else {
+        guard isSettled else {
             throw DocumentNotReady()
         }
         refusal = nil
         choice = Choice(method: method, params: try JSONValue(encoding: params))
+        isChoosing = true
     }
 }

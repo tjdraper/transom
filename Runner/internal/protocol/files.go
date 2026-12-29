@@ -136,3 +136,14 @@ type CommittedText struct {
 	State string  `json:"state"`
 	Text  *string `json:"text,omitempty"`
 }
+
+// EditorConfigFile is one .editorconfig, which the client parses.
+type EditorConfigFile struct {
+	Path string `json:"path"`
+	Text string `json:"text"`
+}
+
+// EditorConfigFiles are those that apply to a file, nearest first.
+type EditorConfigFiles struct {
+	Files []EditorConfigFile `json:"files"`
+}

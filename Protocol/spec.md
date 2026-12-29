@@ -160,6 +160,16 @@ The folder picker for adding a project uses the same request, without `follow`.
 
 **Bytes,** for images and other files that aren't text: `files/read`, with `path`, `offset`, and `length` of at most 1 MiB, answers with `data`, the file's `size`, and its `revision`. Later requests give that `revision`, and get `outOfDate` if the file has changed since.
 
+**EditorConfig.** `editorConfig/read`, with the `path` of a file, which needn't exist, answers with `files`: the `.editorconfig` in the file's folder and in each folder above it, up to the file system's root, nearest first. The client parses them.
+
+```json
+{"files": [{"path": "/home/sam/shop/.editorconfig", "text": "root = true\n"}]}
+```
+
+- **Some are left out,** without a refusal: ones that are missing, can't be read, aren't ordinary files, aren't text, or are over 256 KiB. When together they're over 2 MiB, the ones that don't fit are left out too.
+- **On a Mac,** one is also left out when reading it could make macOS ask about a folder that the file itself isn't in, such as a link into Documents.
+- **`editorConfig/changed`,** with `projectId`, comes when the text of one appears, changes, or goes, in a folder between an asked file's folder and the project's root, both included. The client asks again. It comes only for files asked about in a project the connection has open. Folders above the project's root aren't watched. After reconnecting, the client asks again too.
+
 ## 9. Open documents
 
 The runner holds one document for each open file. Every connection that opens the file shares it. Its **text** is Unicode, and everything counts it in **bytes of UTF-8**, whatever the file's own encoding is. An offset is never inside a code point. A line ends with `\n`, so a text has one more line than it has of those.
@@ -549,6 +559,7 @@ Names, keys, and paths in fixtures are made up.
 | `documents/save`, `documents/listUnsaved`, `documents/changeTogether`, `documents/undoTogether` | |
 | `search/files`, `search/text` | |
 | `git/committed` | |
+| `editorConfig/read` | |
 | `question/answer` | P |
 | `open/request`, `open/take` | L |
 
@@ -563,6 +574,7 @@ Names, keys, and paths in fixtures are made up.
 | `documents/unsaved` | Runner |
 | `search/found` | Runner |
 | `git/changed` | Runner |
+| `editorConfig/changed` | Runner |
 | `question/asked`, `question/closed` | Runner |
 | `open/requested` | Runner |
 

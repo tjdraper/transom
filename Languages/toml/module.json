@@ -5,5 +5,5 @@
   "grammar": "toml",
   "lineComment": "#",
   "brackets": [["[", "]"], ["{", "}"]],
-  "quotes": ["\"", "'"]
+  "quotes": ["\"", "'", "\"\"\"", "'''"]
 }

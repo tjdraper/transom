@@ -94,7 +94,7 @@ void Document::readFormat() {
     lineEnding_ = windowsEndings * 2 > std::min(lines, text_.lineCount() - 1) ? LineEnding::CrLf : LineEnding::Lf;
     const auto* const commonest = std::ranges::max_element(steps);
     if (tabbed > *commonest) {
-        indentation_ = {.usesTabs = true, .columns = kDefaultColumns};
+        indentation_ = {.usesTabs = true};
     } else if (*commonest > 0) {
         indentation_ = {.usesTabs = false, .columns = static_cast<int>(std::distance(steps.cbegin(), commonest))};
     } else {
@@ -117,6 +117,70 @@ void Document::convertLineEndings(LineEnding ending) {
                             .keepsLines = true};
     editKeepingLines({.start = {0}, .end = text_.endOffset()}, transaction.changes.front().inserted);
     record(std::move(transaction));
+}
+
+void Document::prepareToSave(const SaveRules& rules) {
+    commitMarkedText();
+    if (rules.convertsLineEndings) {
+        convertLineEndings(rules.lineEnding);
+    }
+    Transaction transaction{
+        .changes = {}, .selectionsBefore = {}, .selectionsAfter = {}, .kind = EditKind::Tidying, .keepsLines = false};
+    const auto change = [&](ByteRange range, const Rope& inserted) {
+        transaction.changes.push_back({.start = range.start, .removed = text_.slice(range), .inserted = inserted});
+        edit(range, inserted, nullptr);
+    };
+    if (rules.trimsLineEnds) {
+        std::int64_t removed = 0;
+        std::vector<ByteRange> found = trailingSpaces();
+        std::erase_if(found, [&](const ByteRange& spaces) { return isInString(spaces.start); });
+        for (const ByteRange& spaces : found) {
+            change({.start = spaces.start - removed, .end = spaces.end - removed}, {});
+            removed += spaces.length();
+        }
+    }
+    const ByteOffset end = text_.endOffset();
+    if (rules.endsWithNewline && end > ByteOffset{0} && characterBefore(text_, end).character != '\n') {
+        change({.start = end, .end = end}, Rope::fromText(std::string(lineBreak(lineEnding_))));
+    }
+    settleViews();
+    if (!transaction.changes.empty()) {
+        record(std::move(transaction));
+    }
+}
+
+// A string that goes on below ends its line with whatever it holds there, which is part of its value.
+bool Document::isInString(ByteOffset offset) {
+    const LineIndex line = lineOf(offset);
+    const std::int64_t byte = offset - startOf(line);
+    const std::vector<StyleSpan> spans = styles(line);
+    return std::ranges::any_of(spans, [&](const StyleSpan& span) {
+        const bool isString = span.style == StyleId::String || span.style == StyleId::Escape;
+        return isString && span.start <= byte && byte < span.start + span.length;
+    });
+}
+
+std::vector<ByteRange> Document::trailingSpaces() const {
+    std::vector<ByteRange> found;
+    std::optional<ByteOffset> start;
+    for (ByteOffset offset{0}; offset < text_.endOffset();) {
+        const std::string_view chunk = text_.chunk(offset).text;
+        for (const char character : chunk) {
+            if (character == ' ' || character == '\t') {
+                start = start.value_or(offset);
+            } else if (character != '\r' && character != '\n') {
+                start.reset();
+            } else if (start) {
+                found.push_back({.start = *start, .end = offset});
+                start.reset();
+            }
+            offset = offset + 1;
+        }
+    }
+    if (start) {
+        found.push_back({.start = *start, .end = text_.endOffset()});
+    }
+    return found;
 }
 
 bool Document::isTooLargeToHighlight() const {
@@ -170,6 +234,38 @@ std::vector<StyleSpan> Document::preparedStyles(LineIndex line) const {
 std::vector<StyleSpan> Document::styles(LineIndex line) {
     prepareStyles(line, line + 1);
     return preparedStyles(line);
+}
+
+Language Document::languageAt(ByteOffset offset) {
+    if (!highlighter_) {
+        return language_;
+    }
+    prepareStyles(lineOf(offset), lineOf(offset) + 1);
+    // One such as a regular expression's has no language of its own, so the one around it counts.
+    for (const std::int32_t grammar : highlighter_->tree().grammarsAt(offset) | std::views::reverse) {
+        const Language found = Language::withGrammar(grammar);
+        if (!found.isPlainText()) {
+            return found;
+        }
+    }
+    return language_;
+}
+
+std::optional<ByteOffset> Document::matchingBracket(ByteOffset offset) {
+    if (!highlighter_ || offset >= text_.endOffset()) {
+        return std::nullopt;
+    }
+    prepareStyles(lineOf(offset), lineOf(offset) + 1);
+    const SyntaxTree* tree = highlighter_->currentTree();
+    return tree == nullptr ? std::nullopt : tree->matchingBracket(text_, offset);
+}
+
+bool Document::isBetweenJsxTags(ByteOffset offset) {
+    if (!highlighter_) {
+        return false;
+    }
+    prepareStyles(lineOf(offset), lineOf(offset) + 1);
+    return highlighter_->tree().isBetweenJsxTags(offset);
 }
 
 std::optional<LineIndex> Document::foldEnd(LineIndex line) {
@@ -305,8 +401,18 @@ void Document::replaceFromElsewhere(const std::string& text) {
 
 void Document::record(Transaction transaction) {
     redo_.clear();
-    const bool continues = !undo_.empty() && transaction.kind != EditKind::Other &&
-                           undo_.back().kind == transaction.kind &&
+    const bool isJoining = transaction.kind == EditKind::Following || transaction.kind == EditKind::Tidying;
+    if (isJoining && !undo_.empty()) {
+        Transaction& previous = undo_.back();
+        std::ranges::move(transaction.changes, std::back_inserter(previous.changes));
+        previous.selectionsAfter = std::move(transaction.selectionsAfter);
+        if (transaction.kind == EditKind::Tidying) {
+            previous.kind = EditKind::Other;
+        }
+        return;
+    }
+    const bool isRun = transaction.kind == EditKind::Typing || transaction.kind == EditKind::Deleting;
+    const bool continues = isRun && !undo_.empty() && undo_.back().kind == transaction.kind &&
                            undo_.back().selectionsAfter == transaction.selectionsBefore;
     if (!continues) {
         undo_.push_back(std::move(transaction));
@@ -316,9 +422,8 @@ void Document::record(Transaction transaction) {
     previous.selectionsAfter = std::move(transaction.selectionsAfter);
     Change& last = previous.changes.back();
     const Change& added = transaction.changes.front();
-    const bool extendsLast = previous.changes.size() == 1 && transaction.changes.size() == 1 &&
-                             transaction.kind == EditKind::Typing && added.removed.byteCount() == 0 &&
-                             added.start == last.start + last.inserted.byteCount();
+    const bool extendsLast = transaction.changes.size() == 1 && transaction.kind == EditKind::Typing &&
+                             added.removed.byteCount() == 0 && added.start == last.start + last.inserted.byteCount();
     if (extendsLast) {
         last.inserted = last.inserted.replacing({.start = last.inserted.endOffset(), .end = last.inserted.endOffset()},
                                                 added.inserted);

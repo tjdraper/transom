@@ -200,12 +200,31 @@ struct RunnerClientTests {
 
         // Act
         try screen.type("x")
-        await client.save([screen.link])
+        await client.save([DocumentToSave(screen.link)])
 
         // Assert
         try await waitUntil("it says why") { screen.link.status.saveRefusal?.code == .writeFailed }
         #expect(runner.text == "x#")
         #expect(runner.saves == 1)
+        await client.stop()
+    }
+
+    @Test func aFileIsGivenItsEncodingBeforeItsSaved() async throws {
+        // Arrange
+        let runner = FakeRunner(text: "#")
+        let client = await client(of: runner)
+        let screen = try await openScreen(client)
+
+        // Act
+        try screen.type("x")
+        await client.save([DocumentToSave(screen.link, encoding: "latin-1")])
+        try await waitUntil("it's saved") { runner.saves == 1 }
+        await client.save([DocumentToSave(screen.link, encoding: "latin-1")])
+        try await waitUntil("it's saved again") { runner.saves == 2 }
+
+        // Assert. It already has the encoding the second time.
+        let sent = runner.methods.filter { ["document/edit", "document/setEncoding", "documents/save"].contains($0) }
+        #expect(sent == ["document/edit", "document/setEncoding", "documents/save", "documents/save"])
         await client.stop()
     }
 

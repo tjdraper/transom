@@ -115,7 +115,7 @@ final class StatusBar: NSView {
         set(.runner, runner.isThisMac ? nil : runner.name, symbol: "desktopcomputer")
 
         let count = unsaved.count
-        set(.unsaved, count == 0 ? nil : String(localized: "\(count) unsaved"), symbol: "circle.fill")
+        set(.unsaved, count == 0 ? nil : String(localized: "\(count) unsaved"), symbol: StatusBarButton.unsavedSymbol)
     }
 
     private var unsaved: [String] {
@@ -224,6 +224,8 @@ final class StatusBar: NSView {
 
 /// One item of the status bar, which takes no room when it has nothing to say.
 private final class StatusBarButton: NSButton {
+    static let unsavedSymbol = "circle.fill"
+
     private let onClick: (NSButton) -> Void
     private var shown: String?
 
@@ -257,6 +259,10 @@ private final class StatusBarButton: NSButton {
         title = text ?? ""
         setAccessibilityLabel(text)
         image = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
+        if symbol == Self.unsavedSymbol {
+            // The same as the dot in an unsaved file's tab.
+            image = image?.withSymbolConfiguration(NSImage.SymbolConfiguration(paletteColors: [.systemOrange]))
+        }
     }
 
     @objc private func clicked() {

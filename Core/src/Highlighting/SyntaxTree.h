@@ -55,6 +55,13 @@ public:
     // Those that start in `range`, by line, with one for each line.
     [[nodiscard]] std::vector<Fold> folds(const Rope& text, ByteRange range) const;
 
+    // The grammars that read the character at `offset`, from the file's own to the innermost.
+    [[nodiscard]] std::vector<std::int32_t> grammarsAt(ByteOffset offset) const;
+    // The bracket that belongs with the one at `offset`. Nothing when there's none, or when the tree can't tell.
+    [[nodiscard]] std::optional<ByteOffset> matchingBracket(const Rope& text, ByteOffset offset) const;
+    // Whether what starts at `offset` is between the tags of a JSX element, where a comment needs braces.
+    [[nodiscard]] bool isBetweenJsxTags(ByteOffset offset) const;
+
     // The names of the grammars that couldn't read some of what they were given, for the tests.
     [[nodiscard]] std::vector<std::string> grammarsWithErrors() const;
 
@@ -63,6 +70,12 @@ private:
     struct Injection;
     class Updater;
     class Painter;
+    struct Reading {
+        const Layer* layer = nullptr;
+        ByteOffset start;
+    };
+    // The layers that read the character at `offset`, from the root inwards.
+    [[nodiscard]] std::vector<Reading> readings(ByteOffset offset) const;
 
     std::unique_ptr<Layer> root_;
     std::vector<ByteRange> changed_;

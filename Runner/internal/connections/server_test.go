@@ -17,6 +17,7 @@ import (
 	"github.com/tjdraper/transom/Runner/internal/access"
 	"github.com/tjdraper/transom/Runner/internal/devices"
 	"github.com/tjdraper/transom/Runner/internal/documents"
+	"github.com/tjdraper/transom/Runner/internal/editorconfig"
 	"github.com/tjdraper/transom/Runner/internal/files"
 	"github.com/tjdraper/transom/Runner/internal/finding"
 	"github.com/tjdraper/transom/Runner/internal/folders"
@@ -111,7 +112,8 @@ func startIn(t *testing.T, folder string, change func(*Server)) runningServer {
 		Presence: madeUpPresence{}, Network: network, Devices: paired, Projects: kept, Folders: folders.NewLister(reached, rules), Files: files.New(reached),
 		Commits: &lastcommit.Reader{Access: reached, User: user, Rules: rules}, Watcher: watcher, Log: log, Documents: open,
 		Names: finding.New(reached, rules, log), Texts: &textsearch.Searcher{Access: reached, Rules: rules, Documents: open},
-		Questions: questions.NewBoard(log),
+		EditorConfig: &editorconfig.Reader{Access: reached},
+		Questions:    questions.NewBoard(log),
 	})
 	if err != nil {
 		t.Fatal(err)

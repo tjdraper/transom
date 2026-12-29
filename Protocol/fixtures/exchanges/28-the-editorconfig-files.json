@@ -1,0 +1,15 @@
+{
+  "description": "The .editorconfig files that apply to a file are read, and read again when one changes.",
+  "connections": {
+    "mac": {"transport": "local", "client": {"kind": "app", "version": "1.0", "platform": "macOS"}, "interactive": true}
+  },
+  "steps": [
+    {"on": "mac", "client": {"id": 1, "method": "hello", "params": {"protocol": {"version": 1, "oldest": 1}, "features": [], "client": {"kind": "app", "version": "1.0", "platform": "macOS"}, "interactive": true}}},
+    {"on": "mac", "runner": {"id": 1, "result": {"protocol": {"version": 1, "oldest": 1}, "features": [], "signedIn": true, "runner": {"name": "Desk", "version": "1.0", "platform": "linux"}}}},
+    {"on": "mac", "client": {"id": 2, "method": "editorConfig/read", "params": {"path": "/home/sam/shop/src/cart.php"}}},
+    {"on": "mac", "runner": {"id": 2, "result": {"files": [{"path": "/home/sam/shop/src/.editorconfig", "text": "[*.php]\nindent_size = 4\n"}, {"path": "/home/sam/shop/.editorconfig", "text": "root = true\n\n[*]\nindent_style = space\n"}]}}},
+    {"on": "mac", "runner": {"method": "editorConfig/changed", "params": {"projectId": "p_1"}}},
+    {"on": "mac", "client": {"id": 3, "method": "editorConfig/read", "params": {"path": "/home/sam/shop/src/cart.php"}}},
+    {"on": "mac", "runner": {"id": 3, "result": {"files": [{"path": "/home/sam/shop/.editorconfig", "text": "root = true\n\n[*]\nindent_style = tab\n"}]}}}
+  ]
+}

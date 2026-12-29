@@ -16,6 +16,7 @@ import (
 	"github.com/tjdraper/transom/Runner/internal/connections"
 	"github.com/tjdraper/transom/Runner/internal/devices"
 	"github.com/tjdraper/transom/Runner/internal/documents"
+	"github.com/tjdraper/transom/Runner/internal/editorconfig"
 	"github.com/tjdraper/transom/Runner/internal/files"
 	"github.com/tjdraper/transom/Runner/internal/finding"
 	"github.com/tjdraper/transom/Runner/internal/folders"
@@ -122,6 +123,8 @@ func Run(ctx context.Context, options Options) error {
 		Commits:  &lastcommit.Reader{Access: reached, User: user, Rules: rules},
 		Watcher:  watcher,
 		Log:      options.Log,
+
+		EditorConfig: &editorconfig.Reader{Access: reached},
 
 		Documents: open,
 		Names:     finding.New(reached, rules, options.Log),
