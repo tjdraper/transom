@@ -1,0 +1,100 @@
+| <?xml version="1.0" encoding="UTF-8" standalone="no"?>
+  ..kkk aaaaaaaosssss aaaaaaaaosssssss aaaaaaaaaaossss..
+| <?xml-stylesheet type="text/xsl" href="orders.xsl"?>
+  ..kkkkkkkkkkkkkk aaaaossssssssss aaaaossssssssssss..
+| <?xml-model href="orders.rng" type="application/xml"?>
+  ..kkkkkkkkk aaaaossssssssssss aaaaosssssssssssssssss..
+| <!-- A sample of XML, for the tests. -->
+  cccccccccccccccccccccccccccccccccccccccc
+| <!DOCTYPE catalog SYSTEM "catalog.dtd" [
+  ..kkkkkkk TTTTTTT kkkkkk sssssssssssss .
+|   <!ELEMENT catalog (order+, note?, image*)>
+    ..kkkkkkk <<<<<<< .<<<<<o. <<<<o. <<<<<o..
+|   <!ELEMENT order (line | gift)*>
+    ..kkkkkkk <<<<< .<<<< o <<<<.o.
+|   <!ELEMENT note (#PCDATA | em)*>
+    ..kkkkkkk <<<< .kkkkkkk o <<.o.
+|   <!ELEMENT image EMPTY>
+    ..kkkkkkk <<<<< kkkkk.
+|   <!ATTLIST order
+    ..kkkkkkk <<<<<
+|     id     ID                 #REQUIRED
+      aa     kk                 kkkkkkkkk
+|     status (open | shipped)   "open"
+      aaaaaa .CCCC o CCCCCCC.   ssssss
+|     memo   CDATA              #IMPLIED>
+      aaaa   kkkkk              kkkkkkkk.
+|   <!ENTITY shop "Sample Shop &amp; Sons">
+    ..kkkkkk CCCC ssssssssssssseeeeessssss.
+|   <!ENTITY % common SYSTEM "common.ent">
+    ..kkkkkk o CCCCCC kkkkkk ssssssssssss.
+|   <!NOTATION png PUBLIC "image/png">
+    ..kkkkkkkk CCC kkkkkk sssssssssss.
+|   <!ENTITY logo SYSTEM "logo.png" NDATA png>
+    ..kkkkkk CCCC kkkkkk ssssssssss kkkkk CCC.
+| ]>
+  ..
+| <catalog xmlns="https://example.com/orders" xmlns:svg="http://www.w3.org/2000/svg">
+  .<<<<<<< aaaaaossssssssssssssssssssssssssss aaaaaaaaaossssssssssssssssssssssssssss.
+|   <order id="o1042" status='shipped' xml:lang="en">
+    .<<<<< aaosssssss aaaaaaosssssssss aaaaaaaaossss.
+|     <line sku="CIRCLE-10" quantity="3">4.25</line>
+      .<<<< aaaosssssssssss aaaaaaaaosss.    ..<<<<.
+|     <line sku="SQUARE-04" quantity="1"
+      .<<<< aaaosssssssssss aaaaaaaaosss
+|           gift="true"/>
+            aaaaossssss..
+|     <gift />
+      .<<<< ..
+|   </order>
+    ..<<<<<.
+|   <note>Sold by &shop; &lt;today&gt; &#169; &#x2014; <em>fragile</em></note>
+    .<<<<.        eeeeee eeee     eeee eeeeee eeeeeeee .<<.       ..<<...<<<<.
+|   <![CDATA[if (total < 10 && count > 0) { return "<none>"; }]]>
+    ...kkkkk.                                                 ...
+|   <?render columns="2" mode="compact"?>
+    ..kkkkkk                           ..
+|   <!--
+    cccc
+|     A comment over
+  cccccccccccccccccc
+|     several lines.
+  cccccccccccccccccc
+|   -->
+  ccccc
+|   <svg:svg viewBox="0 0 24 24">
+    .<<<<<<< aaaaaaaosssssssssss.
+|     <svg:circle cx="12" cy="12" r="10"/>
+      .<<<<<<<<<< aaossss aaossss aossss..
+|   </svg:svg>
+    ..<<<<<<<.
+|   <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24">
+    .<<< aaaaaossssssssssssssssssssssssssss aaaaaossss aaaaaaossss.
+|     <style>
+      .<<<<<.
+|       .shape { fill: #36c; stroke-width: 1.5px; }
+        .TTTTT . mmmm. nnnn. mmmmmmmmmmmm. nnnnn. .
+|     </style>
+      ..<<<<<.
+|     <style><![CDATA[
+      .<<<<<....kkkkk.
+|       rect > title { display: none; }
+        <<<< o <<<<< . mmmmmmm. CCCC. .
+|     ]]></style>
+      .....<<<<<.
+|     <script type="text/javascript"><![CDATA[
+      .<<<<<< aaaaosssssssssssssssss....kkkkk.
+|       const shape = document.querySelector('.shape');
+        kkkkk vvvvv o vvvvvvvvofffffffffffff.ssssssss..
+|       shape.addEventListener('click', () => shape.remove());
+        vvvvvoffffffffffffffff.sssssss. .. oo vvvvvoffffff....
+|     ]]></script>
+      .....<<<<<<.
+|     <rect class="shape" x="2" y="2" width="20" height="20"/>
+      .<<<< aaaaaosssssss aosss aosss aaaaaossss aaaaaaossss..
+|   </svg>
+    ..<<<.
+| </catalog>
+  ..<<<<<<<.
+|
+Folds: 5-17 19-48 20-24 29-31 33-34 36-47 37-38 40-41 43-45

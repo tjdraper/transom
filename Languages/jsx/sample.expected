@@ -1,0 +1,56 @@
+| import { useState } from 'react';
+  kkkkkk . vvvvvvvv . kkkk sssssss.
+| import styled from 'styled-components';
+  kkkkkk vvvvvv kkkk sssssssssssssssssss.
+|
+| const Card = styled.div`
+  kkkkk TTTT o vvvvvvofffs
+|     padding: 4px;
+      mmmmmmm. nnn.
+|     &:hover { color: ${(props) => props.color}; }
+      <.aaaaa . mmmmm. ...ppppp. oo vvvvvommmmm.. .
+| `;
+  s.
+|
+| export function Orders({ orders, title = 'Orders', ...rest }) {
+  kkkkkk kkkkkkkk ffffff.. pppppp. ppppp o ssssssss. ooopppp .. .
+|     const [isOpen, setIsOpen] = useState(false);
+      kkkkk .vvvvvv. vvvvvvvvv. o ffffffff.kkkkk..
+|
+|     if (!orders?.length) {
+      kk .ovvvvvvoommmmmm. .
+|         return <p className="empty">None &amp; nothing</p>;
+          kkkkkk .< aaaaaaaaaosssssss.     eeeee        ..<..
+|     }
+      .
+|
+|     return (
+      kkkkkk .
+|         <>
+          ..
+|             {/* A comment */}
+              .ccccccccccccccc.
+|             <h1 data-open={isOpen} aria-label="Title">{title}</h1>
+              .<< aaaaaaaaao.vvvvvv. aaaaaaaaaaosssssss..vvvvv...<<.
+|             <Card {...rest} onClick={() => setIsOpen((open) => !open)}>
+              .TTTT .ooovvvv. aaaaaaao... oo fffffffff..pppp. oo ovvvv...
+|                 {orders.map((order) => (
+                  .vvvvvvofff..ppppp. oo .
+|                     <Orders.Row key={order.id} order={order} disabled />
+                      .TTTTTToTTT aaao.vvvvvomm. aaaaao.vvvvv. aaaaaaaa ..
+|                 ))}
+                  ...
+|                 <svg:use xlink:href="#icon" />
+                  .<<<.<<< aaaaa.aaaaosssssss ..
+|                 <input type="checkbox" checked={isOpen} />
+                  .<<<<< aaaaossssssssss aaaaaaao.vvvvvv. ..
+|             </Card>
+              ..TTTT.
+|         </>
+          ...
+|     );
+      ..
+| }
+  .
+|
+Folds: 4-6 9-28 12-13 17-26 20-25 21-22

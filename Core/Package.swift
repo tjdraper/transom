@@ -8,9 +8,11 @@ let package = Package(
     name: "Core",
     platforms: [.macOS(.v26), .iOS(.v26)],
     products: [.library(name: "TransomCore", targets: ["TransomCore"])],
+    dependencies: [.package(path: "../Grammars")],
     targets: [
         .target(
             name: "TransomCore",
+            dependencies: [.product(name: "Grammars", package: "Grammars")],
             path: ".",
             exclude: ["CMakeLists.txt", "cmake", "tests", "SwiftTests"],
             sources: ["src"],
@@ -18,15 +20,29 @@ let package = Package(
             // Optimized in Debug builds too, since typing in one would otherwise lag.
             cxxSettings: [.unsafeFlags(["-O2"] + warnings)]
         ),
+        // A library, so that the Swift tests can run it on an iPhone.
+        .target(
+            name: "SampleChecks",
+            dependencies: ["TransomCore", .product(name: "Grammars", package: "Grammars")],
+            path: "tests/Samples",
+            cxxSettings: [.unsafeFlags(warnings)]
+        ),
         .executableTarget(
             name: "CoreTests",
-            dependencies: ["TransomCore"],
+            dependencies: ["TransomCore", "SampleChecks"],
             path: "tests",
+            exclude: ["Samples", "Speed"],
+            cxxSettings: [.unsafeFlags(warnings)]
+        ),
+        .executableTarget(
+            name: "Speed",
+            dependencies: ["TransomCore"],
+            path: "tests/Speed",
             cxxSettings: [.unsafeFlags(warnings)]
         ),
         .testTarget(
             name: "SwiftTests",
-            dependencies: ["TransomCore"],
+            dependencies: ["TransomCore", "SampleChecks"],
             path: "SwiftTests",
             swiftSettings: [.interoperabilityMode(.Cxx)]
         ),

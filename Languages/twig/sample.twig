@@ -1,0 +1,73 @@
+{# A sample of Twig, for the tests. #}
+{% extends "base.html.twig" %}
+{% import "forms.html.twig" as forms %}
+{% from "macros.html.twig" import price as money, badge %}
+
+{% block title %}Orders{% endblock %}
+
+{%- macro row(order, currency = "EUR", precision = 2, open = false, tags = []) -%}
+  <tr><td>{{ order.id }}</td><td>{{ order.total|number_format(precision) }} {{ currency }}</td></tr>
+{%- endmacro -%}
+
+{% block body %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <style>
+    .order { color: #0a7bff; }
+  </style>
+</head>
+<body class="{{ theme }} wide" data-count="{{ orders|length }}">
+  {#
+     Orders, newest first.
+  #}
+  {% set total, shown = 0, 'none' %}
+  {% set options = {
+    'compact': true,
+    limit: 10,
+    (prefix ~ 'key'): null,
+    sizes: [1, 2.5, 1.5e+3],
+  } %}
+
+  <h1>{{ "Hello #{user.name|title}, you have #{orders|length} orders" }}</h1>
+  <ul>
+    {% for key, order in orders %}
+      <li id="order-{{ key }}" class="{{ loop.first ? 'first' : '' }}">
+        {{ _self.row(order, currency = 'USD') }}
+        {{ money(order.total) }} {{ forms.input('note', order.note ?? 'none') }}
+      </li>
+    {% else %}
+      <li>Nothing yet &mdash; {{ name ?: 'guest' }}</li>
+    {% endfor %}
+  </ul>
+
+  {% if user is defined and not user.blocked %}
+    <p>{{ orders|map(o => o.total * 1.2)|reduce((sum, t) => sum + t, 0) }}</p>
+  {% elseif total >= 100 or user.name starts with 'A' %}
+    <p>{{ user.address?.city }}</p>
+  {% elseif total is not divisible by(3) and id in [1, 2] %}
+    <p>{{ -total + (tax - 1) * 2 // 3 % 4 ** 2 }}</p>
+  {% else %}
+    <p>{{ name|default('it\'s')|upper|slice(0, 3) }}</p>
+  {% endif %}
+
+  {% for i in 1..5 %}{{ cycle(['odd', 'even'], i) }}{% endfor %}
+  {% include 'card.html.twig' with {title: 'Shapes', count: items|length} only %}
+  {% include 'missing.html.twig' ignore missing %}
+  {% for item in items[0].children %}
+    <a href="{{ path('order', id: item.id, _locale: 'en') }}">{{ order.customer().name|upper }}</a>
+  {% endfor %}
+  {% if items has some v => v.open %}{{ sizes[1:2]|join(', ') }}{% endif %}
+  {% embed "panel.html.twig" %}
+    {% block heading %}{{ parent() }} {{ block('title') }}{% endblock %}
+  {% endembed %}
+  {% apply upper %}circle{% endapply %}
+  {% verbatim %}{{ untouched }}{% endverbatim %}
+
+  <script>
+    const count = Number("{{ orders|length }}");
+    console.log(`Orders: ${count}`);
+  </script>
+</body>
+</html>
+{% endblock %}

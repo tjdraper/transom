@@ -1,0 +1,68 @@
+/* A sample of PostCSS, for the tests. */
+@import "tailwindcss/base";
+
+@tailwind base;
+@tailwind utilities;
+
+// Variables and a comment to the end of the line.
+$brand: #0a7bff;
+$gap: 8px;
+
+:root {
+  --gap: 1rem;
+  --shade: rgb(0 0 0 / 50%);
+}
+
+.card {
+  @apply rounded-lg font-bold hover:underline;
+  @apply w-1/2 !important;
+  padding: calc(var(--gap) * 2);
+  border: 1px solid $brand;
+
+  & .title {
+    font-size: 1.25rem; // twenty pixels
+    color: theme('colors.blue.500');
+  }
+
+  &:hover,
+  &.is-open::before {
+    transform: translateY(-2px);
+  }
+
+  &__footer + & {
+    margin-top: $gap;
+  }
+
+  .sidebar & {
+    width: theme('spacing.64');
+  }
+
+  @media (--small) {
+    display: none;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply py-2 px-4;
+    transition: opacity .2s ease-out;
+  }
+}
+
+@screen md {
+  .grid > .cell[data-wide="true"] {
+    grid-column: span 2 / span 2;
+  }
+}
+
+@media screen and (min-width: theme('screens.lg')) {
+  #checkout ~ .receipt {
+    content: "\201C paid";
+  }
+}
+
+@keyframes pulse {
+  from { opacity: 0; }
+  50% { opacity: .5; }
+  to { opacity: 1; }
+}

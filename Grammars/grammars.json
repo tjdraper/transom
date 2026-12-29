@@ -1,0 +1,383 @@
+[
+  {
+    "name": "tree-sitter",
+    "url": "https://codeload.github.com/tree-sitter/tree-sitter/tar.gz/a1e07467b9bcfffe154936c496450ef0f7c0e80a",
+    "archive": "aafd4a7b39f592a9c55fa5967050550306ea60d083ecc1bd1b20009fd37ccfa2",
+    "sources": [
+      "lib/src/lib.c"
+    ],
+    "headers": [
+      "lib/include/tree_sitter/api.h"
+    ],
+    "search": [
+      "lib/include",
+      "lib/src"
+    ]
+  },
+  {
+    "name": "bash",
+    "url": "https://github.com/tree-sitter/tree-sitter-bash/releases/download/v0.25.1/tree-sitter-bash.tar.gz",
+    "archive": "bd0d72814c6512de190439ce6562635c69ce27fa8bc59eaf381d44263579df36",
+    "symbols": [
+      "bash"
+    ],
+    "sources": [
+      "src/parser.c",
+      "src/scanner.c"
+    ]
+  },
+  {
+    "name": "c",
+    "url": "https://github.com/tree-sitter/tree-sitter-c/releases/download/v0.24.2/tree-sitter-c.tar.gz",
+    "archive": "f3a2cdfbca39c79f60baf2ef62b42084c609782c76485de457ba36ff65d51baf",
+    "symbols": [
+      "c"
+    ],
+    "sources": [
+      "src/parser.c"
+    ]
+  },
+  {
+    "name": "cmake",
+    "url": "https://codeload.github.com/uyha/tree-sitter-cmake/tar.gz/5e38efc070e1c18c494b372cbca3472fc2595d7c",
+    "archive": "71be98112021ca520c53f2bbcbfcb1ecdb3d81889a9499495e430b6a34c72e5e",
+    "symbols": [
+      "cmake"
+    ],
+    "sources": [
+      "src/parser.c",
+      "src/scanner.c"
+    ]
+  },
+  {
+    "name": "cpp",
+    "url": "https://codeload.github.com/tree-sitter/tree-sitter-cpp/tar.gz/70095df84e82f9d022ed884aaf6d002dca0cc11d",
+    "archive": "d1e4104a5b93402e728c551a3c04014b3d3a6639dbf9920d22c9439c71da3fec",
+    "symbols": [
+      "cpp"
+    ],
+    "sources": [
+      "src/parser.c",
+      "src/scanner.c"
+    ]
+  },
+  {
+    "name": "css",
+    "url": "https://codeload.github.com/grammar-grove/tree-sitter-css/tar.gz/de412d6a528ea8f63b7059fbdf8bdb6940f62ce8",
+    "archive": "0acabdc38ba405e370fb3a758ea43be9fe0311cd2fc4ca4b1194f8d394e81936",
+    "symbols": [
+      "css"
+    ],
+    "sources": [
+      "src/parser.c",
+      "src/scanner.c"
+    ]
+  },
+  {
+    "name": "dockerfile",
+    "url": "https://codeload.github.com/grammar-grove/tree-sitter-dockerfile/tar.gz/b117152d96ee827e20f2491d99e4b3aa28190c6d",
+    "archive": "c8507bd6bba6fedb3b486230ac05a6a413339e9ff32c4b1597606cff008e7502",
+    "symbols": [
+      "dockerfile"
+    ],
+    "sources": [
+      "src/parser.c",
+      "src/scanner.c"
+    ]
+  },
+  {
+    "name": "dotenv",
+    "url": "https://github.com/pnx/tree-sitter-dotenv/releases/download/v1.1.4/tree-sitter-dotenv.tar.gz",
+    "archive": "1286d9cb1facca2b549b84867e511db8b0e71edf00d44db79fa106f0f582eba9",
+    "symbols": [
+      "dotenv"
+    ],
+    "sources": [
+      "src/parser.c",
+      "src/scanner.c"
+    ]
+  },
+  {
+    "name": "fish",
+    "url": "https://codeload.github.com/ram02z/tree-sitter-fish/tar.gz/b7f1d682941e0c62dfcd6bf9ef481638351bab16",
+    "archive": "74f7888b79069882065c3c446a184cd845f804f122eec4db43c0d7ce36b12059",
+    "symbols": [
+      "fish"
+    ],
+    "sources": [
+      "src/parser.c",
+      "src/scanner.c"
+    ],
+    "search": [
+      "src"
+    ]
+  },
+  {
+    "name": "go",
+    "url": "https://github.com/tree-sitter/tree-sitter-go/releases/download/v0.25.0/tree-sitter-go.tar.gz",
+    "archive": "ac412018d59f7cd5bb72fbde557e9ebf9fdfac12c5853f2bb03669f980a953bb",
+    "symbols": [
+      "go"
+    ],
+    "sources": [
+      "src/parser.c"
+    ]
+  },
+  {
+    "name": "html",
+    "url": "https://codeload.github.com/tree-sitter/tree-sitter-html/tar.gz/73a3947324f6efddf9e17c0ea58d454843590cc0",
+    "archive": "892f6b732e08bcb90918a985fdee58d6a0fd7a90326af601a2536a5d477583fa",
+    "symbols": [
+      "html"
+    ],
+    "sources": [
+      "src/parser.c",
+      "src/scanner.c"
+    ]
+  },
+  {
+    "name": "ini",
+    "url": "https://codeload.github.com/justinmk/tree-sitter-ini/tar.gz/e4018b5176132b4f3c5d6e61cea383f42288d0f5",
+    "archive": "f444e80e285393763a22931b192d4f883088c0f9c20561e8a77e2149bfc66bc9",
+    "symbols": [
+      "ini"
+    ],
+    "sources": [
+      "src/parser.c"
+    ]
+  },
+  {
+    "name": "javascript",
+    "url": "https://github.com/tree-sitter/tree-sitter-javascript/releases/download/v0.25.0/tree-sitter-javascript.tar.gz",
+    "archive": "3385229430f686c6ff6e756168d7e05a01da4c45acb7708239edc9fa9ee41514",
+    "symbols": [
+      "javascript"
+    ],
+    "sources": [
+      "src/parser.c",
+      "src/scanner.c"
+    ]
+  },
+  {
+    "name": "json",
+    "url": "https://codeload.github.com/tree-sitter/tree-sitter-json/tar.gz/254c42a6476413b776221e03982ac8ae159eeb72",
+    "archive": "5735ec109268bdc25eb67875b96bc891de1f405253a1d3f9528a504249b0f832",
+    "symbols": [
+      "json"
+    ],
+    "sources": [
+      "src/parser.c"
+    ]
+  },
+  {
+    "name": "less",
+    "url": "https://codeload.github.com/grammar-grove/tree-sitter-less/tar.gz/42b397df54c60e77f0b458e5bca6ab5d903237a4",
+    "archive": "f74c33b2ef76b381f60b2f848f7de1f4e441b1c743b8d7e5f48f3f7b9724e200",
+    "symbols": [
+      "less"
+    ],
+    "sources": [
+      "src/parser.c",
+      "src/scanner.c"
+    ]
+  },
+  {
+    "name": "markdown",
+    "url": "https://github.com/tree-sitter-grammars/tree-sitter-markdown/releases/download/v0.5.4/tree-sitter-markdown.tar.gz",
+    "archive": "3c71744d49d9fb850057d59d1eb27269873eb16beb9f71bd6f3d7f6fa901660c",
+    "symbols": [
+      "markdown",
+      "markdown_inline"
+    ],
+    "sources": [
+      "tree-sitter-markdown/src/parser.c",
+      "tree-sitter-markdown/src/scanner.c",
+      "tree-sitter-markdown-inline/src/parser.c",
+      "tree-sitter-markdown-inline/src/scanner.c"
+    ]
+  },
+  {
+    "name": "objc",
+    "url": "https://codeload.github.com/tree-sitter-grammars/tree-sitter-objc/tar.gz/5d70a4c66f220c4ed49f4a74aad13252174b76c3",
+    "archive": "0359db0f61050b008e4ecbea3bab9913e9d796226e56c1cacbf84a13a673d907",
+    "symbols": [
+      "objc"
+    ],
+    "sources": [
+      "src/parser.c"
+    ]
+  },
+  {
+    "name": "php",
+    "url": "https://github.com/tree-sitter/tree-sitter-php/releases/download/v0.26.0/tree-sitter-php.tar.gz",
+    "archive": "a6b4a830b3ef29a9ef073e37e989c7862232c16dea9cca43814d00adf470c9fa",
+    "symbols": [
+      "php"
+    ],
+    "sources": [
+      "php/src/parser.c",
+      "php/src/scanner.c"
+    ],
+    "search": [
+      "php/src"
+    ]
+  },
+  {
+    "name": "python",
+    "url": "https://github.com/tree-sitter/tree-sitter-python/releases/download/v0.25.0/tree-sitter-python.tar.gz",
+    "archive": "7bce887eb2f33e94bf74a69645cf5138d4096720e54fd3269a6124c06b93c584",
+    "symbols": [
+      "python"
+    ],
+    "sources": [
+      "src/parser.c",
+      "src/scanner.c"
+    ]
+  },
+  {
+    "name": "qmljs",
+    "url": "https://codeload.github.com/yuja/tree-sitter-qmljs/tar.gz/de96ed62abded51fcdfcbeaaa120e0dd0d20c697",
+    "archive": "740bdbbdef7e4f09860afb43a14d43de370ff20ebec632695076cde071f34de0",
+    "symbols": [
+      "qmljs"
+    ],
+    "sources": [
+      "src/parser.c",
+      "src/scanner.c"
+    ]
+  },
+  {
+    "name": "regex",
+    "url": "https://github.com/tree-sitter/tree-sitter-regex/releases/download/v0.25.0/tree-sitter-regex.tar.gz",
+    "archive": "2076fd08edf822532c7798596215eeabee974b39316b10a81bc83a6f79a358de",
+    "symbols": [
+      "regex"
+    ],
+    "sources": [
+      "src/parser.c"
+    ]
+  },
+  {
+    "name": "scss",
+    "url": "https://codeload.github.com/grammar-grove/tree-sitter-scss/tar.gz/cf25d7ab21795f696cc49e3c95f401f2694453fd",
+    "archive": "a1c4a216e838c8d9587c6f87f46c1f1d9f92baff9d0055ae28e9b72f70fda700",
+    "symbols": [
+      "scss"
+    ],
+    "sources": [
+      "src/parser.c",
+      "src/scanner.c"
+    ]
+  },
+  {
+    "name": "sql",
+    "url": "https://github.com/DerekStride/tree-sitter-sql/releases/download/v0.3.13/tree-sitter-sql-v0.3.13.tar.gz",
+    "archive": "4c1c0317d44eaea101f37e15f32f4ce49fe06185642558fba4cec56b7c4c6f7a",
+    "symbols": [
+      "sql"
+    ],
+    "sources": [
+      "src/parser.c",
+      "src/scanner.c"
+    ]
+  },
+  {
+    "name": "swift",
+    "url": "https://github.com/alex-pinkus/tree-sitter-swift/releases/download/release-0.7.6/tree-sitter-swift.tar.gz",
+    "archive": "2137cf74c51a7f955db38ff3cce196f06a6d83b04ddd78801e6ce3964f608f0c",
+    "symbols": [
+      "swift"
+    ],
+    "sources": [
+      "src/parser.c",
+      "src/scanner.c"
+    ]
+  },
+  {
+    "name": "toml",
+    "url": "https://codeload.github.com/tree-sitter-grammars/tree-sitter-toml/tar.gz/3aed5691e5643ab85f524a36a3f9c825d3c89a4f",
+    "archive": "657164a8636864ee9b18bb7ef0d55a2d01d7686ba4304751d65471a94ef27f0e",
+    "symbols": [
+      "toml"
+    ],
+    "sources": [
+      "src/parser.c",
+      "src/scanner.c"
+    ]
+  },
+  {
+    "name": "twig",
+    "url": "https://codeload.github.com/kaermorchen/tree-sitter-twig/tar.gz/dac11024e40536d05c958d920139c310cbe86625",
+    "archive": "b65dec9126eec5121fc51e6bf495fcb4efa9641ebd4ab9ca4ee31d59709a2aaa",
+    "symbols": [
+      "twig"
+    ],
+    "sources": [
+      "src/parser.c",
+      "src/scanner.c"
+    ],
+    "search": [
+      "src"
+    ]
+  },
+  {
+    "name": "typescript",
+    "url": "https://codeload.github.com/tree-sitter/tree-sitter-typescript/tar.gz/75b3874edb2dc714fb1fd77a32013d0f8699989f",
+    "archive": "96ce4d1b513767d414bcca408efd9b49879162cceecdbed79a88e8ad2184f385",
+    "symbols": [
+      "typescript",
+      "tsx"
+    ],
+    "sources": [
+      "typescript/src/parser.c",
+      "typescript/src/scanner.c",
+      "tsx/src/parser.c",
+      "tsx/src/scanner.c"
+    ],
+    "search": [
+      "typescript/src"
+    ]
+  },
+  {
+    "name": "xml",
+    "url": "https://codeload.github.com/tree-sitter-grammars/tree-sitter-xml/tar.gz/e1c7ecca3858f3b014a5ac010eb297dea3d931f7",
+    "archive": "02237b4920cd516e337f4e3f539b8a7605417ce8dbbfbe2bf6b6b623849f469e",
+    "symbols": [
+      "xml"
+    ],
+    "sources": [
+      "xml/src/parser.c",
+      "xml/src/scanner.c"
+    ],
+    "search": [
+      "xml/src"
+    ]
+  },
+  {
+    "name": "yaml",
+    "url": "https://github.com/tree-sitter-grammars/tree-sitter-yaml/releases/download/v0.7.2/tree-sitter-yaml.tar.gz",
+    "archive": "2707d9ff0556ee6c36a77299b4c08e5b2dcbd0d35f0b9688bb2ac8e276025f72",
+    "symbols": [
+      "yaml"
+    ],
+    "sources": [
+      "src/parser.c",
+      "src/scanner.c"
+    ],
+    "headers": [
+      "src/schema.core.c"
+    ]
+  },
+  {
+    "name": "zsh",
+    "url": "https://github.com/georgeharker/tree-sitter-zsh/releases/download/v0.64.3/tree-sitter-zsh.tar.gz",
+    "archive": "0a716fcfe2f4f1e121d92b39124d5fd4d7005b6b5f398bfa44b590ceb774a8bc",
+    "symbols": [
+      "zsh"
+    ],
+    "sources": [
+      "src/parser.c",
+      "src/scanner.c"
+    ]
+  }
+]

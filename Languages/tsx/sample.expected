@@ -1,0 +1,50 @@
+| import React, { type FC, useState } from 'react';
+  kkkkkk TTTTT. . kkkk CC. vvvvvvvv . kkkk sssssss.
+|
+| type Props<T> = {
+  kkkk TTTTT.T. o .
+|     items: readonly T[];
+      mmmmm. kkkkkkkk T...
+|     render: (item: T, index: number) => React.ReactNode;
+      ffffff. .pppp. T. ppppp. kkkkkk. oo NNNNNoTTTTTTTTT.
+|     title?: string;
+      mmmmmo. kkkkkk.
+| };
+  ..
+|
+| export default function List<T extends { id: string }>({ items, render, title = 'All' }: Props<T>) {
+  kkkkkk kkkkkkk kkkkkkkk ffff.T kkkkkkk . mm. kkkkkk .... ppppp. pppppp. ppppp o sssss .. TTTTT.T.. .
+|     const [selected, setSelected] = useState<T | null>(null);
+      kkkkk .vvvvvvvv. vvvvvvvvvvv. o ffffffff.T o kkkk..kkkk..
+|     const count: number = items.length;
+      kkkkk vvvvv. kkkkkk o vvvvvommmmmm.
+|
+|     return (
+      kkkkkk .
+|         <section className="list" onKeyDown={(event: React.KeyboardEvent) => event.preventDefault()}>
+          .<<<<<<< aaaaaaaaaossssss aaaaaaaaao..ppppp. NNNNNoTTTTTTTTTTTTT. oo vvvvvoffffffffffffff....
+|             <h2>{title} &middot; {count}</h2>
+              .<<..vvvvv. eeeeeeee .vvvvv...<<.
+|             {items.map((item, index) => (
+              .vvvvvofff..pppp. ppppp. oo .
+|                 <List.Item<T> key={item.id} isSelected={item === selected} onSelect={() => setSelected(item)}>
+                  .TTTToTTTT.T. aaao.vvvvomm. aaaaaaaaaao.vvvv ooo vvvvvvvv. aaaaaaaao... oo fffffffffff.vvvv...
+|                     {render(item, index)}
+                      .ffffff.vvvv. vvvvv..
+|                 </List.Item>
+                  ..TTTToTTTT.
+|             ))}
+              ...
+|             <Empty shown={!count} />
+              .TTTTT aaaaao.ovvvvv. ..
+|         </section>
+          ..<<<<<<<.
+|     );
+      ..
+| }
+  .
+|
+| export const Name: FC<{ name: string }> = ({ name }) => <strong>{name as string}</strong>;
+  kkkkkk kkkkk ffff. TT.. mmmm. kkkkkk .. o .. pppp .. oo .<<<<<<..vvvv kk kkkkkk...<<<<<<..
+|
+Folds: 3-6 9-23 14-21 16-19 17-18

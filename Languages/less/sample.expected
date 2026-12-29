@@ -1,0 +1,167 @@
+| // A sample of Less, for the tests.
+  ccccccccccccccccccccccccccccccccccc
+| /* Styles for an order summary,
+  ccccccccccccccccccccccccccccccc
+|    with the shapes drawn beside it. */
+  cccccccccccccccccccccccccccccccccccccc
+| @import (reference) "shapes.less";
+  kkkkkkk .CCCCCCCCC. sssssssssssss.
+| @plugin "clamp";
+  kkkkkkk sssssss.
+|
+| @base: 16px;
+  vvvvv. nnnn.
+| @ratio: 1.5;
+  vvvvvv. nnn.
+| @brand: #0a7bff;
+  vvvvvv. nnnnnnn.
+| @name: card;
+  vvvvv. CCCC.
+| @which: "brand";
+  vvvvvv. sssssss.
+|
+| .rounded(@radius: 4px) {
+  .fffffff.ppppppp. nnn. .
+|   border-radius: @radius;
+    mmmmmmmmmmmmm. vvvvvvv.
+| }
+  .
+|
+| .shadow(@x, @y: 2px, @rest...) {
+  .ffffff.pp. pp. nnn. pppppooo. .
+|   box-shadow: @x @y @rest;
+    mmmmmmmmmm. vv vv vvvvv.
+| }
+  .
+|
+| .size(@width) when (@width > 0) {
+  .ffff.pppppp. kkkk .vvvvvv o n. .
+|   width: @width;
+    mmmmm. vvvvvv.
+| }
+  .
+|
+| #theme {
+  .TTTTT .
+|   .dark {
+    .TTTT .
+|     background: #222;
+      mmmmmmmmmm. nnnn.
+|   }
+    .
+| }
+  .
+|
+| .@{name} {
+  ...vvvv. .
+|   .rounded(8px);
+    .fffffff.nnn..
+|   .size(20px);
+    .ffff.nnnn..
+|   #theme.dark();
+    .NNNNN.ffff...
+|   color: @@which;
+    mmmmm. vvvvvvv.
+|   margin: (@base * 2) - 4px auto !important;
+    mmmmmm. .vvvvv o n. o nnn CCCC kkkkkkkkkk.
+|   background: url("@{name}.png") fade(@brand, 50%);
+    mmmmmmmmmm. ffffs..vvvv.sssss. ffff.vvvvvv. nnn..
+|   border-color: darken($color, 10%);
+    mmmmmmmmmmmm. ffffff.vvvvvv. nnn..
+|   @{name}-gap: @base;
+    ..vvvv.mmmm. vvvvv.
+|   height: e("@{base}");
+    mmmmmm. f.s..vvvv.s..
+|
+|   &:hover,
+    <.aaaaa.
+|   &.is-open::before {
+    <.TTTTTTT..aaaaaa .
+|     color: lighten(@brand, 10%);
+      mmmmm. fffffff.vvvvvv. nnn..
+|   }
+    .
+|
+|   .title:extend(.heading all) {
+    .TTTTT.kkkkkk..TTTTTTT kkk. .
+|     font-size: @base !important;
+      mmmmmmmmm. vvvvv kkkkkkkkkk.
+|   }
+    .
+|
+|   & > li + li ~ a[target="_blank"] {
+    < o << o << o <.aaaaaaossssssss. .
+|     width: e("calc(100% - 4px)");
+      mmmmm. f.ssssssssssssssssss..
+|   }
+    .
+|
+|   @media screen and (max-width: 600px) {
+    kkkkkk CCCCCC kkk .mmmmmmmmm. nnnnn. .
+|     display: none;
+      mmmmmmm. CCCC.
+|   }
+    .
+| }
+  .
+|
+| each(@list, {
+  ffff.vvvvv. .
+|   .gap-@{value} { gap: @value; }
+    .TTTT..vvvvv. . mmm. vvvvvv. .
+| });
+  ...
+|
+| @keyframes pulse {
+  kkkkkkkkkk CCCCC .
+|   0% { opacity: 0; }
+    nn . mmmmmmm. n. .
+|   100% { opacity: 1; }
+    nnnn . mmmmmmm. n. .
+| }
+  .
+|
+| @detached: { color: red; };
+  vvvvvvvvv. . mmmmm. CCC. ..
+| @mode: dark;
+  vvvvv. CCCC.
+|
+| .box(@w; @h: 2px) when (iscolor(@w)) and (lightness(@h) > 50%) {
+  .fff.pp. pp. nnn. kkkk .fffffff.vv.. kkk .fffffffff.vv. o nnn. .
+|   width: ~"calc(100% - @{w})";
+    mmmmm. ossssssssssss...v.ss.
+|   color: if((@mode = dark), white, black);
+    mmmmm. ff..vvvvv o CCCC.. CCCCC. CCCCC..
+| }
+  .
+|
+| .loop(@i) when (@i > 0) {
+  .ffff.pp. kkkk .vv o n. .
+|   .w-@{i} { width: (@i * 100% / 12); }
+    .TT..v. . mmmmm. .vv o nnnn o nn.. .
+|   .loop(@i - 1);
+    .ffff.vv o n..
+| }
+  .
+|
+| #ns { .m() { color: red; } }
+  .TT . .f.. . mmmmm. CCC. . .
+|
+| .panel {
+  .TTTTT .
+|   > li { background+: url(1.png); }
+    o << . mmmmmmmmmmo. ffffsssss.. .
+|   #ns > .m();
+    .NN o .f...
+|   #ns.m() !important;
+    .NN.f.. kkkkkkkkkk.
+|   .box(1px; @h: 3px);
+    .fff.nnn. pp. nnn..
+|   @detached();
+    fffffffff...
+|   &:extend(.card all);
+    <kkkkkkkk.TTTT kkk..
+| }
+  .
+|
+Folds: 13-14 17-18 21-22 25-28 26-27 31-57 43-44 47-48 51-52 55-56 60-61 64-66 72-74 77-79 84-90

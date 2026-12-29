@@ -1,0 +1,118 @@
+| -- A sample of SQL, for the tests.
+  cccccccccccccccccccccccccccccccccc
+| /* Made-up orders, in MySQL's
+  ccccccccccccccccccccccccccccc
+|    flavor and then PostgreSQL's. */
+  ccccccccccccccccccccccccccccccccccc
+| CREATE TABLE IF NOT EXISTS `customers` (
+  kkkkkk kkkkk kk kkk kkkkkk TTTTTTTTTTT .
+|     `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+      mmmm kkkkkk kkkkkkkk kkk kkkk kkkkkkkkkkkkkk.
+|     `email` VARCHAR(255) NOT NULL UNIQUE,
+      mmmmmmm kkkkkkk.nnn. kkk kkkk kkkkkk.
+|     `credit` DECIMAL(10, 2) DEFAULT 0.00,
+      mmmmmmmm kkkkkkk.nn. n. kkkkkkk nnnn.
+|     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      mmmmmmmmmmmm kkkkkkkkk kkkkkkk kkkkkkkkkkkkkkkkk.
+|     PRIMARY KEY (`id`)
+      kkkkkkk kkk .mmmm.
+| ) ENGINE=InnoDB;
+  . kkkkkko      .
+|
+| create table shop.orders (
+  kkkkkk kkkkk NNNN.TTTTTT .
+|     id serial primary key,
+      mm kkkkkk kkkkkkk kkk.
+|     customer_id bigint not null references customers (id) on delete cascade,
+      mmmmmmmmmmm kkkkkk kkk kkkk kkkkkkkkkk TTTTTTTTT .mm. kk kkkkkk kkkkkkk.
+|     status text not null default 'new' check (status in ('new', 'paid')),
+      mmmmmm kkkk kkk kkkk kkkkkkk sssss kkkkk .mmmmmm kk .sssss. ssssss...
+|     tags text[],
+      mmmm kkkk...
+|     notes jsonb,
+      mmmmm kkkkk.
+|     placed_on date not null,
+      mmmmmmmmm kkkk kkk kkkk.
+|     unique (customer_id, placed_on),
+      kkkkkk .mmmmmmmmmmm. mmmmmmmmm..
+|     constraint placed_after check (placed_on > '2000-01-01')
+      kkkkkkkkkk              kkkkk .mmmmmmmmm o ssssssssssss.
+| );
+  ..
+|
+| ALTER TABLE shop.orders ADD COLUMN total numeric(12, 2);
+  kkkkk kkkkk NNNN.TTTTTT kkk kkkkkk mmmmm kkkkkkk.nn. n..
+| alter table shop.orders add foreign key (customer_id) references customers (id);
+  kkkkk kkkkk NNNN.TTTTTT kkk kkkkkkk kkk .mmmmmmmmmmm. kkkkkkkkkk TTTTTTTTT .mm..
+| CREATE UNIQUE INDEX idx_orders_status ON shop.orders (status, placed_on DESC);
+  kkkkkk kkkkkk kkkkk                   kk NNNN.TTTTTT .mmmmmm. mmmmmmmmm kkkk..
+|
+| CREATE OR REPLACE VIEW open_orders AS
+  kkkkkk kk kkkkkkk kkkk TTTTTTTTTTT kk
+| SELECT o.id, c.email AS buyer, o.total * 1.2e0 AS gross
+  kkkkkk v.mm. v.mmmmm kk mmmmm. v.mmmmm o nnnnn kk mmmmm
+| FROM shop.orders AS o
+  kkkk NNNN.TTTTTT kk v
+| INNER JOIN customers c ON c.id = o.customer_id
+  kkkkk kkkk TTTTTTTTT v kk v.mm o v.mmmmmmmmmmm
+| LEFT OUTER JOIN payments p USING (order_id)
+  kkkk kkkkk kkkk TTTTTTTT v kkkkk .mmmmmmmm.
+| WHERE o.status <> 'paid' AND o.total BETWEEN 10 AND 500
+  kkkkk v.mmmmmm oo ssssss kkk v.mmmmm kkkkkkk nn kkk nnn
+|   AND c.email LIKE '%@example.com' AND p.id IS NULL;
+    kkk v.mmmmm kkkk sssssssssssssss kkk v.mm kk kkkk.
+|
+| with recent as (
+  kkkk TTTTTT kk .
+|     select customer_id, sum(total) as spent, count(*) as orders
+      kkkkkk mmmmmmmmmmm. fff.mmmmm. kk mmmmm. fffff.o. kk mmmmmm
+|     from shop.orders
+      kkkk NNNN.TTTTTT
+|     where placed_on >= date '2024-01-01' and notes ->> 'gift' is not null
+      kkkkk mmmmmmmmm oo kkkksssssssssssss kkk mmmmm ooo ssssss kk kkk kkkk
+|     group by customer_id
+      kkkkk kk mmmmmmmmmmm
+|     having count(*) > 1
+      kkkkkk fffff.o. o n
+| )
+  .
+| select r.*, rank() over (partition by r.customer_id order by r.spent desc) as place,
+  kkkkkk v.o. ffff.. kkkk .kkkkkkkkk kk v.mmmmmmmmmmm kkkkk kk v.mmmmm kkkk. kk mmmmm.
+|     case when r.spent > 1000 then 'gold' when r.spent > 100 then 'silver' else null end as tier,
+      kkkk kkkk v.mmmmm o nnnn kkkk ssssss kkkk v.mmmmm o nnn kkkk ssssssss kkkk kkkk kkk kk mmmm.
+|     coalesce(cast(r.spent as int), 0), r.spent::text
+      ffffffff.ffff.v.mmmmm kk kkk.. n.. v.mmmmm..kkkk
+| from recent r
+  kkkk TTTTTT v
+| where exists (select 1 from customers where id = r.customer_id)
+  kkkkk kkkkkk .kkkkkk n kkkk TTTTTTTTT kkkkk mm o v.mmmmmmmmmmm.
+| order by place asc
+  kkkkk kk mmmmm kkk
+| limit 10 offset 20;
+  kkkkk nn kkkkkk nn.
+|
+| INSERT INTO customers (email, credit) VALUES ('a@example.com', 5), (E'b\n', ?);
+  kkkkkk kkkk TTTTTTTTT .mmmmm. mmmmmm. kkkkkk .sssssssssssssss. n.. .ssssss. p..
+| update shop.orders set status = 'paid', total = total + 1 where id = $1 returning *;
+  kkkkkk NNNN.TTTTTT kkk mmmmmm o ssssss. mmmmm o mmmmm o n kkkkk mm o pp kkkkkkkkk o.
+| delete from shop.orders where placed_on < CURRENT_DATE - interval '1 year';
+  kkkkkk kkkk NNNN.TTTTTT kkkkk mmmmmmmmm o kkkkkkkkkkkk o kkkkkkkksssssssss.
+|
+| BEGIN;
+  kkkkk.
+|     UPDATE customers SET credit = credit - 25.50 WHERE id = 7;
+      kkkkkk TTTTTTTTT kkk mmmmmm o mmmmmm o nnnnn kkkkk mm o n.
+| COMMIT;
+  kkkkkk.
+|
+| CREATE FUNCTION shop.total_for(customer bigint) RETURNS numeric AS $$
+  kkkkkk kkkkkkkk NNNN.fffffffff.pppppppp kkkkkk. kkkkkkk kkkkkkk kk
+|     select coalesce(sum(total), 0) from shop.orders where customer_id = customer
+      kkkkkk ffffffff.fff.mmmmm.. n. kkkk NNNN.TTTTTT kkkkk mmmmmmmmmmm o mmmmmmmm
+| $$ LANGUAGE sql STABLE;
+     kkkkkkkk     kkkkkk.
+|
+| DROP TABLE IF EXISTS old_orders;
+  kkkk kkkkk kk kkkkkk TTTTTTTTTT.
+|
+Folds: 4-9 12-20 27-32 35-47 36-39 54-55 58-59

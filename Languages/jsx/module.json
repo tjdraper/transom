@@ -1,0 +1,11 @@
+{
+  "name": "JSX",
+  "extensions": ["jsx"],
+  "grammar": "javascript",
+  "lineComment": "//",
+  "blockComment": ["/*", "*/"],
+  "brackets": [["(", ")"], ["[", "]"], ["{", "}"]],
+  "quotes": ["'", "\"", "`"],
+  "indentAfter": ["=>"],
+  "outdentWords": ["case", "default"]
+}

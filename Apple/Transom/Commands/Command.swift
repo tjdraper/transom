@@ -9,7 +9,7 @@ struct Command {
     }
 
     enum Submenu: Hashable {
-        case openRecent, showFileTab, indentation, encoding, rereadAs, lineEndings
+        case openRecent, showFileTab, language, indentation, encoding, rereadAs, lineEndings
     }
 
     enum ContextMenu {
@@ -59,6 +59,7 @@ extension Command.Submenu {
         switch self {
         case .openRecent: String(localized: "Open Recent")
         case .showFileTab: String(localized: "Show File Tab")
+        case .language: String(localized: "Language")
         case .indentation: String(localized: "Indentation")
         case .encoding: String(localized: "Save with Encoding")
         case .rereadAs: String(localized: "Read Again with Encoding")

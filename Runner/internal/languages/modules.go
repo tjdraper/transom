@@ -10,11 +10,27 @@ import (
 	"strings"
 )
 
-// Module describes one language.
+// Module describes one language. Languages/README.md says what each field holds.
 type Module struct {
 	Name       string   `json:"name"`
 	Extensions []string `json:"extensions"`
 	FileNames  []string `json:"fileNames"`
+
+	Editing
+}
+
+// Editing is what only the apps use. It's here so that a misspelled field is still refused.
+type Editing struct {
+	Interpreters []string          `json:"interpreters"`
+	Aliases      []string          `json:"aliases"`
+	Grammar      string            `json:"grammar"`
+	Parts        map[string]string `json:"parts"`
+	LineComment  string            `json:"lineComment"`
+	BlockComment []string          `json:"blockComment"`
+	Brackets     [][]string        `json:"brackets"`
+	Quotes       []string          `json:"quotes"`
+	IndentAfter  []string          `json:"indentAfter"`
+	OutdentWords []string          `json:"outdentWords"`
 }
 
 // Load reads the module in each folder of modules.
@@ -32,7 +48,8 @@ func Load(modules fs.FS) ([]Module, error) {
 			return nil, fmt.Errorf("language module %s: %w", folder, err)
 		}
 		for _, claim := range module.claims() {
-			if other, taken := claimed[claim]; taken {
+			// A file named .env is one both by its name and by its extension.
+			if other, taken := claimed[claim]; taken && other != folder {
 				return nil, fmt.Errorf("language modules %s and %s both claim %s", other, folder, claim)
 			}
 			claimed[claim] = folder

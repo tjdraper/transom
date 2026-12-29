@@ -1,0 +1,9 @@
+{
+  "name": "INI",
+  "extensions": ["ini", "conf", "cfg", "properties", "desktop", "service"],
+  "fileNames": [".editorconfig", ".gitconfig", ".npmrc"],
+  "grammar": "ini",
+  "lineComment": "#",
+  "brackets": [["[", "]"]],
+  "quotes": ["\""]
+}

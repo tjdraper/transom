@@ -1,0 +1,186 @@
+| // A sample of SCSS, for the tests.
+  ccccccccccccccccccccccccccccccccccc
+| /* Styles for an order summary,
+  ccccccccccccccccccccccccccccccc
+|    with the shapes drawn beside it. */
+  cccccccccccccccccccccccccccccccccccccc
+| @use "sass:math";
+  kkkk sssssssssss.
+| @forward "src/shapes";
+  kkkkkkkk ssssssssssss.
+|
+| $base: 16px;
+  vvvvv. nnnn.
+| $ratio: 1.5;
+  vvvvvv. nnn.
+| $sizes: 4px 8px 16px;
+  vvvvvv. nnn nnn nnnn.
+| $name: "card";
+  vvvvv. ssssss.
+|
+| @function rem($pixels, $root: $base) {
+  kkkkkkkkk fff.ppppppp. ppppp. ppppp. .
+|   @return math.div($pixels, $root) * 1rem;
+    kkkkkkk ffffffff.vvvvvvv. vvvvv. o nnnn.
+| }
+  .
+|
+| @mixin panel($padding, $radius: 4px) {
+  kkkkkk fffff.pppppppp. ppppppp. nnn. .
+|   padding: $padding;
+    mmmmmmm. vvvvvvvv.
+|   border-radius: $radius;
+    mmmmmmmmmmmmm. vvvvvvv.
+|   @content;
+    kkkkkkkk.
+| }
+  .
+|
+| %quiet {
+  TTTTTT .
+|   color: rgba(0, 0, 0, 0.5);
+    mmmmm. ffff.n. n. n. nnn..
+| }
+  .
+|
+| .#{$name} {
+  ...vvvvv. .
+|   @include panel(rem(12px), $radius: 8px) {
+    kkkkkkkk fffff.fff.nnnn.. ppppppp. nnn. .
+|     background: url("tile.png") #fafafa;
+      mmmmmmmmmm. ffffssssssssss. nnnnnnn.
+|   }
+    .
+|
+|   &:hover,
+    <.aaaaa.
+|   &.is-open::before {
+    <.TTTTTTT..aaaaaa .
+|     transform: translateY(-2px);
+      mmmmmmmmm. ffffffffff.nnnn..
+|   }
+    .
+|
+|   &__title {
+    <TTTTTTT .
+|     @extend .muted;
+      kkkkkkk .TTTTT.
+|     font-size: rem(20px) !important;
+      mmmmmmmmm. fff.nnnn. kkkkkkkkkk.
+|     margin-#{"top"}: $base * 0.5;
+      mmmmmmm..sssss.. vvvvv o nnn.
+|   }
+    .
+|
+|   & > li + li ~ a[target="_blank"] {
+    < o << o << o <.aaaaaaossssssss. .
+|     width: calc(100% - $base);
+      mmmmm. ffff.nnnn o vvvvv..
+|   }
+    .
+|
+|   @media screen and (max-width: $base * 40) {
+    kkkkkk CCCCCC kkk .mmmmmmmmm. vvvvv o nn. .
+|     display: none;
+      mmmmmmm. CCCC.
+|   }
+    .
+| }
+  .
+|
+| @each $key, $value in $sizes {
+  kkkkk vvvv. vvvvvv kk vvvvvv .
+|   .gap-#{$key} { gap: $value; }
+    .TTTT..vvvv. . mmm. vvvvvv. .
+| }
+  .
+|
+| @for $i from 1 through 3 {
+  kkkk vv kkkk n kkkkkkk n .
+|   .col-#{$i} { width: math.percentage($i); }
+    .TTTT..vv. . mmmmm. fffffffffffffff.vv.. .
+| }
+  .
+|
+| @if $ratio > 1 {
+  kkk vvvvvv o n .
+|   #app { line-height: $ratio; }
+    .TTT . mmmmmmmmmmm. vvvvvv. .
+| } @else if $ratio < 0 {
+  . kkkkk kk vvvvvv o n .
+|   @warn "Negative ratio: #{$ratio}";
+    kkkkk sssssssssssssssss..vvvvvv.s.
+| } @else {
+  . kkkkk .
+|   @error "No ratio";
+    kkkkkk ssssssssss.
+| }
+  .
+|
+| @while $ratio > 3 {
+  kkkkkk vvvvvv o n .
+|   @debug $ratio;
+    kkkkkk vvvvvv.
+| }
+  .
+|
+| @keyframes pulse {
+  kkkkkkkkkk CCCCC .
+|   0% { opacity: 0; }
+    nn . mmmmmmm. n. .
+|   100% { opacity: 1; }
+    nnnn . mmmmmmm. n. .
+| }
+  .
+|
+| @use "tokens" as t with ($gap: 1px, $wide: 2px);
+  kkkk ssssssss kk N kkkk .vvvv. nnn. vvvvv. nnn..
+| @use "sass:map" as *;
+  kkkk ssssssssss kk o.
+| @forward "src/list" hide list-reset, $internal;
+  kkkkkkkk ssssssssss kkkk ffffffffff. vvvvvvvvv.
+| $breakpoints: (
+  vvvvvvvvvvvv. .
+|   small: 320px,
+    mmmmm. nnnnn.
+|   "large": 960px,
+    sssssss. nnnnn.
+| ) !default;
+  . kkkkkkkk.
+|
+| @mixin on($name, $rest...) {
+  kkkkkk ff.ppppp. pppppooo. .
+|   @if $name == small and not $wide {
+    kkk vvvvv oo CCCCC kkk kkk vvvvv .
+|     @content(map.get($breakpoints, $name));
+      kkkkkkkk.fffffff.vvvvvvvvvvvv. vvvvv...
+|   } @else if $name != "large" or 10 % 3 >= 1 {
+    . kkkkk kk vvvvv oo sssssss kk nn o n oo n .
+|     @content;
+      kkkkkkkk.
+|   }
+    .
+| }
+  .
+|
+| .grid {
+  .TTTT .
+|   @include t.reset();
+    kkkkkkkk N.fffff...
+|   @include on(small) using ($width) { max-width: $width; }
+    kkkkkkkk ff.CCCCC. kkkkk .pppppp. . mmmmmmmmm. vvvvvv. .
+|   @extend %quiet !optional;
+    kkkkkkk TTTTTT kkkkkkkkk.
+|   font: { family: serif; size: calc(#{$base} + 2px); }
+    mmmm. . mmmmmm. CCCCC. mmmm. ffff...vvvvv. o nnn.. .
+|   color: map.get($breakpoints, "large");
+    mmmmm. fffffff.vvvvvvvvvvvv. sssssss..
+|
+|   > li { margin: -$base auto; }
+    o << . mmmmmm. ovvvvv CCCC. .
+|   $count: 3 !global;
+    vvvvvv. n kkkkkkk.
+| }
+  .
+|
+Folds: 12-13 16-19 22-23 26-48 27-28 32-33 36-39 42-43 46-47 51-52 55-56 59-60 61-62 63-64 67-68 71-73 84-89 85-86 87-88 92-100

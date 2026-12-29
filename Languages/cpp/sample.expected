@@ -1,0 +1,170 @@
+| // A sample of C++, for the tests.
+  cccccccccccccccccccccccccccccccccc
+| module;
+  kkkkkk.
+| #include <cassert>
+  @@@@@@@@ sssssssss
+| #include "shapes.hpp"
+  @@@@@@@@ ssssssssssss
+| export module shapes;
+  kkkkkk kkkkkk NNNNNN.
+|
+| import std;
+  kkkkkk NNN.
+|
+| #define SHAPES_CHECK(x) assert((x) && "bad shape")
+  @@@@@@@ CCCCCCCCCCCC.p. ffffff..v. oo sssssssssss.
+|
+| namespace geometry::shapes {
+  kkkkkkkkk NNNNNNNNooNNNNNN .
+|
+| using namespace std::literals;
+  kkkkk kkkkkkkkk NNNooNNNNNNNN.
+| using Id = std::uint64_t;
+  kkkkk TT o NNNooTTTTTTTT.
+|
+| /* Anything with an area and a name. */
+  ccccccccccccccccccccccccccccccccccccccc
+| template <typename T>
+  kkkkkkkk .kkkkkkkk T.
+| concept Shape = requires(const T& shape) {
+  kkkkkkk TTTTT o kkkkkkkk.kkkkk To ppppp. .
+|     { shape.area() } -> std::convertible_to<double>;
+      . vvvvvoffff.. . oo NNNooTTTTTTTTTTTTTT.kkkkkk..
+|     typename T::Unit;
+      kkkkkkkk TooTTTT.
+| };
+  ..
+|
+| enum class Kind : unsigned char { Circle, Square = 4 };
+  kkkk kkkkk TTTT . kkkkkkkk kkkk . CCCCCC. CCCCCC o n ..
+|
+| struct Point { double x{}, y{}; };
+  kkkkkk TTTTT . kkkkkk m... m... ..
+|
+| struct Base {
+  kkkkkk TTTT .
+|     friend std::ostream& operator<<(std::ostream& out, const Base&);
+      kkkkkk NNNooTTTTTTTo kkkkkkkkoo.NNNooTTTTTTTo ppp. kkkkk TTTTo..
+| protected:
+  kkkkkkkkk.
+|     virtual ~Base() = default;
+      kkkkkkk offff.. o kkkkkkk.
+|     [[deprecated("use area")]] virtual double size() const = 0;
+      @@@@@@@@@@@@.ssssssssss.@@ kkkkkkk kkkkkk ffff.. kkkkk o n.
+| };
+  ..
+|
+| class Circle final : public Base {
+  kkkkk TTTTTT kkkkk . kkkkkk TTTT .
+| public:
+  kkkkkk.
+|     using Unit = double;
+      kkkkk TTTT o kkkkkk.
+|     explicit constexpr Circle(double radius) noexcept : radius_{radius} {}
+      kkkkkkkk kkkkkkkkk ffffff.kkkkkk pppppp. kkkkkkkk . mmmmmmm.vvvvvv. ..
+|     ~Circle() override = default;
+      offffff.. kkkkkkkk o kkkkkkk.
+|     [[nodiscard]] double area() const override { return std::numbers::pi * radius_ * radius_; }
+      @@@@@@@@@@@@@ kkkkkk ffff.. kkkkk kkkkkkkk . kkkkkk NNNooNNNNNNNoovv o vvvvvvv o vvvvvvv. .
+|     auto operator<=>(const Circle&) const = default;
+      kkkk kkkkkkkkooo.kkkkk TTTTTTo. kkkkk o kkkkkkk.
+|     Circle& operator+=(double by) { radius_ += by; return *this; }
+      TTTTTTo kkkkkkkkoo.kkkkkk pp. . vvvvvvv oo vv. kkkkkk okkkk. .
+|     static inline int count = 0;
+      kkkkkk kkkkkk kkk mmmmm o n.
+|
+| private:
+  kkkkkkk.
+|     mutable double radius_ = 1.5e2;
+      kkkkkkk kkkkkk mmmmmmm o nnnnn.
+|     Circle* next = nullptr;
+      TTTTTTo mmmm o kkkkkkk.
+| };
+  ..
+|
+| consteval long double operator""_cm(long double value) { return value / 100.0L; }
+  kkkkkkkkk kkkk kkkkkk kkkkkkkkfffff.kkkk kkkkkk ppppp. . kkkkkk vvvvv o nnnnnn. .
+|
+| template <Shape S, std::size_t N = 8>
+  kkkkkkkk .TTTTT T. NNNooTTTTTT p o n.
+|     requires std::copyable<S> && (N > 0)
+      kkkkkkkk NNNooTTTTTTTT.T. oo .v o n.
+| double total_area(const std::array<S, N>& shapes, double scale = 1.0) {
+  kkkkkk ffffffffff.kkkkk NNNooTTTTT.T. T.o pppppp. kkkkkk ppppp o nnn. .
+|     auto sizes = shapes | std::views::transform([](const auto& s) { return s.area(); })
+      kkkk vvvvv o vvvvvv o NNNooNNNNNoofffffffff....kkkkk kkkko p. . kkkkkk voffff... ..
+|                         | std::views::filter([&, scale](double a) mutable { return a * scale > 0; });
+                          o NNNooNNNNNooffffff..o. vvvvv..kkkkkk p. kkkkkkk . kkkkkk v o vvvvv o n. ...
+|     return std::ranges::fold_left(sizes, 0.0, std::plus<>{});
+      kkkkkk NNNooNNNNNNoofffffffff.vvvvv. nnn. NNNooTTTT......
+| }
+  .
+|
+| template <typename... Args>
+  kkkkkkkk .kkkkkkkkooo TTTT.
+| void print_all(Args&&... args) { (std::cout << ... << std::forward<Args>(args)) << '\n'; }
+  kkkk fffffffff.TTTTooooo pppp. . .NNNoovvvv oo ooo oo NNNoofffffff.TTTT..vvvv.. oo sees. .
+|
+| std::generator<int> counting(int from) {
+  NNNooTTTTTTTTT.kkk. ffffffff.kkk pppp. .
+|     for (int i = from; ; ++i) co_yield i;
+      kkk .kkk v o vvvv. . oov. kkkkkkkk v.
+| }
+  .
+|
+| Task<void> save(Store& store, const Point point) {
+  TTTT.kkkk. ffff.TTTTTo ppppp. kkkkk TTTTT ppppp. .
+|     co_await store.write(point);
+      kkkkkkkk vvvvvofffff.vvvvv..
+|     co_return;
+      kkkkkkkkk.
+| }
+  .
+|
+| void run() noexcept(false) {
+  kkkk fff.. kkkkkkkk.kkkkk. .
+|     const Point origin{.x = 0.0, .y = 2.5_cm};
+      kkkkk TTTTT vvvvvv.om o nnn. om o nnnnnn..
+|     const auto [x, y] = origin;
+      kkkkk kkkk .v. v. o vvvvvv.
+|     auto query = R"sql(SELECT * FROM shapes WHERE kind = 'circle')sql";
+      kkkk vvvvv o sssss.kkkkkk o kkkk TTTTTT kkkkk mmmm o ssssssss.ssss.
+|     auto path = u8"C:\\shapes\n"s + LR"(raw \n "quoted")" + 'x';
+      kkkk vvvv o ssssseesssssseess o sss.sssssssssssssss.s o sss.
+|     auto wait = 250ms;
+      kkkk vvvv o nnnnn.
+|
+|     std::vector<std::unique_ptr<Circle>> circles;
+      NNNooTTTTTT.NNNooTTTTTTTTTT.TTTTTT.. vvvvvvv.
+|     circles.push_back(std::make_unique<Circle>(x + 0x1p4));
+      vvvvvvvofffffffff.NNNoofffffffffff.TTTTTT..v o nnnnn...
+|     if constexpr (sizeof(int) >= 4 and not false) print_all("sizes: "sv, 10'000uz, y);
+      kk kkkkkkkkk .kkkkkk.kkk. oo n kkk kkk kkkkk. fffffffff.sssssssssss. nnnnnnnn. v..
+|
+|     try {
+      kkk .
+|         for (auto&& circle : circles) *circle += static_cast<double>(Kind::Square);
+          kkk .kkkkoo vvvvvv . vvvvvvv. ovvvvvv oo fffffffffff.kkkkkk..TTTTooCCCCCC..
+|         SHAPES_CHECK(Circle::count == 0);
+          ffffffffffff.TTTTTToovvvvv oo n..
+|     } catch (const std::exception& error) {
+      . kkkkk .kkkkk NNNooTTTTTTTTTo ppppp. .
+|         std::println("{}: {:.2f}", error.what(), total_area<Circle, 1>({Circle{1.0}}));
+          NNNoofffffff.ssssssssssss. vvvvvoffff... ffffffffff.TTTTTT. n...TTTTTT.nnn.....
+|         throw;
+          kkkkk.
+|     }
+      .
+|     auto* raw = new Circle[3];
+      kkkko vvv o kkk TTTTTT.n..
+|     delete[] raw;
+      kkkkkk.. vvv.
+| }
+  .
+|
+| }  // namespace geometry::shapes
+  .  ccccccccccccccccccccccccccccc
+|
+Folds: 11-92 18-20 27-31 34-46 53-56 62-63 66-68 71-90 82-84 85-87
+Not all of it could be read as cpp

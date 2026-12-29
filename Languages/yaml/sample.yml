@@ -1,0 +1,72 @@
+# A sample of YAML, for the tests.
+%YAML 1.2
+%TAG !shape! tag:example.com,2026:
+---
+name: Build and test
+on:
+  push:
+    branches: [main, "release/*"]
+  pull_request: {}
+
+env:
+  RETRIES: 3
+  TIMEOUT: 2.5
+  RATIO: -1.5e+3
+  MASK: 0x1F
+  MODE: 0o755
+  VERBOSE: true
+  DRY_RUN: false
+  NOTHING: null
+  EMPTY: ~
+  LIMIT: .inf
+  SINCE: 2026-01-15T08:30:00Z
+
+defaults: &defaults
+  adapter: postgres
+  pool: 5
+
+development:
+  <<: *defaults
+  database: orders_dev
+  "quoted key": 'single ''quoted'' text'
+  greeting: "Line one\nLine two \u25B3 \"quoted\""
+  plain: just some plain text, with a comma
+  url: https://example.com/orders?id=1#top
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os:
+          - macos-15
+          - ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test
+        run: |
+          set -euo pipefail
+          echo "Testing $RETRIES times"
+          make test
+      - name: Report
+        if: ${{ failure() }}
+        run: >-
+          make report
+
+shapes:
+  - !shape!circle { radius: 3, filled: yes }
+  - !!str 42
+  - [1, 2, [nested, {}]]
+  - ? - complex
+      - key
+    : its value
+  -
+    note: |2+
+        Indented more than the block.
+
+      Kept, with its newlines.
+
+    folded: >
+      These lines are
+      joined into one.
+...

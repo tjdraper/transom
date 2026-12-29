@@ -21,6 +21,9 @@ final class OpenFile {
     private(set) var tabs: [FileTab] = []
 
     private(set) var link: DocumentLink?
+    private let parsing: BackgroundParsing
+    // What its language was set to by hand, which its name then has no say in.
+    private var chosenLanguage: transom.Language?
     private var following: Task<Void, Never>?
     private let started = ContinuousClock.now
 
@@ -28,6 +31,7 @@ final class OpenFile {
         self.runner = runner
         status = DocumentStatus(path: path)
         document = transom.Document.create()
+        parsing = BackgroundParsing(of: document)
         following = Task { [weak self, client = runner.client] in
             let link = await client.open(path)
             if Task.isCancelled {
@@ -68,6 +72,26 @@ final class OpenFile {
             tab.textChanged()
         }
     }
+
+    // MARK: Highlighting
+
+    func highlight(as language: transom.Language) {
+        chosenLanguage = language
+        highlight()
+        showText()
+    }
+
+    private func highlight() {
+        document.highlight(chosenLanguage ?? transom.Language(ofFileAt: path, document))
+    }
+
+    func parseIfNeeded() {
+        parsing.startIfNeeded { [weak self] in
+            self?.showText()
+        }
+    }
+
+    // MARK: Editing
 
     /// Changes the text. Whatever has arrived from elsewhere is made to it first.
     func edit(_ change: () -> Void) {
@@ -143,7 +167,12 @@ final class OpenFile {
         }
         let newStatus = link.status
         if newStatus != status {
+            let isRenamed = newStatus.path.lastPathComponent != path.lastPathComponent
             status = newStatus
+            if isRenamed, isReady, chosenLanguage == nil {
+                highlight()
+                showText()
+            }
             if let same = newStatus.sameAs {
                 runner.files.join(self, to: same)
                 return
@@ -179,6 +208,7 @@ final class OpenFile {
                 document.append(std.string(text))
             case .finish:
                 document.readFormat()
+                highlight()
                 isReady = true
                 let milliseconds = Int((ContinuousClock.now - started) / .milliseconds(1))
                 Self.logger.info("opened a file in \(milliseconds, privacy: .public) ms")

@@ -1,0 +1,176 @@
+| /*
+  cc
+|  * A sample of C, for the tests.
+  cccccccccccccccccccccccccccccccc
+|  */
+  ccc
+| #include <stdio.h>
+  @@@@@@@@ sssssssss
+| #include <stdlib.h>
+  @@@@@@@@ ssssssssss
+| #include "orders.h"
+  @@@@@@@@ ssssssssss
+|
+| #ifndef ORDERS_MAX
+  @@@@@@@ CCCCCCCCCC
+| #define ORDERS_MAX 64
+  @@@@@@@ CCCCCCCCCC nn
+| #endif
+  @@@@@@
+|
+| #define SQUARE(x) ((x) * (x)) // a macro with a parameter
+  @@@@@@@ CCCCCC.p. ..v. o .v.. ccccccccccccccccccccccccccc
+| #define order_log(fmt, ...) fprintf(stderr, fmt "\n", __VA_ARGS__)
+  @@@@@@@ fffffffff.ppp. ooo. fffffff.vvvvvv. vvv sees. CCCCCCCCCCC.
+| #define SWAP(a, b) \
+  @@@@@@@ CCCC.p. p.
+|     do { int tmp = (a); (a) = (b); (b) = tmp; } while (0)
+      kk . kkk vvv o .v.. .v. o .v.. .v. o vvv. . kkkkk .n.
+|
+| #if defined(ORDERS_DEBUG) && ORDERS_MAX > 8
+  @@@ @@@@@@@.CCCCCCCCCCCC. oo CCCCCCCCCC o n
+| #pragma message("debugging")
+  @@@@@@@ @@@@@@@@@@@@@@@@@@@@
+| #elif __STDC_VERSION__ >= 201112L
+  @@@@@ CCCCCCCCCCCCCCCC oo nnnnnnn
+| _Static_assert(sizeof(long) >= 4, "long is too short");
+  kkkkkkkkkkkkkk.kkkkkk.kkkk. oo n. sssssssssssssssssss..
+| #else
+  @@@@@
+| #error "C11 is needed"
+  @@@@@@ @@@@@@@@@@@@@@@
+| #endif
+  @@@@@@
+|
+| typedef unsigned long long order_id;
+  kkkkkkk kkkkkkkk kkkk kkkk TTTTTTTT.
+| typedef int (*compare_fn)(const void *, const void *);
+  kkkkkkk kkk .oTTTTTTTTTT..kkkkk kkkk o. kkkkk kkkk o..
+|
+| enum state { STATE_OPEN, STATE_PAID = 1 << 2, STATE_SHIPPED };
+  kkkk TTTTT . CCCCCCCCCC. CCCCCCCCCC o n oo n. CCCCCCCCCCCCC ..
+|
+| struct order {
+  kkkkkk TTTTT .
+|     order_id id;
+      TTTTTTTT mm.
+|     double total;
+      kkkkkk mmmmm.
+|     const char *note;
+      kkkkk kkkk ommmm.
+|     char code[8];
+      kkkk mmmm.n..
+|     unsigned int flags : 3;
+      kkkkkkkk kkk mmmmm . n.
+|     enum state state;
+      kkkk TTTTT mmmmm.
+|     union { int cents; float ratio; } extra;
+      kkkkk . kkk mmmmm. kkkkk mmmmm. . mmmmm.
+| };
+  ..
+|
+| static const struct order empty_order = { .id = 0, .note = NULL };
+  kkkkkk kkkkk kkkkkk TTTTT vvvvvvvvvvv o . omm o n. ommmm o kkkk ..
+| extern volatile size_t order_count;
+  kkkkkk kkkkkkkk kkkkkk vvvvvvvvvvv.
+|
+| [[nodiscard]] static inline bool is_open(const struct order *order)
+  @@@@@@@@@@@@@ kkkkkk kkkkkk kkkk fffffff.kkkkk kkkkkk TTTTT oppppp.
+| {
+  .
+|     return order->state == STATE_OPEN && !(order->flags & 0x1u);
+      kkkkkk vvvvvoommmmm oo CCCCCCCCCC oo o.vvvvvoommmmm o nnnn..
+| }
+  .
+|
+| static int by_total(const void *left, const void *right)
+  kkkkkk kkk ffffffff.kkkkk kkkk opppp. kkkkk kkkk oppppp.
+| {
+  .
+|     const struct order *a = left, *b = (const struct order *)right;
+      kkkkk kkkkkk TTTTT ov o vvvv. ov o .kkkkk kkkkkk TTTTT o.vvvvv.
+|     return (a->total > b->total) - (a->total < b->total);
+      kkkkkk .voommmmm o voommmmm. o .voommmmm o voommmmm..
+| }
+  .
+|
+| __attribute__((unused, format(printf, 1, 2)))
+  @@@@@@@@@@@@@..@@@@@@. @@@@@@.@@@@@@. n. n...
+| static void report(const char *format, ...);
+  kkkkkk kkkk ffffff.kkkkk kkkk opppppp. ooo..
+|
+| int main(int argc, char **argv)
+  kkk ffff.kkk pppp. kkkk oopppp.
+| {
+  .
+|     struct order orders[ORDERS_MAX] = { [0] = { .id = 1, .total = 9.5e1 } };
+      kkkkkk TTTTT vvvvvv.CCCCCCCCCC. o . .n. o . omm o n. ommmmm o nnnnn . ..
+|     char initial = 'A', newline = '\n';
+      kkkk vvvvvvv o sss. vvvvvvv o sees.
+|     const char *text = "Total:\t%5.2f \x41 \u00e9" " and more";
+      kkkkk kkkk ovvvv o ssssssseesssssseeeeseeeeees sssssssssss.
+|     float rate = .25f;
+      kkkkk vvvv o nnnn.
+|     long big = 1'000'000L + 0b1010 + 017 + 0xFFull;
+      kkkk vvv o nnnnnnnnnn o nnnnnn o nnn o nnnnnnn.
+|     int *cursor = &argc, i;
+      kkk ovvvvvv o ovvvv. v.
+|
+|     for (i = 0; i < argc; ++i) {
+      kkk .v o n. v o vvvv. oov. .
+|         orders[i].total += argv[i][0] * rate;
+          vvvvvv.v.ommmmm oo vvvv.v..n. o vvvv.
+|         if (orders[i].total >= 100) continue;
+          kk .vvvvvv.v.ommmmm oo nnn. kkkkkkkk.
+|         else if (is_open(&orders[i])) break;
+          kkkk kk .fffffff.ovvvvvv.v... kkkkk.
+|     }
+      .
+|
+|     qsort(orders, ORDERS_MAX, sizeof orders[0], by_total);
+      fffff.vvvvvv. CCCCCCCCCC. kkkkkk vvvvvv.n.. vvvvvvvv..
+|     while (*cursor > 0) *cursor >>= 1;
+      kkkkk .ovvvvvv o n. ovvvvvv ooo n.
+|     do { i--; } while (i > 0 || false);
+      kk . voo. . kkkkk .v o n oo kkkkk..
+|
+|     switch (orders[0].state) {
+      kkkkkk .vvvvvv.n.ommmmm. .
+|     case STATE_OPEN:
+      kkkk CCCCCCCCCC.
+|         printf(text, orders[0].total);
+          ffffff.vvvv. vvvvvv.n.ommmmm..
+|         goto done;
+          kkkk NNNN.
+|     default:
+      kkkkkkk.
+|         i = argc > 1 ? atoi(argv[1]) : -1;
+          v o vvvv o n o ffff.vvvv.n.. . nn.
+|     }
+      .
+|
+|     compare_fn compare = by_total;
+      TTTTTTTTTT vvvvvvv o vvvvvvvv.
+|     struct order *copy = malloc(sizeof(*copy));
+      kkkkkk TTTTT ovvvv o ffffff.kkkkkk.ovvvv...
+|     if (copy == nullptr)
+      kk .vvvv oo kkkkkkk.
+|         return EXIT_FAILURE;
+          kkkkkk CCCCCCCCCCCC.
+|     *copy = (struct order){ .id = 2, .extra.cents = 50 };
+      ovvvv o .kkkkkk TTTTT.. omm o n. ommmmmommmmm o nn ..
+|     free(copy);
+      ffff.vvvv..
+|
+| done:
+  NNNN.
+|     return compare(&orders[0], &orders[1]) != 0 ? 1 : EXIT_SUCCESS;
+      kkkkkk fffffff.ovvvvvv.n.. ovvvvvv.n.. oo n o n . CCCCCCCCCCCC.
+| }
+  .
+|
+Folds: 1-2 8-9 17-22 30-37 44-45 49-51 58-92 66-69 76-81
+Not all of it could be read as c
+Not all of it could be read as c
+Not all of it could be read as c
+Not all of it could be read as c

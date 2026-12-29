@@ -1,0 +1,11 @@
+{
+  "name": "Python",
+  "extensions": ["py", "pyi", "pyw"],
+  "interpreters": ["python"],
+  "grammar": "python",
+  "lineComment": "#",
+  "brackets": [["(", ")"], ["[", "]"], ["{", "}"]],
+  "quotes": ["'", "\"", "\"\"\"", "'''"],
+  "indentAfter": [":"],
+  "outdentWords": ["elif", "else", "except", "finally"]
+}

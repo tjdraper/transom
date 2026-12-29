@@ -1,0 +1,82 @@
+| ; A sample of INI, for the tests.
+  ccccccccccccccccccccccccccccccccc
+| # Comments start with either mark.
+  cccccccccccccccccccccccccccccccccc
+|
+| name = Orders
+  mmmm osssssss
+| debug=false
+  mmmmmosssss
+|
+| [shop]
+  .TTTT.
+| title = Orders and shapes
+  mmmmm ossssssssssssssssss
+| currency=EUR
+  mmmmmmmmosss
+| max orders = 50
+  mmmmmmmmmm osss
+| tax.rate = 1.25
+  mmmmmmmm osssss
+| motto = "Circles; squares # triangles"
+  mmmmm osssssssssssssssssssssssssssssss
+| empty =
+  mmmmm o
+| path=/var/lib/orders
+  mmmmosssssssssssssss
+| url = https://example.com/orders?sort=date&limit=10
+  mmm ossssssssssssssssssssssssssssssssssssssssssssss
+|
+| [shape "circle"]
+  .TTTTTTTTTTTTTT.
+|     sides = 0
+      mmmmm oss
+|     radius = 2.5
+      mmmmmm ossss
+|     ; indented comment
+      cccccccccccccccccc
+|     area = 3.14159
+      mmmm ossssssss
+|
+| [*.{php,ts}]
+  .TTTTTTTTTT.
+| indent_style = space
+  mmmmmmmmmmmm ossssss
+| indent_size = 4
+  mmmmmmmmmmm oss
+| insert_final_newline = true
+  mmmmmmmmmmmmmmmmmmmm osssss
+|
+| [remote "origin"]
+  .TTTTTTTTTTTTTTT.
+| 	url = git@example.com:shop/orders.git
+  	mmm ossssssssssssssssssssssssssssssss
+| 	fetch = +refs/heads/*:refs/remotes/origin/*
+  	mmmmm ossssssssssssssssssssssssssssssssssss
+|
+| [Unit]
+  .TTTT.
+| Description=Order report
+  mmmmmmmmmmmossssssssssss
+| After=network-online.target
+  mmmmmosssssssssssssssssssss
+|
+| [Service]
+  .TTTTTTT.
+| ExecStart=/usr/local/bin/orders --config "/etc/orders.ini"
+  mmmmmmmmmossssssssssssssssssssssssssssssssssssssssssssssss
+| Environment="PORT=8080" "MODE=production"
+  mmmmmmmmmmmosssssssssssssssssssssssssssss
+| Restart=on-failure
+  mmmmmmmossssssssss
+| RestartSec=5s
+  mmmmmmmmmmoss
+|
+| [Desktop Entry]
+  .TTTTTTTTTTTTT.
+| Exec=orders %U
+  mmmmosssssssss
+| Categories=Office;Utility;
+  mmmmmmmmmmosssssssssssssss
+|
+Folds: 7-15 17-21 23-26 28-30 32-34 36-40 42-44

@@ -62,6 +62,9 @@ private final class TLSServer: Sendable {
         listener.cancel()
     }
 
+    /// Importing two at once sometimes succeeds with no identity in what it gives back.
+    private static let importing = NSLock()
+
     // In memory only, and never in the keychain.
     private static func makeIdentity() throws -> SecIdentity {
         let folder = FileManager.default.temporaryDirectory.appending(path: "TransomTests-\(UUID().uuidString)")
@@ -73,7 +76,7 @@ private final class TLSServer: Sendable {
         let options = [kSecImportExportPassphrase: "test", kSecImportToMemoryOnly: true] as CFDictionary
         var items: CFArray?
         let both = try Data(contentsOf: folder.appending(path: "both.p12"))
-        let status = SecPKCS12Import(both as CFData, options, &items)
+        let status = importing.withLock { SecPKCS12Import(both as CFData, options, &items) }
         try #require(status == errSecSuccess)
         let item = try #require((items as? [[String: Any]])?.first?[kSecImportItemIdentity as String])
         return item as! SecIdentity // swiftlint:disable:this force_cast

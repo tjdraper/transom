@@ -1,0 +1,80 @@
+| // A sample of JSON, for the tests.
+  ccccccccccccccccccccccccccccccccccc
+| {
+  .
+|   "$schema": "https://example.com/schemas/order.json",
+    mmmmmmmmm. ssssssssssssssssssssssssssssssssssssssss.
+|   "id": 1042,
+    mmmm. nnnn.
+|   "reference": "ORD-2026-0042",
+    mmmmmmmmmmm. sssssssssssssss.
+|   "paid": true,
+    mmmmmm. kkkk.
+|   "cancelled": false,
+    mmmmmmmmmmm. kkkkk.
+|   "note": null,
+    mmmmmm. kkkk.
+|   /* Comments are allowed here, as in a
+    ccccccccccccccccccccccccccccccccccccc
+|      settings file. */
+  cccccccccccccccccccccc
+|   "totals": {
+    mmmmmmmm. .
+|     "net": 118.50,
+      mmmmm. nnnnnn.
+|     "tax": -0.75,
+      mmmmm. nnnnn.
+|     "weight": 2.5e3,
+      mmmmmmmm. nnnnn.
+|     "tolerance": 1E-6,
+      mmmmmmmmmmm. nnnn.
+|     "discount": 0,
+      mmmmmmmmmm. n.
+|     "credit": -12
+      mmmmmmmm. nnn
+|   },
+    ..
+|   "lines": [
+    mmmmmmm. .
+|     { "sku": "CIRCLE-10", "quantity": 3, "price": 4.25 },
+      . mmmmm. sssssssssss. mmmmmmmmmm. n. mmmmmmm. nnnn ..
+|     { "sku": "SQUARE-04", "quantity": 1, "price": 9.0 }, // a trailing comment
+      . mmmmm. sssssssssss. mmmmmmmmmm. n. mmmmmmm. nnn .. ccccccccccccccccccccc
+|     {
+      .
+|       "sku": "TRIANGLE-07",
+        mmmmm. sssssssssssss.
+|       "quantity": 12,
+        mmmmmmmmmm. nn.
+|       "tags": ["fragile", "gift", ""]
+        mmmmmm. .sssssssss. ssssss. ss.
+|     }
+      .
+|   ],
+    ..
+|   "matrix": [
+    mmmmmmmm. .
+|     [1, 0, 0],
+      .n. n. n..
+|     [0, 1, 0],
+      .n. n. n..
+|     [0, 0, 1]
+      .n. n. n.
+|   ],
+    ..
+|   "label": "Line one\nLine two\t\"quoted\" \\ \/ \b \f \r",
+    mmmmmmm. ssssssssseesssssssseeeesssssseeseeseeseeseesees.
+|   "unicode": "Triangle \u25B3 and caf\u00e9, or café △",
+    mmmmmmmmm. sssssssssseesssssssssssseessssssssssssssss.
+|   "a \"quoted\" key": {},
+    mmmeemmmmmmeemmmmm. ...
+|   "empty": [],
+    mmmmmmm. ...
+|   "true": "true",
+    mmmmmm. ssssss.
+|   "123": "456"
+    mmmmm. sssss
+| }
+  .
+|
+Folds: 2-38 11-17 19-26 22-25 28-31

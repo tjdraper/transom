@@ -1,0 +1,172 @@
+| /* A sample of CSS, for the tests. */
+  ccccccccccccccccccccccccccccccccccccc
+| @charset "utf-8";
+  kkkkkkkk sssssss.
+| @import url("reset.css") screen and (min-width: 30em);
+  kkkkkkk ffffsssssssssss. CCCCCC kkk .mmmmmmmmm. nnnn..
+| @namespace svg url(http://www.w3.org/2000/svg);
+  kkkkkkkkkk NNN ffffssssssssssssssssssssssssss..
+| @layer base, components;
+  kkkkkk CCCC. CCCCCCCCCC.
+|
+| @property --ratio {
+  kkkkkkkkk vvvvvvv .
+|   syntax: "<number>";
+    mmmmmm. ssssssssss.
+|   inherits: false;
+    mmmmmmmm. CCCCC.
+|   initial-value: 1.5;
+    mmmmmmmmmmmmm. nnn.
+| }
+  .
+|
+| :root {
+  .aaaa .
+|   --brand: #0a7bff;
+    vvvvvvv. nnnnnnn.
+|   --shade: #00000080;
+    vvvvvvv. nnnnnnnnn.
+|   --gap: 1rem;
+    vvvvv. nnnn.
+| }
+  .
+|
+| *,
+  <.
+| *::before {
+  <..aaaaaa .
+|   box-sizing: border-box;
+    mmmmmmmmmm. CCCCCCCCCC.
+| }
+  .
+|
+| body > main ~ footer + aside,
+  <<<< o <<<< o <<<<<< o <<<<<.
+| #checkout .order-row:nth-child(2n+1):not(:last-child) {
+  .TTTTTTTT .TTTTTTTTT.aaaaaaaaa.nnnn..aaa..aaaaaaaaaa. .
+|   margin: -0.5em auto 0 !important;
+    mmmmmm. nnnnnn CCCC n kkkkkkkkkk.
+|   font: italic bold 12px/1.5 "Inter", sans-serif;
+    mmmm. CCCCCC CCCC nnnnnnnn sssssss. CCCCCCCCCC.
+| }
+  .
+|
+| input[type="checkbox"]:checked + label::after,
+  <<<<<.aaaaossssssssss..aaaaaaa o <<<<<..aaaaa.
+| a[href$=".pdf"]:focus-visible,
+  <.aaaaoossssss..aaaaaaaaaaaaa.
+| [data-state|=open] {
+  .aaaaaaaaaaoossss. .
+|   content: "\201C paid\n";
+    mmmmmmm. seeeeeessssees.
+|   background: url(icons/tick.svg) no-repeat center / cover;
+    mmmmmmmmmm. ffffssssssssssssss. CCCCCCCCC CCCCCC o CCCCC.
+|   color: rgb(0 0 0 / 50%);
+    mmmmm. fff.n n n o nnn..
+| }
+  .
+|
+| .sm\:wide {
+  .TTeeTTTT .
+|   width: calc(100% - var(--gap, 8px) * 2);
+    mmmmm. ffff.nnnn o fff.vvvvv. nnn. o n..
+|   grid-template-areas: "head head" "side body";
+    mmmmmmmmmmmmmmmmmmm. sssssssssss sssssssssss.
+|   grid-template-columns: [start] 12rem repeat(2, minmax(0, 1fr)) [end];
+    mmmmmmmmmmmmmmmmmmmmm. .CCCCC. nnnnn ffffff.n. ffffff.n. nnn.. .CCC..
+|   transition: opacity .2s cubic-bezier(.4, 0, .2, 1);
+    mmmmmmmmmm. CCCCCCC nnn ffffffffffff.nn. n. nn. n..
+| }
+  .
+|
+| .card {
+  .TTTT .
+|   & .title { font-weight: 600; }
+    < .TTTTT . mmmmmmmmmmm. nnn. .
+|   &:hover { translate: 0 -2px; }
+    <.aaaaa . mmmmmmmmm. n nnnn. .
+|   > li { z-index: +1; }
+    o << . mmmmmmm. nn. .
+|   & + & { margin-top: 1.5e1vh; }
+    < o < . mmmmmmmmmm. nnnnnnn. .
+|
+|   @media (min-width: 400px) {
+    kkkkkk .mmmmmmmmm. nnnnn. .
+|     display: flex;
+      mmmmmmm. CCCC.
+|   }
+    .
+| }
+  .
+|
+| @container (min-width: 30em) {
+  kkkkkkkkkk .mmmmmmmmm. nnnn. .
+|   .card:nth-of-type(even) { float: left; }
+    .TTTT.aaaaaaaaaaa.CCCC. . mmmmm. CCCC. .
+| }
+  .
+|
+| @media screen and (min-width: 48em), print and (orientation: landscape) {
+  kkkkkk CCCCCC kkk .mmmmmmmmm. nnnn.. CCCCC kkk .mmmmmmmmmmm. CCCCCCCCC. .
+|   .grid { gap: calc(var(--gap) / 2); }
+    .TTTT . mmm. ffff.fff.vvvvv. o n.. .
+| }
+  .
+|
+| @supports (display: grid) and (not selector(:has(a))) {
+  kkkkkkkkk .mmmmmmm. CCCC. kkk .kkk ffffffff..aaa.<... .
+|   .grid { display: grid; }
+    .TTTT . mmmmmmm. CCCC. .
+| }
+  .
+|
+| @keyframes fade-in {
+  kkkkkkkkkk CCCCCCC .
+|   from { opacity: 0; }
+    kkkk . mmmmmmm. n. .
+|   50% { opacity: 0.4; }
+    nnn . mmmmmmm. nnn. .
+|   to { opacity: 1; animation-timing-function: ease-out; }
+    kk . mmmmmmm. n. mmmmmmmmmmmmmmmmmmmmmmmmm. CCCCCCCC. .
+| }
+  .
+|
+| @font-face {
+  kkkkkkkkkk .
+|   font-family: "Shapes";
+    mmmmmmmmmmm. ssssssss.
+|   src: url("shapes.woff2") format("woff2");
+    mmm. ffffssssssssssssss. ffffff.sssssss..
+|   unicode-range: U+0000-00FF;
+    mmmmmmmmmmmmm. nnnnnnnnnnn.
+| }
+  .
+|
+| @scope (.receipt) to (.footnote) {
+  kkkkkk ..TTTTTTT. kk ..TTTTTTTT. .
+|   img { border: 1px solid currentColor; }
+    <<< . mmmmmm. nnn CCCCC CCCCCCCCCCCC. .
+| }
+  .
+|
+| @media (400px <= width < 900px) {
+  kkkkkk .nnnnn oo mmmmm o nnnnn. .
+|   input[type="text" i] { color: light-dark(#000, #fff); }
+    <<<<<.aaaaossssss k. . mmmmm. ffffffffff.nnnn. nnnn.. .
+| }
+  .
+|
+| @page :first { margin: 1in; }
+  kkkkk .TTTTT . mmmmmm. nnn. .
+|
+| @container side (width > 30em) {
+  kkkkkkkkkk CCCC .mmmmm o nnnn. .
+|   .wide & { inset: 0; }
+    .TTTT < . mmmmm. n. .
+|
+|   .card { @container (min-width: 1px) { color: red; } }
+    .TTTT . kkkkkkkkkk .mmmmmmmmm. nnn. . mmmmm. CCC. . .
+| }
+  .
+|
+Folds: 7-10 13-16 20-21 25-27 32-35 38-42 45-53 51-52 56-57 60-61 64-65 68-71 74-77 80-81 84-85 90-93

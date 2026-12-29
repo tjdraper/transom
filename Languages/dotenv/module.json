@@ -1,0 +1,8 @@
+{
+  "name": "Env",
+  "extensions": ["env"],
+  "fileNames": [".env"],
+  "grammar": "dotenv",
+  "lineComment": "#",
+  "quotes": ["'", "\""]
+}

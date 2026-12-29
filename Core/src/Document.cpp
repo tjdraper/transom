@@ -3,6 +3,9 @@
 #include "TransomCore/Characters.h"
 #include "TransomCore/DocumentView.h"
 
+#include "Highlighting/Highlighter.h"
+#include "Languages/LanguageTable.h"
+
 #include <algorithm>
 #include <array>
 #include <cstdlib>
@@ -35,12 +38,17 @@ std::string Document::withLineEndings(std::string_view text, LineEnding ending) 
     return result;
 }
 
+Document::Document() = default;
+Document::~Document() = default;
+
 Document* Document::create() {
     return new Document();
 }
 
 void Document::setText(std::string text) {
     text_ = Rope::fromText(std::move(text));
+    language_ = {};
+    highlighter_.reset();
     undo_.clear();
     redo_.clear();
     pendingChanges_.clear();
@@ -111,6 +119,72 @@ void Document::convertLineEndings(LineEnding ending) {
     record(std::move(transaction));
 }
 
+bool Document::isTooLargeToHighlight() const {
+    constexpr std::int64_t kLargestFile = std::int64_t{8} * 1024 * 1024;
+    constexpr std::int64_t kLongestLine = std::int64_t{32} * 1024;
+    if (text_.byteCount() > kLargestFile) {
+        return true;
+    }
+    // Lines this long are few, so most of the text is never looked at.
+    for (ByteOffset offset{0}; offset + kLongestLine < text_.endOffset();) {
+        const LineIndex line = text_.line(offset + kLongestLine);
+        if (text_.lineStart(line) <= offset) {
+            return true;
+        }
+        offset = text_.lineStart(line);
+    }
+    return false;
+}
+
+void Document::highlight(Language language) {
+    language_ = language;
+    const LanguageInfo* info = language.info();
+    const bool isHighlighted = info != nullptr && !isTooLargeToHighlight();
+    highlighter_ = isHighlighted ? std::make_unique<Highlighter>(info->grammar) : nullptr;
+}
+
+bool Document::needsParseJob() const {
+    return highlighter_ && highlighter_->needsJob();
+}
+
+ParseJob* Document::startParseJob() {
+    return highlighter_->startJob(text_);
+}
+
+void Document::finishParseJob(ParseJob* job) {
+    if (highlighter_) {
+        highlighter_->finishJob(*job);
+    }
+}
+
+void Document::prepareStyles(LineIndex first, LineIndex end) {
+    if (highlighter_) {
+        highlighter_->prepare(text_, first, end);
+    }
+}
+
+std::vector<StyleSpan> Document::preparedStyles(LineIndex line) const {
+    return highlighter_ ? highlighter_->line(line) : std::vector<StyleSpan>();
+}
+
+std::vector<StyleSpan> Document::styles(LineIndex line) {
+    prepareStyles(line, line + 1);
+    return preparedStyles(line);
+}
+
+std::optional<LineIndex> Document::foldEnd(LineIndex line) {
+    if (!highlighter_) {
+        return std::nullopt;
+    }
+    const std::vector<Fold> folds = highlighter_->folds(text_, line, line + 1);
+    return folds.empty() ? std::nullopt : std::optional(folds.front().lastHidden);
+}
+
+std::string Document::firstLine() const {
+    constexpr std::int64_t kLongest = 256;
+    return text_.string({.start = {0}, .end = std::min(text_.lineEnd({0}), ByteOffset{kLongest})});
+}
+
 ByteOffset Document::visibleEnd(LineIndex line) const {
     const ByteRange range = lineRange(line);
     const bool isReturn = !range.isEmpty() && characterBefore(text_, range.end).character == '\r';
@@ -124,11 +198,25 @@ void Document::applyChange(ByteRange removed, const Rope& inserted, const Docume
     const LineEdit edit{
         .start = removed.start - before.lineStart(line), .removed = removed.length(), .inserted = inserted.byteCount()};
     text_ = before.replacing(removed, inserted);
+    highlightChange(before, removed, inserted.byteCount());
     for (DocumentView* view : views_) {
         view->linesChanged(line, removedNewlines, inserted.metrics().newlines, edit);
         if (view != editor) {
             view->moveSelections(removed, inserted.byteCount());
         }
+    }
+}
+
+void Document::highlightChange(const Rope& before, ByteRange removed, std::int64_t inserted) {
+    // A change that could take the text past a limit, or bring it back.
+    constexpr std::int64_t kLargeChange = std::int64_t{16} * 1024;
+    const bool isLarge = removed.length() > kLargeChange || inserted > kLargeChange;
+    if (isLarge && isTooLargeToHighlight()) {
+        highlighter_.reset();
+    } else if (highlighter_) {
+        highlighter_->edit(before, text_, {.removed = removed, .inserted = inserted});
+    } else if (isLarge) {
+        highlight(language_);
     }
 }
 

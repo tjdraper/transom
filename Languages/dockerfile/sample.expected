@@ -1,0 +1,94 @@
+| # syntax=docker/dockerfile:1
+  cccccccccccccccccccccccccccc
+| # A sample of Dockerfile, for the tests.
+  cccccccccccccccccccccccccccccccccccccccc
+| ARG NODE_VERSION=22
+  kkk mmmmmmmmmmmmoss
+| ARG REGISTRY="registry.example.com"
+  kkk mmmmmmmmossssssssssssssssssssss
+|
+| FROM --platform=$BUILDPLATFORM node:${NODE_VERSION}-alpine AS build
+  kkkk aaaaaaaaaaoaaaaaaaaaaaaaa TTTTCvvvvvvvvvvvvvvvCCCCCCC kk TTTTT
+| WORKDIR /app
+  kkkkkkk
+| COPY --chown=node:node package.json package-lock.json ./
+  kkkk aaaaaaaoaaaaaaaaa
+| RUN --mount=type=cache,target=/root/.npm \
+  kkk aaaaaaaossssosssss.ssssssossssssssss
+|     npm ci --no-audit && \
+      fff               oo
+|     # Only what the build needs.
+      cccccccccccccccccccccccccccc
+|     npm run build -- --out "dist/${TARGET:-web}"
+      fff                    ssssss..vvvvvvoo   .s
+|
+| RUN <<EOF
+  kkk kkkkk
+| set -eux
+  fff
+| for shape in circle square; do
+  kkk vvvvv kk              . kk
+|   echo "$shape" >> /app/dist/shapes.txt
+    ffff svvvvvvs oo
+| done
+  kkkk
+| EOF
+  kkk
+|
+| FROM ${REGISTRY}/base/nginx:1.27@sha256:4c0fdaa8b6341bfdeca5f18f7837462c80cff90527ee35ef185571e1c327beac
+  kkkk vvvvvvvvvvvTTTTTTTTTTTCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
+| MAINTAINER orders team
+  kkkkkkkkkk
+| LABEL org.opencontainers.image.title="Orders" \
+  kkkkk mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmossssssss
+|       version=1.4.2 \
+        mmmmmmmosssss
+|       "com.example.note"='A sample'
+        mmmmmmmmmmmmmmmmmmossssssssss
+| ENV NODE_ENV=production PORT=8080 GREETING="hello \"$USER\""
+  kkk mmmmmmmmossssssssss mmmmossss mmmmmmmmossssssseevvvvvees
+| ENV LEGACY_PATH /opt/orders
+  kkk mmmmmmmmmmm sssssssssss
+| COPY --from=build --chmod=755 /app/dist /usr/share/nginx/html
+  kkkk aaaaaaoaaaaa aaaaaaaoaaa
+| ADD https://example.com/orders.tar.gz /tmp/
+  kkk
+| COPY <<-CONF /etc/nginx/conf.d/orders.conf
+  kkkk kkkkkkk
+| 	server { listen 8080; }
+  	sssssssssssssssssssssss
+| 	CONF
+  	kkkk
+| EXPOSE 8080 443/tcp 53/udp $PORT
+  kkkkkk nnnn nnnkkkk nnkkkk vvvvv
+| VOLUME ["/var/cache", "/var/log"]
+  kkkkkk .ssssssssssss. ssssssssss.
+| USER nginx:nginx
+  kkkk      .
+| SHELL ["/bin/sh", "-c"]
+  kkkkk .sssssssss. ssss.
+| STOPSIGNAL SIGQUIT
+  kkkkkkkkkkCCCCCCCC
+| ONBUILD RUN echo "building on this image"
+  kkkkkkk kkk ffff ssssssssssssssssssssssss
+| HEALTHCHECK --interval=30s --retries=3 CMD wget -qO- http://localhost:8080/ || exit 1
+  kkkkkkkkkkk aaaaaaaaaaoaaa aaaaaaaaaoa kkk ffff                             oo kkkk n
+| ENTRYPOINT ["/docker-entrypoint.sh"]
+  kkkkkkkkkk .sssssssssssssssssssssss.
+| CMD nginx -g 'daemon off;'
+  kkk fffff    sssssssssssss
+|
+| FROM scratch AS extras
+  kkkk TTTTTTT kk TTTTTT
+| ARG FIRST=1 SECOND="two"
+  kkk mmmmmos mmmmmmosssss
+| COPY --link --from=build /app/dist /dist
+  kkkk aaaaaa aaaaaaoaaaaa
+| ENV MODE=fast \
+  kkk mmmmossss
+|   # A comment between two settings.
+    ccccccccccccccccccccccccccccccccc
+|   LEVEL=2
+    mmmmmos
+|
+Folds: 9-12 14-19 16-17 23-25 30-32 46-48

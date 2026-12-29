@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<?xml-stylesheet type="text/xsl" href="orders.xsl"?>
+<?xml-model href="orders.rng" type="application/xml"?>
+<!-- A sample of XML, for the tests. -->
+<!DOCTYPE catalog SYSTEM "catalog.dtd" [
+  <!ELEMENT catalog (order+, note?, image*)>
+  <!ELEMENT order (line | gift)*>
+  <!ELEMENT note (#PCDATA | em)*>
+  <!ELEMENT image EMPTY>
+  <!ATTLIST order
+    id     ID                 #REQUIRED
+    status (open | shipped)   "open"
+    memo   CDATA              #IMPLIED>
+  <!ENTITY shop "Sample Shop &amp; Sons">
+  <!ENTITY % common SYSTEM "common.ent">
+  <!NOTATION png PUBLIC "image/png">
+  <!ENTITY logo SYSTEM "logo.png" NDATA png>
+]>
+<catalog xmlns="https://example.com/orders" xmlns:svg="http://www.w3.org/2000/svg">
+  <order id="o1042" status='shipped' xml:lang="en">
+    <line sku="CIRCLE-10" quantity="3">4.25</line>
+    <line sku="SQUARE-04" quantity="1"
+          gift="true"/>
+    <gift />
+  </order>
+  <note>Sold by &shop; &lt;today&gt; &#169; &#x2014; <em>fragile</em></note>
+  <![CDATA[if (total < 10 && count > 0) { return "<none>"; }]]>
+  <?render columns="2" mode="compact"?>
+  <!--
+    A comment over
+    several lines.
+  -->
+  <svg:svg viewBox="0 0 24 24">
+    <svg:circle cx="12" cy="12" r="10"/>
+  </svg:svg>
+  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24">
+    <style>
+      .shape { fill: #36c; stroke-width: 1.5px; }
+    </style>
+    <style><![CDATA[
+      rect > title { display: none; }
+    ]]></style>
+    <script type="text/javascript"><![CDATA[
+      const shape = document.querySelector('.shape');
+      shape.addEventListener('click', () => shape.remove());
+    ]]></script>
+    <rect class="shape" x="2" y="2" width="20" height="20"/>
+  </svg>
+</catalog>

@@ -1,0 +1,12 @@
+{
+  "name": "Swift",
+  "extensions": ["swift", "swiftinterface"],
+  "interpreters": ["swift"],
+  "grammar": "swift",
+  "lineComment": "//",
+  "blockComment": ["/*", "*/"],
+  "brackets": [["(", ")"], ["[", "]"], ["{", "}"]],
+  "quotes": ["\""],
+  "indentAfter": [":"],
+  "outdentWords": ["case", "default"]
+}

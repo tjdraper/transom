@@ -1,0 +1,197 @@
+| ---
+  ...
+| title: Orders and shapes
+  mmmmm. sssssssssssssssss
+| draft: false
+  mmmmm. kkkkk
+| tags: [sample, shapes]
+  mmmm. .ssssss. ssssss.
+| ---
+  ...
+| <!-- A sample of Markdown, for the tests. -->
+  ccccccccccccccccccccccccccccccccccccccccccccc
+|
+| A short introduction, before the first heading.
+|
+| # Orders and *shapes* with `code`
+  .HHHHHHHHHHHH.iiiiii.HHHHHH``````
+|
+| An order holds **lines**, each with a _shape_, a ***quantity***, and a
+                 ..bbbbb..              .iiiii.    ...bbbbbbbb...
+| ~~price~~ total. Escapes \* and \_ stay as typed, &amp; and &#169; too.  
+  ..     ..                ee     ee                eeeee     eeeeee     ee
+| This line follows a hard break\
+                                e
+| and so does this one.
+|
+| ## Lists ##
+  ..HHHHHHHHH
+|
+| - Circle
+  ..
+| - Square
+  ..
+|   - Small, at **4.25**
+    ..          ..bbbb..
+|   - Large
+    ..
+|     1. First
+      ...
+|     2) Second
+      ...
+| + Triangle
+  ..
+| * [x] Draw it
+  .....
+| * [ ] Ship it
+  .....
+|
+| 10. A step with code:
+  ....
+|
+|     ```ts
+      ...@@
+|     const total: number = lines.reduce((sum, line) => sum + line.price, 0);
+  ````kkkkk vvvvv. kkkkkk o vvvvvoffffff..ppp. pppp. oo vvv o vvvvommmmm. n..
+|     ```
+  ````...
+|
+| > A quote with *emphasis*, over
+  ..             .iiiiiiii.
+| > two lines.
+  ..
+| >
+  .
+| > > A nested one, with a list:
+  ....
+| > > - `item`
+  ......``````
+| >
+  .
+| > ```php
+  .....@@@
+| > <?php
+  ..<<<<<
+| > echo "Total: {$order->total}\n";
+  ..kkkk ssssssss.vvvvvvoommmmm.ees.
+| > ```
+  .....
+|
+| ### Tables
+  ...HHHHHHH
+|
+| | Shape    | Sides | Price |
+  .          .       .       .
+| | :------- | ----: | :---: |
+  ............................
+| | Circle   |     0 | `4.2` |
+  .          .       . ````` .
+| | **Square** |   4 | [9](prices.md) |
+  . ..bbbbbb.. .     . . ..LLLLLLLLL. .
+|
+| ### Links and images
+  ...HHHHHHHHHHHHHHHHH
+|
+| An [inline link](https://example.com/orders "All orders"), a [full
+     .           ..LLLLLLLLLLLLLLLLLLLLLLLLLL ssssssssssss.    .
+| reference][docs], a [collapsed one][], and a [shortcut].
+           ..NNNN.    .             ...        .        .
+| An image: ![A red circle](images/circle.png).
+            ..            ..LLLLLLLLLLLLLLLLL.
+| Autolinks: <https://example.com> and <orders@example.com>.
+             LLLLLLLLLLLLLLLLLLLLL     LLLLLLLLLLLLLLLLLLLL
+| A claim with a footnote.[^1]
+                          .  .
+|
+| [docs]: https://example.com/docs "The documentation"
+  .NNNN.. LLLLLLLLLLLLLLLLLLLLLLLL sssssssssssssssssss
+| [collapsed one]: <https://example.com/collapsed>
+  .NNNNNNNNNNNNN.. LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL
+| [shortcut]: ./shortcut.md
+  .NNNNNNNN.. LLLLLLLLLLLLL
+|
+| [^1]: The footnote's text.
+  .  .
+|
+| Setext heading, level one
+  HHHHHHHHHHHHHHHHHHHHHHHHH
+| =========================
+  .........................
+|
+| Setext with a <kbd>Ctrl</kbd> key
+  HHHHHHHHHHHHHH.<<<.HHHH..<<<.HHHH
+| ---------------------------------
+  .................................
+|
+| ```js title=cart.js
+  ...@@@@@@@@@@@@@@@@
+| export function add(cart, item) {
+  kkkkkk kkkkkkkk fff.pppp. pppp. .
+|     return [...cart, item]; // a new array
+      kkkkkk .ooovvvv. vvvv.. cccccccccccccc
+| }
+  .
+| ```
+  ...
+|
+| ~~~yaml
+  ...@@@@
+| name: build
+  mmmm. sssss
+| retries: 3
+  mmmmmmm. n
+| ~~~
+  ...
+|
+| ```json
+  ...@@@@
+| {"paid": true, "total": 118.5}
+  .mmmmmm. kkkk. mmmmmmm. nnnnn.
+| ```
+  ...
+|
+| ````markdown
+  ....@@@@@@@@
+| ```sh
+  ...@@
+| echo "a fence inside a fence"
+  ffff ssssssssssssssssssssssss
+| ```
+  ...
+| ````
+  ....
+|
+| ```
+  ...
+| A block with no language.
+  `````````````````````````
+| ```
+  ...
+|
+|     An indented block,
+  ``````````````````````
+|     over two lines.
+  ```````````````````
+|
+| ***
+  ...
+|
+| <details>
+  .<<<<<<<.
+|   <summary>More &amp; more</summary>
+    .<<<<<<<.     eeeee     ..<<<<<<<.
+|   <p class="note">Some HTML.</p>
+    .< aaaaaossssss.          ..<.
+|   <script>
+    .<<<<<<.
+|     document.title = "Orders";
+      vvvvvvvvommmmm o ssssssss.
+|   </script>
+    ..<<<<<<.
+| </details>
+  ..<<<<<<<.
+|
+| #### Last
+  ....HHHHH
+|
+Folds: 1-4 10-111 17-111 31-32 41-43 46-51 53-111 73-76 74-75 79-81 84-85 88-91 89-90 94-95 103-108 106-107

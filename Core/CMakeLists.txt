@@ -11,22 +11,36 @@ set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 include(cmake/Strict.cmake)
 find_package(Threads REQUIRED)
 
+add_subdirectory(../Grammars Grammars)
+
 add_library(TransomCore STATIC
     src/Characters.cpp
     src/Document.cpp
     src/DocumentViewEditing.cpp
     src/DocumentViewLayout.cpp
     src/DocumentViewSelections.cpp
+    src/Highlighting/Grammar.cpp
+    src/Highlighting/Highlighter.cpp
+    src/Highlighting/ParseJob.cpp
+    src/Highlighting/Query.cpp
+    src/Highlighting/SyntaxTree.cpp
+    src/Languages/Language.cpp
+    src/Languages/LanguageTable.cpp
     src/LineTable.cpp
     src/Rope.cpp
     src/RowLayout.cpp
 )
 target_include_directories(TransomCore PUBLIC include)
-target_link_libraries(TransomCore PUBLIC Threads::Threads)
+target_link_libraries(TransomCore PUBLIC Threads::Threads PRIVATE TransomGrammars)
 transom_strict(TransomCore)
 
 enable_testing()
-add_executable(CoreTests tests/Checks.cpp tests/CoreTests.cpp tests/DocumentTests.cpp)
-target_link_libraries(CoreTests PRIVATE TransomCore)
+add_executable(CoreTests tests/Checks.cpp tests/CoreTests.cpp tests/DocumentTests.cpp tests/HighlightingTests.cpp tests/Samples/SampleChecks.cpp)
+target_include_directories(CoreTests PRIVATE tests/Samples/include)
+target_link_libraries(CoreTests PRIVATE TransomCore TransomGrammars)
 transom_strict(CoreTests)
 add_test(NAME CoreTests COMMAND CoreTests)
+
+add_executable(Speed tests/Speed/Speed.cpp)
+target_link_libraries(Speed PRIVATE TransomCore)
+transom_strict(Speed)

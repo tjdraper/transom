@@ -1,0 +1,13 @@
+{
+  "name": "JavaScript",
+  "extensions": ["js", "mjs", "cjs"],
+  "interpreters": ["node", "bun"],
+  "grammar": "javascript",
+  "parts": {"regex": "regex"},
+  "lineComment": "//",
+  "blockComment": ["/*", "*/"],
+  "brackets": [["(", ")"], ["[", "]"], ["{", "}"]],
+  "quotes": ["'", "\"", "`"],
+  "indentAfter": ["=>"],
+  "outdentWords": ["case", "default"]
+}

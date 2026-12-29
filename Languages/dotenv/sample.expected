@@ -1,0 +1,65 @@
+| # A sample of Env, for the tests.
+  ccccccccccccccccccccccccccccccccc
+|
+| # The shop
+  cccccccccc
+| APP_NAME=orders
+  mmmmmmmmossssss
+| APP_TITLE="Orders and shapes"
+  mmmmmmmmmosssssssssssssssssss
+| APP_MOTTO = 'Circles, squares, and $5 triangles'
+  mmmmmmmmm o ssssssssssssssssssssssssssssssssssss
+| export APP_ENV=production
+  kkkkkk mmmmmmmossssssssss
+| EMPTY=
+  mmmmmo
+| EMPTY_QUOTED=""
+  mmmmmmmmmmmmoss
+|
+| # Numbers and switches
+  cccccccccccccccccccccc
+| PORT=8080
+  mmmmonnnn
+| OFFSET=-3
+  mmmmmmonn
+| TAX_RATE=1.25
+  mmmmmmmmonnnn
+| MASK=0x1F
+  mmmmonnnn
+| DEBUG=false
+  mmmmmokkkkk
+| CACHE_ENABLED=true   # trailing comment
+  mmmmmmmmmmmmmokkkk   cccccccccccccccccc
+|
+| # Addresses and paths
+  ccccccccccccccccccccc
+| DATABASE_URL=postgres://orders@localhost:5432/shop?sslmode=require
+  mmmmmmmmmmmmosssssssssssssssssssssssssssssssssssssssssssssssssssss
+| REPORT_DIR=/var/lib/orders/reports
+  mmmmmmmmmmosssssssssssssssssssssss
+| GREETING=hello from the shop
+  mmmmmmmmosssssssssssssssssss
+|
+| # Values built from others
+  cccccccccccccccccccccccccc
+| HOME_DIR=$HOME
+  mmmmmmmmovvvvv
+| LOG_DIR=${REPORT_DIR}
+  mmmmmmmovvvvvvvvvvvvv
+| LOG_FILE=/srv/${APP_NAME}.log
+  mmmmmmmmosssssvvvvvvvvvvvssss
+| BANNER="Welcome to ${APP_TITLE}, port $PORT"
+  mmmmmmossssssssssssvvvvvvvvvvvvsssssssvvvvvs
+| LITERAL='not ${expanded}'
+  mmmmmmmosssssssssssssssss
+|
+| CERTIFICATE="-----BEGIN CERTIFICATE-----
+  mmmmmmmmmmmossssssssssssssssssssssssssss
+| bm90IGEgcmVhbCBjZXJ0aWZpY2F0ZQ==
+  ssssssssssssssssssssssssssssssss
+| -----END CERTIFICATE-----"
+  ssssssssssssssssssssssssss
+| export LAST_ORDER_ID=1042
+  kkkkkk mmmmmmmmmmmmmonnnn
+|
+Folds: 31-32

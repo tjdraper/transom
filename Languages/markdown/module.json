@@ -1,0 +1,9 @@
+{
+  "name": "Markdown",
+  "extensions": ["md", "markdown", "mdown"],
+  "grammar": "markdown",
+  "parts": {"inline": "markdown_inline"},
+  "blockComment": ["<!--", "-->"],
+  "brackets": [["(", ")"], ["[", "]"]],
+  "quotes": ["`"]
+}

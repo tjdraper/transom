@@ -1,0 +1,9 @@
+{
+  "name": "SCSS",
+  "extensions": ["scss"],
+  "grammar": "scss",
+  "lineComment": "//",
+  "blockComment": ["/*", "*/"],
+  "brackets": [["(", ")"], ["[", "]"], ["{", "}"]],
+  "quotes": ["'", "\""]
+}

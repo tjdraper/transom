@@ -1,0 +1,10 @@
+{
+  "name": "Dockerfile",
+  "extensions": ["dockerfile"],
+  "fileNames": ["Dockerfile", "Containerfile"],
+  "aliases": ["docker"],
+  "grammar": "dockerfile",
+  "lineComment": "#",
+  "brackets": [["[", "]"], ["{", "}"], ["(", ")"]],
+  "quotes": ["'", "\""]
+}

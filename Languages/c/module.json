@@ -1,0 +1,11 @@
+{
+  "name": "C",
+  "extensions": ["c", "h"],
+  "grammar": "c",
+  "lineComment": "//",
+  "blockComment": ["/*", "*/"],
+  "brackets": [["(", ")"], ["[", "]"], ["{", "}"]],
+  "quotes": ["'", "\""],
+  "indentAfter": [":"],
+  "outdentWords": ["case", "default"]
+}

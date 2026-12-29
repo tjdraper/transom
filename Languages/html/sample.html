@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<!-- A sample of HTML, for the tests. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Orders &amp; shapes</title>
+  <link rel="stylesheet" href="orders.css?v=2"/>
+  <style media="screen">
+    :root { --brand: #0a7bff; }
+    .order > td:first-child { color: var(--brand); }
+  </style>
+  <style lang="scss">
+    $gap: 8px;
+    .card { &:hover { margin: $gap; } }
+  </style>
+  <script type="importmap">
+    { "imports": { "shapes": "/js/shapes.js" } }
+  </script>
+  <script type="application/ld+json">{ "@type": "Order", "total": 42.5, "paid": false }</script>
+  <script type="module">
+    import { area } from "shapes";
+    const total = area({ width: 3, height: 4 });
+    console.log(`Area: ${total}`);
+  </script>
+  <script lang="ts">
+    const count: number = 3;
+  </script>
+  <script type="text/template"><li>{{ name }}</li></script>
+</head>
+<body class=page data-empty="">
+  <!--
+    The list of orders.
+  -->
+  <main id="orders">
+    <h1 style="margin: 0">Your orders &mdash; &#8364;42 &#x2713;</h1>
+    <img
+      src="shapes/circle.svg"
+      alt='A "round" shape'
+      width=64
+      hidden
+    >
+    <ul>
+      <li>One
+      <li>Two<br>lines
+    </ul>
+    <form action="/orders" method="post" onsubmit="return validate(this)">
+      <label for="amount">Amount</label>
+      <input type="number" id="amount" name="amount" min="1" required disabled />
+      <button type="button" onclick='add(1, "square"); this.blur()'>Add</button>
+      <textarea name="note" placeholder="Anything else?"></textarea>
+    </form>
+    <svg viewBox="0 0 10 10" aria-hidden="true">
+      <circle cx="5" cy="5" r="4" fill="none" stroke-width="1.5"/>
+    </svg>
+    <custom-element is:ready xlink:href="#top">Text with <em>emphasis</em>, and <code>a &lt; b</code>.</custom-element>
+  </main>
+</body>
+</html>

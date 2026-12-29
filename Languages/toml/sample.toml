@@ -1,0 +1,60 @@
+# A sample of TOML, for the tests.
+
+title = "Shapes and orders"
+version = 3
+"quoted key" = 'literal key too'
+'another.key' = true
+site."example.com".enabled = false
+
+[owner]
+name = "Sample Shop"
+since = 2019-05-27T07:32:00Z
+local = 2019-05-27T07:32:00.999999
+spaced = 2019-05-27 07:32:00-08:00
+day = 1979-05-27
+opens = 07:30:00
+
+[numbers]
+decimal = +99
+negative = -17
+grouped = 1_000_000
+hex = 0xDEAD_beef
+octal = 0o755
+binary = 0b1101_0110
+pi = 3.14159
+avogadro = 6.022e+23
+tiny = -2E-2
+infinite = -inf
+missing = nan
+
+[strings]
+basic = "Line one\nLine two\t\"quoted\" \u25B3 \U0001F4E6"
+literal = 'C:\Users\orders\*.csv'
+paragraph = """
+The first line, \
+  joined to the second.
+Says "hello" twice.
+"""
+pattern = '''
+^\d{4}-\d{2}$
+'''
+
+[servers.alpha]
+ip = "10.0.0.1"
+ports = [8000, 8001, 8002]
+shapes = [
+  "circle",  # the round one
+  "square",
+  ["nested", 1, true],
+]
+limits = { cpu = 2, memory.max = "4G" }
+
+[dependencies."odd name".nested]
+empty = {}
+
+[[products]]
+name = "Circle"
+sku = 738594937
+
+[[products.variants]]
+color = "gray"

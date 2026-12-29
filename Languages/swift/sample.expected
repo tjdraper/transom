@@ -1,0 +1,269 @@
+| // A sample of Swift, for the tests.
+  cccccccccccccccccccccccccccccccccccc
+| import SwiftUI
+  kkkkkk NNNNNNN
+| import struct Foundation.Date
+  kkkkkk kkkkkk NNNNNNNNNNoTTTT
+|
+| /// An order's state, *documented*.
+  ccccccccccccccccccccccccccccccccccc
+| enum OrderState: String, CaseIterable, Sendable {
+  kkkk TTTTTTTTTT. TTTTTT. TTTTTTTTTTTT. TTTTTTTT .
+|     case open = "open", paid
+      kkkk CCCC o ssssss. CCCC
+|     case shipped(Date, carrier: String? = nil)
+      kkkk CCCCCCC.TTTT. ppppppp. TTTTTTo o kkk.
+|     indirect case split(OrderState, OrderState)
+      kkkkkkkk kkkk CCCCC.TTTTTTTTTT. TTTTTTTTTT.
+| }
+  .
+|
+| /* A block comment /* with another inside */ */
+  ccccccccccccccccccccccccccccccccccccccccccccccc
+| protocol Priced: AnyObject {
+  kkkkkkkk TTTTTT. TTTTTTTTT .
+|     associatedtype Unit: Numeric = Double
+      kkkkkkkkkkkkkk TTTT. TTTTTTT o TTTTTT
+|     var total: Double { get }
+      kkk mmmmm. TTTTTT . kkk .
+|     func price<T>(of item: T) async throws(PriceError) -> Unit where T: Hashable
+      kkkk fffff.T..pp pppp. T. kkkkk kkkkkk.TTTTTTTTTT. oo TTTT kkkkk T. TTTTTTTT
+| }
+  .
+|
+| struct PriceError: Error { let code: Int }
+  kkkkkk TTTTTTTTTT. TTTTT . kkk mmmm. TTT .
+|
+| typealias Handler = @Sendable (Result<Int, any Error>) -> Void
+  kkkkkkkkk TTTTTTT o @@@@@@@@@ .TTTTTT.TTT. kkk TTTTT.. oo TTTT
+|
+| @propertyWrapper
+  @@@@@@@@@@@@@@@@
+| struct Clamped {
+  kkkkkk TTTTTTT .
+|     private var value = 0
+      kkkkkkk kkk mmmmm o n
+|     var wrappedValue: Int {
+      kkk mmmmmmmmmmmm. TTT .
+|         get { value }
+          kkk . vvvvv .
+|         set { value = min(max(newValue, 0), 100) }
+          kkk . vvvvv o fff.fff.vvvvvvvv. n.. nnn. .
+|     }
+      .
+| }
+  .
+|
+| @resultBuilder
+  @@@@@@@@@@@@@@
+| enum ListBuilder {
+  kkkk TTTTTTTTTTT .
+|     static func buildBlock(_ parts: String...) -> [String] { parts }
+      kkkkkk kkkk ffffffffff.p ppppp. TTTTTTooo. oo .TTTTTT. . vvvvv .
+| }
+  .
+|
+| actor OrderStore: Priced {
+  kkkkk TTTTTTTTTT. TTTTTT .
+|     static let shared = OrderStore()
+      kkkkkk kkk mmmmmm o TTTTTTTTTT..
+|     private(set) var orders: [Int: OrderState] = [:]
+      kkkkkkk.kkk. kkk mmmmmm. .TTT. TTTTTTTTTT. o ...
+|     nonisolated let id = 0xFF_00
+      kkkkkkkkkkk kkk mm o nnnnnnn
+|     @Clamped var discount: Int
+      @@@@@@@@ kkk mmmmmmmm. TTT
+|     weak var delegate: (any AnyObject)?
+      kkkk kkk mmmmmmmm. .kkk TTTTTTTTT.o
+|     var total: Double = 2.5e3 { didSet { print("was \(oldValue)") } }
+      kkk mmmmm. TTTTTT o nnnnn . kkkkkk . fffff.sssss..vvvvvvvv.s. . .
+|
+|     init() {}
+      kkkk.. ..
+|     deinit { orders.removeAll() }
+      kkkkkk . vvvvvvofffffffff.. .
+|
+|     subscript(index: Int) -> OrderState? { orders[index] }
+      kkkkkkkkk.ppppp. TTT. oo TTTTTTTTTTo . ffffff.vvvvv. .
+|
+|     func price<T: Hashable>(of item: T) async throws(PriceError) -> Double {
+      kkkk fffff.T. TTTTTTTT..pp pppp. T. kkkkk kkkkkk.TTTTTTTTTT. oo TTTTTT .
+|         guard item.hashValue != 0, let first = orders.values.first else {
+          kkkkk vvvvommmmmmmmm oo n. kkk vvvvv o vvvvvvommmmmmommmmm kkkk .
+|             throw PriceError(code: -1)
+              kkkkk TTTTTTTTTT.pppp. on.
+|         }
+          .
+|         _ = first
+          k o vvvvv
+|         return Double(orders.count) * 9.5 + Double(0b1010 | 0o17)
+          kkkkkk TTTTTT.vvvvvvommmmm. o nnn o TTTTTT.nnnnnn o nnnn.
+|     }
+      .
+|
+|     func load(from url: URL) async -> some Sequence<Int> {
+      kkkk ffff.pppp ppp. TTT. kkkkk oo kkkk TTTTTTTT.TTT. .
+|         do {
+          kk .
+|             let data = try await fetch(url)
+              kkk vvvv o kkk kkkkk fffff.vvv.
+|             if let count = data?.count, count > 0 { return [count] }
+              kk kkk vvvvv o vvvvoommmmm. vvvvv o n . kkkkkk .vvvvv. .
+|         } catch PriceError.self {
+          . kkkkk TTTTTTTTTTokkkk .
+|             return []
+              kkkkkk ..
+|         } catch let error as PriceError where error.code == 1 {
+          . kkkkk kkk vvvvv kk TTTTTTTTTT kkkkk vvvvvommmm oo n .
+|             fatalError("\(error)")
+              ffffffffff.s..vvvvv.s.
+|         } catch {
+          . kkkkk .
+|             print(error.localizedDescription)
+              fffff.vvvvvommmmmmmmmmmmmmmmmmmm.
+|         }
+          .
+|         return (1..<10).lazy.map { $0 * 2 }.filter { value in value.isMultiple(of: 4) }
+          kkkkkk .nooonn.ommmmofff . pp o n .offffff . ppppp kk vvvvvoffffffffff.pp. n. .
+|     }
+      .
+| }
+  .
+|
+| prefix operator √
+  kkkkkk kkkkkkkk o
+| prefix func √ (value: Double) -> Double { value.squareRoot() }
+  kkkkkk kkkk o .ppppp. TTTTTT. oo TTTTTT . vvvvvoffffffffff.. .
+|
+| final class Receipt: Document, @unchecked Sendable {
+  kkkkk kkkkk TTTTTTT. TTTTTTTT. @@@@@@@@@@ TTTTTTTT .
+|     lazy var lines: [String] = []
+      kkkk kkk mmmmm. .TTTTTT. o ..
+|     static func == (lhs: Receipt, rhs: Receipt) -> Bool { lhs === rhs }
+      kkkkkk kkkk oo .ppp. TTTTTTT. ppp. TTTTTTT. oo TTTT . vvv ooo vvv .
+|     override convenience init() { self.init(title: nil) }
+      kkkkkkkk kkkkkkkkkkk kkkk.. . kkkkoffff.ppppp. kkk. .
+|
+|     mutating func total(of amounts: sending [Double]) async -> Double {
+      kkkkkkkk kkkk fffff.pp ppppppp. kkkkkkk .TTTTTT.. kkkkk oo TTTTTT .
+|         defer { lines.removeAll() }
+          fffff . vvvvvofffffffff.. .
+|         async let first = fee(for: \Order.total)
+          kkkkk kkk vvvvv o fff.ppp. oTTTTTommmmm.
+|         for await amount in stream where amount is Double { await log(amount) }
+          kkk kkkkk vvvvvv kk vvvvvv kkkkk vvvvvv kk TTTTTT . kkkkk fff.vvvvvv. .
+|         outer: for amount in amounts {
+          NNNNNN kkk vvvvvv kk vvvvvvv .
+|             if amount < 1_000.5e-3 || amount >= 0x1p4 { break outer }
+              kk vvvvvv o nnnnnnnnnn oo vvvvvv oo nnnnn . kkkkk NNNNN .
+|         }
+          .
+|         let kind = try? decode(consume amounts) as! [Double]
+          kkk vvvv o kkko ffffff.kkkkkkk vvvvvvv. kkk .TTTTTT.
+|         return super.total + √16 + (await first)
+          kkkkkk kkkkkommmmm o onn o .kkkkk vvvvv.
+|     }
+      .
+| }
+  .
+|
+| extension OrderStore where Unit == Double {
+  kkkkkkkkk TTTTTTTTTT kkkkk TTTT oo TTTTTT .
+|     @MainActor
+      @@@@@@@@@@
+|     func describe(_ state: OrderState, verbose: inout Bool) -> String {
+      kkkk ffffffff.p ppppp. TTTTTTTTTT. ppppppp. kkkkk TTTT. oo TTTTTT .
+|         switch state {
+          kkkkkk vvvvv .
+|         case .open, .paid where verbose:
+          kkkk oCCCC. oCCCC kkkkk vvvvvvv.
+|             return #"raw "quoted" \n and \#(state.rawValue)"#
+              kkkkkk ssssssssssssssssssssss...vvvvvommmmmmmm.ss
+|         case let .shipped(date, carrier: name?):
+          kkkk kkk oCCCCCCC.vvvv. ppppppp. vvvvo..
+|             return """
+              kkkkkk sss
+|                 Shipped \(date.formatted()) by \(name.uppercased())\t\u{2014}
+  ssssssssssssssssssssssss..vvvvofffffffff...ssss..vvvvoffffffffff...eeeeeeeeee
+|                 """
+  sssssssssssssssssss
+|         case .split(let left, _) where left != .open:
+          kkkk oCCCCC.kkk vvvv. k. kkkkk vvvv oo oCCCC.
+|             fallthrough
+              kkkkkkkkkkk
+|         default:
+          kkkkkkk.
+|             verbose.toggle()
+              vvvvvvvoffffff..
+|         }
+          .
+|         for case let (key, value) in orders where key is Int {
+          kkk kkkk kkk .vvv. vvvvv. kk vvvvvv kkkkk vvv kk TTT .
+|             print(key, value as? String ?? "?", separator: ", ")
+              fffff.vvv. vvvvv kkk TTTTTT oo sss. ppppppppp. ssss.
+|         }
+          .
+|         var tries = 3
+          kkk vvvvv o n
+|         repeat { tries -= 1 } while tries > 0 && !verbose
+          kkkkkk . vvvvv oo n . kkkkk vvvvv o n oo ovvvvvvv
+|         return verbose ? "yes" : "no"
+          kkkkkk vvvvvvv o sssss . ssss
+|     }
+      .
+| }
+  .
+|
+| struct OrderList: View {
+  kkkkkk TTTTTTTTT. TTTT .
+|     @State private var search = ""
+      @@@@@@ kkkkkkk kkk mmmmmm o ss
+|     @Environment(\.dismiss) private var dismiss
+      @@@@@@@@@@@@.oommmmmmm. kkkkkkk kkk mmmmmmm
+|     let orders: [Order]
+      kkk mmmmmm. .TTTTT.
+|
+|     var body: some View {
+      kkk mmmm. kkkk TTTT .
+|         List(orders.sorted(by: \.total)) { order in
+          TTTT.vvvvvvoffffff.pp. oommmmm.. . ppppp kk
+|             Text(order.name).font(.headline)
+              TTTT.vvvvvommmm.offff.oCCCCCCCC.
+|         }
+          .
+|         .task { [weak self] in await self?.reload() }
+          offff . .kkkk kkkk. kk kkkkk kkkkooffffff.. .
+|     }
+      .
+|
+|     func matches() -> Predicate<Order> {
+      kkkk fffffff.. oo TTTTTTTTT.TTTTT. .
+|         let pattern = /ORD-(\d+)[a-z]*/
+          kkk vvvvvvv o sssssoeeooososoos
+|         #if os(macOS) && DEBUG
+          @@@ @@.CCCCC. oo CCCCC
+|         print(#file, #line, pattern)
+          fffff.@@@@@. @@@@@. vvvvvvv.
+|         #elseif canImport(UIKit)
+          @@@@@@@ @@@@@@@@@.CCCCC.
+|         print("iOS")
+          fffff.sssss.
+|         #else
+          @@@@@
+|         #warning("unsupported")
+          @@@@@@@@@@@@@@@@@@@@@@@
+|         #endif
+          @@@@@@
+|         if #available(iOS 17, *) {}
+          kk @@@@@@@@@@.CCC nn. o. ..
+|         return #Predicate<Order> { $0.total > 100 }
+          kkkkkk @@@@@@@@@@.TTTTT. . ppommmmm o nnn .
+|     }
+      .
+| }
+  .
+|
+| #Preview { OrderList(orders: []) }
+  @@@@@@@@ . TTTTTTTTT.pppppp. ... .
+|
+Folds: 6-9 13-16 24-29 26-28 33-34 37-70 50-55 51-52 58-69 59-67 76-90 81-89 85-86 93-114 95-113 96-106 100-101 108-109 117-140 122-126 123-124 129-139

@@ -1,0 +1,91 @@
+// A sample of Less, for the tests.
+/* Styles for an order summary,
+   with the shapes drawn beside it. */
+@import (reference) "shapes.less";
+@plugin "clamp";
+
+@base: 16px;
+@ratio: 1.5;
+@brand: #0a7bff;
+@name: card;
+@which: "brand";
+
+.rounded(@radius: 4px) {
+  border-radius: @radius;
+}
+
+.shadow(@x, @y: 2px, @rest...) {
+  box-shadow: @x @y @rest;
+}
+
+.size(@width) when (@width > 0) {
+  width: @width;
+}
+
+#theme {
+  .dark {
+    background: #222;
+  }
+}
+
+.@{name} {
+  .rounded(8px);
+  .size(20px);
+  #theme.dark();
+  color: @@which;
+  margin: (@base * 2) - 4px auto !important;
+  background: url("@{name}.png") fade(@brand, 50%);
+  border-color: darken($color, 10%);
+  @{name}-gap: @base;
+  height: e("@{base}");
+
+  &:hover,
+  &.is-open::before {
+    color: lighten(@brand, 10%);
+  }
+
+  .title:extend(.heading all) {
+    font-size: @base !important;
+  }
+
+  & > li + li ~ a[target="_blank"] {
+    width: e("calc(100% - 4px)");
+  }
+
+  @media screen and (max-width: 600px) {
+    display: none;
+  }
+}
+
+each(@list, {
+  .gap-@{value} { gap: @value; }
+});
+
+@keyframes pulse {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@detached: { color: red; };
+@mode: dark;
+
+.box(@w; @h: 2px) when (iscolor(@w)) and (lightness(@h) > 50%) {
+  width: ~"calc(100% - @{w})";
+  color: if((@mode = dark), white, black);
+}
+
+.loop(@i) when (@i > 0) {
+  .w-@{i} { width: (@i * 100% / 12); }
+  .loop(@i - 1);
+}
+
+#ns { .m() { color: red; } }
+
+.panel {
+  > li { background+: url(1.png); }
+  #ns > .m();
+  #ns.m() !important;
+  .box(1px; @h: 3px);
+  @detached();
+  &:extend(.card all);
+}

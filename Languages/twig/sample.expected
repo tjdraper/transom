@@ -1,0 +1,141 @@
+| {# A sample of Twig, for the tests. #}
+  cccccccccccccccccccccccccccccccccccccc
+| {% extends "base.html.twig" %}
+  << kkkkkkk ssssssssssssssss <<
+| {% import "forms.html.twig" as forms %}
+  << kkkkkk sssssssssssssssss kk NNNNN <<
+| {% from "macros.html.twig" import price as money, badge %}
+  << kkkk ssssssssssssssssss kkkkkk fffff kk fffff. fffff <<
+|
+| {% block title %}Orders{% endblock %}
+  << kkkkk fffff <<      << kkkkkkkk <<
+|
+| {%- macro row(order, currency = "EUR", precision = 2, open = false, tags = []) -%}
+  <<< kkkkk fff.ppppp. pppppppp o sssss. ppppppppp o n. pppp o kkkkk. pppp o ... <<<
+|   <tr><td>{{ order.id }}</td><td>{{ order.total|number_format(precision) }} {{ currency }}</td></tr>
+    .<<..<<.<< vvvvvomm <<..<<..<<.<< vvvvvommmmmofffffffffffff.vvvvvvvvv. << << vvvvvvvv <<..<<...<<.
+| {%- endmacro -%}
+  <<< kkkkkkkk <<<
+|
+| {% block body %}
+  << kkkkk ffff <<
+| <!DOCTYPE html>
+  ..kkkkkkkkkkkk.
+| <html lang="en">
+  .<<<< aaaaossss.
+| <head>
+  .<<<<.
+|   <style>
+    .<<<<<.
+|     .order { color: #0a7bff; }
+      .TTTTT . mmmmm. nnnnnnn. .
+|   </style>
+    ..<<<<<.
+| </head>
+  ..<<<<.
+| <body class="{{ theme }} wide" data-count="{{ orders|length }}">
+  .<<<< aaaaaos<< vvvvv << sssss aaaaaaaaaaos<< vvvvvvoffffff <<s.
+|   {#
+    cc
+|      Orders, newest first.
+  cccccccccccccccccccccccccc
+|   #}
+  cccc
+|   {% set total, shown = 0, 'none' %}
+    << kkk vvvvv. vvvvv o n. ssssss <<
+|   {% set options = {
+    << kkk vvvvvvv o .
+|     'compact': true,
+      sssssssss. kkkk.
+|     limit: 10,
+      mmmmm. nn.
+|     (prefix ~ 'key'): null,
+      .vvvvvv o sssss.. kkkk.
+|     sizes: [1, 2.5, 1.5e+3],
+      mmmmm. .n. nnn. nnnnnn..
+|   } %}
+    . <<
+|
+|   <h1>{{ "Hello #{user.name|title}, you have #{orders|length} orders" }}</h1>
+    .<<.<< sssssss..vvvvommmmofffff.sssssssssss..vvvvvvoffffff.ssssssss <<..<<.
+|   <ul>
+    .<<.
+|     {% for key, order in orders %}
+      << kkk vvv. vvvvv kk vvvvvv <<
+|       <li id="order-{{ key }}" class="{{ loop.first ? 'first' : '' }}">
+        .<< aaosssssss<< vvv <<s aaaaaos<< vvvvommmmm o sssssss o ss <<s.
+|         {{ _self.row(order, currency = 'USD') }}
+          << vvvvvofff.vvvvv. pppppppp o sssss. <<
+|         {{ money(order.total) }} {{ forms.input('note', order.note ?? 'none') }}
+          << fffff.vvvvvommmmm. << << vvvvvofffff.ssssss. vvvvvommmm oo ssssss. <<
+|       </li>
+        ..<<.
+|     {% else %}
+      << kkkk <<
+|       <li>Nothing yet &mdash; {{ name ?: 'guest' }}</li>
+        .<<.            eeeeeee << vvvv oo sssssss <<..<<.
+|     {% endfor %}
+      << kkkkkk <<
+|   </ul>
+    ..<<.
+|
+|   {% if user is defined and not user.blocked %}
+    << kk vvvv kk kkkkkkk kkk kkk vvvvommmmmmm <<
+|     <p>{{ orders|map(o => o.total * 1.2)|reduce((sum, t) => sum + t, 0) }}</p>
+      .<.<< vvvvvvofff.p oo vommmmm o nnn.offffff..ppp. p. oo vvv o v. n. <<..<.
+|   {% elseif total >= 100 or user.name starts with 'A' %}
+    << kkkkkk vvvvv oo nnn kk vvvvommmm kkkkkkkkkkk sss <<
+|     <p>{{ user.address?.city }}</p>
+      .<.<< vvvvommmmmmmoommmm <<..<.
+|   {% elseif total is not divisible by(3) and id in [1, 2] %}
+    << kkkkkk vvvvv kkkkkk kkkkkkkkkkkk.n. kkk vv kk .n. n. <<
+|     <p>{{ -total + (tax - 1) * 2 // 3 % 4 ** 2 }}</p>
+      .<.<< ovvvvv o .vvv o n. o n oo n o n oo n <<..<.
+|   {% else %}
+    << kkkk <<
+|     <p>{{ name|default('it\'s')|upper|slice(0, 3) }}</p>
+      .<.<< vvvvofffffff.sssssss.offfffofffff.n. n. <<..<.
+|   {% endif %}
+    << kkkkk <<
+|
+|   {% for i in 1..5 %}{{ cycle(['odd', 'even'], i) }}{% endfor %}
+    << kkk v kk noon <<<< fffff..sssss. ssssss.. v. <<<< kkkkkk <<
+|   {% include 'card.html.twig' with {title: 'Shapes', count: items|length} only %}
+    << kkkkkkk ssssssssssssssss kkkk .mmmmm. ssssssss. mmmmm. vvvvvoffffff. kkkk <<
+|   {% include 'missing.html.twig' ignore missing %}
+    << kkkkkkk sssssssssssssssssss kkkkkkkkkkkkkk <<
+|   {% for item in items[0].children %}
+    << kkk vvvv kk vvvvv.n.ommmmmmmm <<
+|     <a href="{{ path('order', id: item.id, _locale: 'en') }}">{{ order.customer().name|upper }}</a>
+      .< aaaaos<< ffff.sssssss. pp. vvvvomm. ppppppp. ssss. <<s.<< vvvvvoffffffff..ommmmofffff <<..<.
+|   {% endfor %}
+    << kkkkkk <<
+|   {% if items has some v => v.open %}{{ sizes[1:2]|join(', ') }}{% endif %}
+    << kk vvvvv kkkkkkkk p oo vommmm <<<< vvvvv.n.n.offff.ssss. <<<< kkkkk <<
+|   {% embed "panel.html.twig" %}
+    << kkkkk sssssssssssssssss <<
+|     {% block heading %}{{ parent() }} {{ block('title') }}{% endblock %}
+      << kkkkk fffffff <<<< ffffff.. << << fffff.sssssss. <<<< kkkkkkkk <<
+|   {% endembed %}
+    << kkkkkkkk <<
+|   {% apply upper %}circle{% endapply %}
+    << kkkkk fffff <<      << kkkkkkkk <<
+|   {% verbatim %}{{ untouched }}{% endverbatim %}
+    << kkkkkkkk <<<< vvvvvvvvv <<<< kkkkkkkkkkk <<
+|
+|   <script>
+    .<<<<<<.
+|     const count = Number("{{ orders|length }}");
+      kkkkk vvvvv o ffffff.s<< vvvvvvoffffff <<s..
+|     console.log(`Orders: ${count}`);
+      vvvvvvvofff.sssssssss..vvvvv.s..
+|   </script>
+    ..<<<<<<.
+| </body>
+  ..<<<<.
+| </html>
+  ..<<<<.
+| {% endblock %}
+  << kkkkkkkk <<
+|
+Folds: 8-9 12-72 14-71 15-18 16-17 20-70 21-22 25-29 33-41 34-40 35-37 44-51 57-58 61-62 67-69

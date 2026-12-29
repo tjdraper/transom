@@ -1,0 +1,10 @@
+{
+  "name": "JSON",
+  "extensions": ["json", "jsonc", "json5", "webmanifest", "geojson"],
+  "fileNames": [".prettierrc", ".eslintrc", "composer.lock"],
+  "grammar": "json",
+  "lineComment": "//",
+  "blockComment": ["/*", "*/"],
+  "brackets": [["[", "]"], ["{", "}"]],
+  "quotes": ["\""]
+}

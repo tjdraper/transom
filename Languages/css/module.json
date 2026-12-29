@@ -1,0 +1,8 @@
+{
+  "name": "CSS",
+  "extensions": ["css"],
+  "grammar": "css",
+  "blockComment": ["/*", "*/"],
+  "brackets": [["(", ")"], ["[", "]"], ["{", "}"]],
+  "quotes": ["'", "\""]
+}

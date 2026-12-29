@@ -7,11 +7,12 @@ Transom is organized by what people do with it, such as opening a project or sea
 | Folder | What it is | Reached by |
 | --- | --- | --- |
 | `Runner/` | The `transom` binary, in Go: the runner, and the command that talks to it | Every client, only through the protocol |
-| `Core/` | The text editor's logic in C++20: text, undo, selections, and layout now, then highlighting, folding, and indentation. It draws nothing | Both apps, directly |
+| `Core/` | The text editor's logic in C++20: text, undo, selections, layout, and highlighting now, then folding and indentation. It draws nothing | Both apps, directly |
 | `Apple/` | The app for Mac, iPad, and iPhone, and `TransomKit`, the protocol's client in Swift | |
 | `Linux/` | The app for Linux, in C++20 and Qt 6 Quick, with the protocol's client in `src/Protocol/` | |
 | `Protocol/` | The spec, and the fixtures every client tests against | All three clients' tests |
-| `Languages/` | A module for each language | The runner, and the apps |
+| `Languages/` | A module for each language | The runner, and the core, which has a copy built in |
+| `Grammars/` | Tree-sitter and its parsers, exactly as their authors released them | The core |
 | `Scripts/` | Building, testing, and the Git hooks | |
 
 `Prototype/` is throwaway code from slice A2. Nothing builds on it, and `Scripts/build-and-test.sh` leaves it out.
@@ -38,6 +39,13 @@ What's typed passes through these, and what other programs and devices change co
 3. **`OpenFile`,** in the app, passes that on, and makes the changes that arrive. Every tab with the file shares it.
 4. **`DocumentLink`,** in TransomKit, is where the main thread and the client meet. Neither waits for the other, and it's what keeps a change from elsewhere from crossing one that's being typed.
 5. **`RunnerClient`** holds the conversation with one runner, off the main thread. It puts edits on this computer's disk before it sends them.
+
+## Highlighting
+
+1. **`Languages/`** says how each language is highlighted. `Scripts/embed-languages.py` copies that into `Core/src/Languages/LanguageTable.cpp`, which is checked in.
+2. **`SyntaxTree`** has a tree for the file's language, and one for each piece of another language inside it. An edit reparses only the trees it touches.
+3. **`Highlighter`** keeps the styles of the lines on screen. Laying out a view brings them up to date, and stops after 2 ms.
+4. **`ParseJob`** does what didn't fit in that. The app runs it on another thread, hands it back, and lays out again. Until then, the lines keep the styles they have, and typing goes on.
 
 ## Shared code
 

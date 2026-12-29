@@ -1,0 +1,184 @@
+| //go:build !windows
+  @@@@@@@@@@@@@@@@@@@
+|
+| // A sample of Go, for the tests.
+  ccccccccccccccccccccccccccccccccc
+| package shapes
+  kkkkkkk NNNNNN
+|
+| import (
+  kkkkkk .
+| 	"errors"
+  	ssssssss
+| 	"fmt"
+  	sssss
+| 	m "math"
+  	N ssssss
+| 	_ "strings"
+  	  sssssssss
+| )
+  .
+|
+| /* Orders are priced in cents.
+  cccccccccccccccccccccccccccccc
+|    Nothing here is real. */
+  ccccccccccccccccccccccccccc
+|
+| const MaxItems = 0x40
+  kkkkk CCCCCCCC o nnnn
+| const ratio, mask = 1.5e-3, 0b1010_1111
+  kkkkk CCCCC. vvvv o nnnnnn. nnnnnnnnnnn
+|
+| type Status uint8
+  kkkk TTTTTT kkkkk
+|
+| const (
+  kkkkk .
+| 	Pending Status = iota + 1
+  	CCCCCCC TTTTTT o kkkk o n
+| 	Shipped
+  	CCCCCCC
+| )
+  .
+|
+| var ErrEmpty = errors.New("order is empty\n")
+  kkk vvvvvvvv o vvvvvvofff.sssssssssssssssees.
+|
+| type Shape interface {
+  kkkk TTTTT kkkkkkkkk .
+| 	fmt.Stringer
+  	NNNoTTTTTTTT
+| 	Area() float64
+  	ffff.. kkkkkkk
+| }
+  .
+|
+| type Number interface{ ~int | ~float64 }
+  kkkk TTTTTT kkkkkkkkk. okkk o okkkkkkk .
+|
+| type Circle struct {
+  kkkk TTTTTT kkkkkk .
+| 	Radius float64 `json:"radius,omitempty"`
+  	mmmmmm kkkkkkk sssssssssssssssssssssssss
+| 	tags   map[string]*[]byte
+  	mmmm   kkk.kkkkkk.o..kkkk
+| }
+  .
+|
+| type Stack[T any] struct{ items []T }
+  kkkk TTTTT.T kkk. kkkkkk. mmmmm ..T .
+|
+| type Alias = Stack[int]
+  kkkk TTTTT o TTTTT.kkk.
+|
+| func (c *Circle) Area() float64 { return m.Pi * c.Radius * c.Radius }
+  kkkk .p oTTTTTT. ffff.. kkkkkkk . kkkkkk vomm o vommmmmm o vommmmmm .
+|
+| func Sum[T Number](values ...T) (total T) {
+  kkkk fff.T TTTTTT..pppppp oooT. .ppppp T. .
+| 	for _, v := range values {
+  	kkk v. v oo kkkkk vvvvvv .
+| 		total += v
+  		vvvvv oo v
+| 	}
+  	.
+| 	return
+  	kkkkkk
+| }
+  .
+|
+| func worker(id int, jobs <-chan int, done chan<- struct{}) {
+  kkkk ffffff.pp kkk. pppp ookkkk kkk. pppp kkkkoo kkkkkk... .
+| 	defer close(done)
+  	kkkkk fffff.vvvv.
+| 	for {
+  	kkk .
+| 		select {
+  		kkkkkk .
+| 		case job, ok := <-jobs:
+  		kkkk vvv. vv oo oovvvv.
+| 			if !ok {
+  			kk ovv .
+| 				return
+  				kkkkkk
+| 			}
+  			.
+| 			fmt.Printf("worker %d: %v %c\t\u00e9", id, job, 'x')
+  			vvvoffffff.ssssssssssssssssseeeeeeees. vv. vvv. sss.
+| 		default:
+  		kkkkkkk.
+| 			continue
+  			kkkkkkkk
+| 		}
+  		.
+| 	}
+  	.
+| }
+  .
+|
+| func main() {
+  kkkk ffff.. .
+| 	jobs, done := make(chan int, MaxItems), make(chan struct{})
+  	vvvv. vvvv oo ffff.kkkk kkk. vvvvvvvv.. ffff.kkkk kkkkkk...
+| 	go worker(1, jobs, done)
+  	kk ffffff.n. vvvv. vvvv.
+| 	circle := &Circle{Radius: 2.5, tags: nil}
+  	vvvvvv oo oTTTTTT.mmmmmm. nnn. mmmm. kkk.
+| 	sizes := [...]int{1, 2, 3}
+  	vvvvv oo .ooo.kkk.n. n. n.
+| 	prices := map[string]float64{"tea": 3_000.50, "cake": imag(4i) + 1}
+  	vvvvvv oo kkk.kkkkkk.kkkkkkk.sssss. nnnnnnnn. ssssss. ffff.nn. o n.
+| 	double := func(n int) int { return n << 1 &^ 1 }
+  	ffffff oo kkkk.p kkk. kkk . kkkkkk v oo n oo n .
+| 	// language=SQL
+  	ccccccccccccccc
+| 	query := `select id, total from orders where total > 10`
+  	vvvvv oo skkkkkk mm. mmmmm kkkk TTTTTT kkkkk mmmmm o nns
+| 	var shape Shape
+  	kkk vvvvv TTTTT
+| 	switch s := any(circle).(type) {
+  	kkkkkk v oo kkk.vvvvvv.o.kkkk. .
+| 	case Shape:
+  	kkkk TTTTT.
+| 		shape = s
+  		vvvvv o v
+| 	case nil:
+  	kkkk kkk.
+| 		panic(ErrEmpty)
+  		fffff.vvvvvvvv.
+| 	}
+  	.
+| outer:
+  NNNNN.
+| 	for i := 0; i < len(sizes); i++ {
+  	kkk v oo n. v o fff.vvvvv.. voo .
+| 		switch {
+  		kkkkkk .
+| 		case i == 1 && true || false:
+  		kkkk v oo n oo kkkk oo kkkkk.
+| 			fallthrough
+  			kkkkkkkkkkk
+| 		case sizes[i:] != nil:
+  		kkkk vvvvv.v.. oo kkk.
+| 			break outer
+  			kkkkk NNNNN
+| 		}
+  		.
+| 		goto end
+  		kkkk NNN
+| 	}
+  	.
+| end:
+  NNN.
+| 	jobs <- double(Sum[int](sizes[:2]...))
+  	vvvv oo ffffff.vvv.vvv..vvvvv..n.ooo..
+| 	close(jobs)
+  	fffff.vvvv.
+| 	<-done
+  	oovvvv
+| 	fmt.Println(shape.Area(), prices, query, float64(MaxItems))
+  	vvvofffffff.vvvvvoffff... vvvvvv. vvvvv. kkkkkkk.vvvvvvvv..
+| }
+  .
+|
+Folds: 6-10 21-23 28-30 35-37 46-50 47-48 53-65 55-64 56-63 58-59 68-98 78-82 85-92 86-90

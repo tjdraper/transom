@@ -1,0 +1,204 @@
+| // A sample of Objective-C, for the tests.
+  cccccccccccccccccccccccccccccccccccccccccc
+| #import <Foundation/Foundation.h>
+  @@@@@@@ sssssssssssssssssssssssss
+| #import "Order.h"
+  @@@@@@@ sssssssss
+| @import UIKit;
+  kkkkkkk NNNNN.
+|
+| #define ORDER_LIMIT 64
+  @@@@@@@ CCCCCCCCCCC nn
+| #define ORDLog(fmt, ...) NSLog((@"[orders] " fmt), ##__VA_ARGS__)
+  @@@@@@@ ffffff.ppp. ooo. fffff..ssssssssssss vvv..   CCCCCCCCCCC.
+|
+| typedef enum : NSInteger {
+  kkkkkkk kkkk . TTTTTTTTT .
+|     OrderStateOpen,
+      CCCCCCCCCCCCCC.
+|     OrderStatePaid = 1 << 2,
+      CCCCCCCCCCCCCC o n oo n.
+| } OrderState;
+  . TTTTTTTTTT.
+|
+| typedef void (^OrderHandler)(BOOL done, NSError * _Nullable error);
+  kkkkkkk kkkk .oTTTTTTTTTTTT..kkkk pppp. TTTTTTT o kkkkkkkkk ppppp..
+| static NSString * const OrderDomain = @"orders";
+  kkkkkk TTTTTTTT o kkkkk vvvvvvvvvvv o sssssssss.
+|
+| @class Customer;
+  kkkkkk TTTTTTTT.
+|
+| @protocol Priced <NSObject>
+  kkkkkkkkk TTTTTT .TTTTTTTT.
+| @required
+  kkkkkkkkk
+| - (double)total;
+  o .kkkkkk.fffff.
+| @optional
+  kkkkkkkkk
+| - (void)reprice;
+  o .kkkk.fffffff.
+| @end
+  kkkk
+|
+| @interface Order : NSObject <Priced, NSCopying> {
+  kkkkkkkkkk TTTTT . TTTTTTTT .TTTTTT. TTTTTTTTT. .
+|     @private
+      kkkkkkkk
+|     NSUInteger _count;
+      TTTTTTTTTT mmmmmm.
+| }
+  .
+|
+| @property (nonatomic, readonly, copy) NSString *identifier;
+  kkkkkkkkk .kkkkkkkkk. kkkkkkkk. kkkk. TTTTTTTT ommmmmmmmmm.
+| @property (nonatomic, weak, nullable) Customer *customer;
+  kkkkkkkkk .kkkkkkkkk. kkkk. kkkkkkkk. TTTTTTTT ommmmmmmm.
+| @property (class, nonatomic, getter=isReady) BOOL ready;
+  kkkkkkkkk .kkkkk. kkkkkkkkk. kkkkkkofffffff. kkkk mmmmm.
+| @property (nonatomic, weak) IBOutlet UILabel *label API_AVAILABLE(ios(17.0));
+  kkkkkkkkk .kkkkkkkkk. kkkk. @@@@@@@@ TTTTTTT ommmmm @@@@@@@@@@@@@.CCC.nnnn...
+|
+| - (instancetype)initWithIdentifier:(NSString *)identifier NS_DESIGNATED_INITIALIZER;
+  o .kkkkkkkkkkkk.ffffffffffffffffff..TTTTTTTT o.pppppppppp @@@@@@@@@@@@@@@@@@@@@@@@@.
+| + (nullable instancetype)orderNamed:(NSString *)name count:(NSUInteger)count;
+  o .kkkkkkkk kkkkkkkkkkkk.ffffffffff..TTTTTTTT o.pppp fffff..TTTTTTTTTT.ppppp.
+|
+| @end
+  kkkk
+|
+| @interface Order (Printing)
+  kkkkkkkkkk TTTTT .NNNNNNNN.
+| - (void)printWithCompletion:(OrderHandler)completion;
+  o .kkkk.fffffffffffffffffff..TTTTTTTTTTTT.pppppppppp.
+| @end
+  kkkk
+|
+| #pragma mark - Implementation
+  @@@@@@@ @@@@@@@@@@@@@@@@@@@@@
+|
+| @implementation Order
+  kkkkkkkkkkkkkkk TTTTT
+|
+| @synthesize identifier = _identifier;
+  kkkkkkkkkkk mmmmmmmmmm o mmmmmmmmmmm.
+|
+| - (instancetype)initWithIdentifier:(NSString *)identifier {
+  o .kkkkkkkkkkkk.ffffffffffffffffff..TTTTTTTT o.pppppppppp .
+|     if ((self = [super init])) {
+      kk ..kkkk o .kkkkk ffff... .
+|         _identifier = [identifier copy];
+          vvvvvvvvvvv o .vvvvvvvvvv ffff..
+|     }
+      .
+|     return self;
+      kkkkkk kkkk.
+| }
+  .
+|
+| + (instancetype)orderNamed:(NSString *)name count:(NSUInteger)count {
+  o .kkkkkkkkkkkk.ffffffffff..TTTTTTTT o.pppp fffff..TTTTTTTTTT.ppppp .
+|     Order *order = [[self alloc] initWithIdentifier:name];
+      TTTTT ovvvvv o ..kkkk fffff. ffffffffffffffffff.vvvv..
+|     order->_count = MIN(count, ORDER_LIMIT);
+      vvvvvoommmmmm o fff.vvvvv. CCCCCCCCCCC..
+|     return order;
+      kkkkkk vvvvv.
+| }
+  .
+|
+| - (double)total {
+  o .kkkkkk.fffff .
+|     /* Literals of every kind */
+      cccccccccccccccccccccccccccc
+|     NSArray<NSNumber *> *prices = @[@1, @2.5f, @(3 * 4), @YES, @'x'];
+      TTTTTTToTTTTTTTT oo ovvvvvv o ..nn. nnnnn. o.n o n.. kkkk. ssss..
+|     NSDictionary *names = @{@"first": prices[0], @"rate": @(M_PI)};
+      TTTTTTTTTTTT ovvvvv o ..ssssssss. vvvvvv.n.. sssssss. o.CCCC...
+|     char letter = '\n';
+      kkkk vvvvvv o sees.
+|     double sum = 0x1Fu + .5e-3;
+      kkkkkk vvv o nnnnn o nnnnn.
+|
+|     BOOL (^isLarge)(double) = ^BOOL(double amount) { return amount >= 100.0; };
+      kkkk .ovvvvvvv..kkkkkk. o okkkk.kkkkkk pppppp. . kkkkkk vvvvvv oo nnnnn. ..
+|     for (NSNumber *price in prices) {
+      kkk .TTTTTTTT ovvvvv kk vvvvvv. .
+|         sum += price.doubleValue;
+          vvv oo vvvvvommmmmmmmmmm.
+|     }
+      .
+|     ORDLog(@"%@ has %lu\t%.2f", names[@"first"], (unsigned long)_count, sum);
+      ffffff.sssssssssssseesssss. vvvvv.ssssssss.. .kkkkkkkk kkkk.vvvvvv. vvv..
+|     return sum > 0 ? sum : -1;
+      kkkkkk vvv o n o vvv . nn.
+| }
+  .
+|
+| - (void)printWithCompletion:(OrderHandler)completion {
+  o .kkkk.fffffffffffffffffff..TTTTTTTTTTTT.pppppppppp .
+|     __weak typeof(self) weakSelf = self;
+      kkkkkk kkkkkk.kkkk. vvvvvvvv o kkkk.
+|     __block NSInteger tries = 0;
+      kkkkkkk TTTTTTTTT vvvvv o n.
+|     dispatch_async(dispatch_get_main_queue(), ^{
+      ffffffffffffff.fffffffffffffffffffffff... o.
+|         __strong typeof(weakSelf) strongSelf = weakSelf;
+          kkkkkkkk kkkkkk.vvvvvvvv. vvvvvvvvvv o vvvvvvvv.
+|         if (!strongSelf || strongSelf.customer == nil) return;
+          kk .ovvvvvvvvvv oo vvvvvvvvvvommmmmmmm oo kkk. kkkkkk.
+|         @synchronized (strongSelf) {
+          kkkkkkkkkkkkk .vvvvvvvvvv. .
+|             tries++;
+              vvvvvoo.
+|         }
+          .
+|     });
+      ...
+|
+|     @autoreleasepool {
+      kkkkkkkkkkkkkkkk .
+|         SEL action = @selector(initWithIdentifier:);
+          kkk vvvvvv o kkkkkkkkk.fffffffffffffffffff..
+|         Protocol *priced = @protocol(Priced);
+          TTTTTTTT ovvvvvv o kkkkkkkkk.TTTTTT..
+|         const char *type = @encode(NSRange);
+          kkkkk kkkk ovvvv o kkkkkkk.TTTTTTT..
+|         NSAssert([self respondsToSelector:action], @"%s %@", type, priced);
+          ffffffff..kkkk ffffffffffffffffff.vvvvvv.. ssssssss. vvvv. vvvvvv..
+|     }
+      .
+|
+|     @try {
+      kkkk .
+|         @throw [NSException exceptionWithName:OrderDomain reason:nil userInfo:nil];
+          kkkkkk .TTTTTTTTTTT fffffffffffffffff.vvvvvvvvvvv ffffff.kkk ffffffff.kkk..
+|     } @catch (NSException *exception) {
+      . kkkkkk .TTTTTTTTTTT ovvvvvvvvv. .
+|         completion(NO, NULL);
+          ffffffffff.kk. kkkk..
+|     } @finally {
+      . kkkkkkkk .
+|         Order.ready = YES;
+          TTTTTommmmm o kkk.
+|     }
+      .
+|
+|     if (@available(iOS 17.0, macOS 14.0, *)) {
+      kk .kkkkkkkkkk.CCC nnnn. CCCCC nnnn. o.. .
+|         id<Priced> item = self;
+          kk.TTTTTT. vvvv o kkkk.
+|         Class kind = [item class];
+          kkkkk vvvv o .vvvv fffff..
+|     }
+      .
+| }
+  .
+|
+| @end
+  kkkk
+|
+Folds: 9-11 19-23 26-38 41-42 47-110 51-55 52-53 58-61 64-76 72-73 79-108 82-87 85-86 90-94 97-98 99-100 101-102 105-107
+Not all of it could be read as objective-c
+Not all of it could be read as objective-c

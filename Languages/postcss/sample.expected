@@ -1,0 +1,125 @@
+| /* A sample of PostCSS, for the tests. */
+  ccccccccccccccccccccccccccccccccccccccccc
+| @import "tailwindcss/base";
+  kkkkkkk ssssssssssssssssss.
+|
+| @tailwind base;
+  kkkkkkkkk CCCC.
+| @tailwind utilities;
+  kkkkkkkkk CCCCCCCCC.
+|
+| // Variables and a comment to the end of the line.
+  cccccccccccccccccccccccccccccccccccccccccccccccccc
+| $brand: #0a7bff;
+  vvvvvv. nnnnnnn.
+| $gap: 8px;
+  vvvv. nnn.
+|
+| :root {
+  .aaaa .
+|   --gap: 1rem;
+    vvvvv. nnnn.
+|   --shade: rgb(0 0 0 / 50%);
+    vvvvvvv. fff.n n n o nnn..
+| }
+  .
+|
+| .card {
+  .TTTT .
+|   @apply rounded-lg font-bold hover:underline;
+    kkkkkk CCCCCCCCCC CCCCCCCCC CCCCCCCCCCCCCCC.
+|   @apply w-1/2 !important;
+    kkkkkk CCCCC kkkkkkkkkk.
+|   padding: calc(var(--gap) * 2);
+    mmmmmmm. ffff.fff.vvvvv. o n..
+|   border: 1px solid $brand;
+    mmmmmm. nnn CCCCC vvvvvv.
+|
+|   & .title {
+    < .TTTTT .
+|     font-size: 1.25rem; // twenty pixels
+      mmmmmmmmm. nnnnnnn. cccccccccccccccc
+|     color: theme('colors.blue.500');
+      mmmmm. fffff.sssssssssssssssss..
+|   }
+    .
+|
+|   &:hover,
+    <.aaaaa.
+|   &.is-open::before {
+    <.TTTTTTT..aaaaaa .
+|     transform: translateY(-2px);
+      mmmmmmmmm. ffffffffff.nnnn..
+|   }
+    .
+|
+|   &__footer + & {
+    <TTTTTTTT o < .
+|     margin-top: $gap;
+      mmmmmmmmmm. vvvv.
+|   }
+    .
+|
+|   .sidebar & {
+    .TTTTTTT < .
+|     width: theme('spacing.64');
+      mmmmm. fffff.ssssssssssss..
+|   }
+    .
+|
+|   @media (--small) {
+    kkkkkk .vvvvvvv. .
+|     display: none;
+      mmmmmmm. CCCC.
+|   }
+    .
+| }
+  .
+|
+| @layer components {
+  kkkkkk CCCCCCCCCC .
+|   .btn {
+    .TTT .
+|     @apply py-2 px-4;
+      kkkkkk CCCC CCCC.
+|     transition: opacity .2s ease-out;
+      mmmmmmmmmm. CCCCCCC nnn CCCCCCCC.
+|   }
+    .
+| }
+  .
+|
+| @screen md {
+  kkkkkkk CC .
+|   .grid > .cell[data-wide="true"] {
+    .TTTT o .TTTT.aaaaaaaaaossssss. .
+|     grid-column: span 2 / span 2;
+      mmmmmmmmmmm. CCCC n o CCCC n.
+|   }
+    .
+| }
+  .
+|
+| @media screen and (min-width: theme('screens.lg')) {
+  kkkkkk CCCCCC kkk .mmmmmmmmm. fffff.ssssssssssss.. .
+|   #checkout ~ .receipt {
+    .TTTTTTTT o .TTTTTTT .
+|     content: "\201C paid";
+      mmmmmmm. ssssssssssss.
+|   }
+    .
+| }
+  .
+|
+| @keyframes pulse {
+  kkkkkkkkkk CCCCC .
+|   from { opacity: 0; }
+    kkkk . mmmmmmm. n. .
+|   50% { opacity: .5; }
+    nnn . mmmmmmm. nn. .
+|   to { opacity: 1; }
+    kk . mmmmmmm. n. .
+| }
+  .
+|
+Folds: 11-13 16-42 22-24 28-29 32-33 36-37 40-41 45-49 46-48 52-55 53-54 58-61 59-60 64-67

@@ -1,0 +1,1 @@
+; include ../bash/highlights.scm

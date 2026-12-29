@@ -5,6 +5,7 @@
 #include "TransomCore/Positions.h"
 #include "TransomCore/Rope.h"
 #include "TransomCore/RowLayout.h"
+#include "TransomCore/Styles.h"
 
 #include <atomic>
 #include <cstdint>
@@ -47,6 +48,9 @@ struct Fragment {
     double x = 0;
     const char16_t* text = nullptr;
     std::int32_t textLength = 0;
+    // In UTF-16 units, in order and never overlapping. What's between them is plain.
+    const StyleSpan* styles = nullptr;
+    std::int32_t styleCount = 0;
     // The same for two fragments that draw the same, so a view can reuse what it drew.
     std::uint64_t key = 0;
     bool startsLine = false;
@@ -131,6 +135,7 @@ private:
     struct FragmentStorage {
         Fragment info;
         std::u16string text;
+        std::vector<StyleSpan> styles;
         // The byte within the fragment that each UTF-16 unit starts at, when they differ.
         std::vector<std::int32_t> byteAtUnit;
     };

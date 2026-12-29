@@ -48,6 +48,6 @@ struct EditorPositionTests {
         ("notes", "Plain Text"),
     ])
     func aFileNameTellsTheLanguage(_ name: String, _ language: String) {
-        #expect(LanguageName.name(for: "/shop/" + name) == language)
+        #expect(transom.Language(ofFileAt: "/shop/" + name, Self.document("")).title == language)
     }
 }

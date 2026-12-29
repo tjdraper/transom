@@ -1,4 +1,5 @@
 #if os(macOS)
+import CxxStdlib
 import Foundation
 import TransomCore
 
@@ -42,32 +43,18 @@ enum LineEndingName: String, CaseIterable {
     }
 }
 
-/// What a file's language is called, going by its name. C3 replaces this with the language modules.
-enum LanguageName {
-    static func name(for path: String) -> String {
-        let name = path.lastPathComponent
-        if let known = byName[name.lowercased()] {
-            return known
-        }
-        if name.hasPrefix(".env") {
-            return "Env"
-        }
-        return byExtension[(name as NSString).pathExtension.lowercased()] ?? String(localized: "Plain Text")
+extension transom.Language {
+    /// Goes by the file's name, or the program its first line names.
+    init(ofFileAt path: String, _ document: transom.Document) {
+        self = .ofFile(std.string(path.lastPathComponent), document.firstLine())
     }
 
-    private static let byName = [
-        "dockerfile": "Dockerfile", "cmakelists.txt": "CMake", ".bashrc": "Bash", ".zshrc": "Zsh",
-        ".editorconfig": "INI", ".gitconfig": "INI",
-    ]
+    var title: String {
+        isPlainText() ? String(localized: "Plain Text") : String(name())
+    }
 
-    private static let byExtension = [
-        "js": "JavaScript", "mjs": "JavaScript", "cjs": "JavaScript", "jsx": "JSX", "ts": "TypeScript",
-        "mts": "TypeScript", "cts": "TypeScript", "tsx": "TSX", "html": "HTML", "htm": "HTML", "css": "CSS",
-        "pcss": "PostCSS", "scss": "SCSS", "less": "Less", "php": "PHP", "phtml": "PHP", "twig": "Twig",
-        "swift": "Swift", "m": "Objective-C", "mm": "Objective-C", "go": "Go", "c": "C", "h": "C", "cpp": "C++",
-        "cc": "C++", "cxx": "C++", "hpp": "C++", "qml": "QML", "cmake": "CMake", "sh": "Shell", "bash": "Bash",
-        "zsh": "Zsh", "fish": "Fish", "py": "Python", "json": "JSON", "yml": "YAML", "yaml": "YAML", "toml": "TOML",
-        "xml": "XML", "plist": "XML", "svg": "XML", "ini": "INI", "conf": "INI", "sql": "SQL", "md": "Markdown",
-    ]
+    /// By name, after plain text.
+    static let all: [transom.Language] = [transom.Language()] + (0 ..< count()).map(at)
+        .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
 }
 #endif

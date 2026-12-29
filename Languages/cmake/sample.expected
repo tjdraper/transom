@@ -1,0 +1,115 @@
+| # A sample of CMake, for the tests.
+  ccccccccccccccccccccccccccccccccccc
+| cmake_minimum_required(VERSION 3.28...3.30)
+  ffffffffffffffffffffff.CCCCCCC nnnnnnnnnnn.
+|
+| #[[
+  ccc
+|   Builds a made-up shapes library.
+  cccccccccccccccccccccccccccccccccc
+| ]]
+  cc
+| project(Shapes VERSION 1.2.0 LANGUAGES CXX)
+  fffffff.       CCCCCCC nnnnn CCCCCCCCC CCC.
+|
+| set(CMAKE_CXX_STANDARD 20)
+  fff.vvvvvvvvvvvvvvvvvv nn.
+| set(CMAKE_CXX_STANDARD_REQUIRED ON)
+  fff.vvvvvvvvvvvvvvvvvvvvvvvvvvv kk.
+| set(SHAPE_SOURCES
+  fff.vvvvvvvvvvvvv
+|     src/circle.cpp
+|     src/square.cpp
+| )
+  .
+| set(CACHE{GREETING} TYPE STRING VALUE "hello")
+  fff.vvvvvvvvvvvvvvv CCCC CCCCCC CCCCC sssssss.
+| option(SHAPES_TESTS "Build the tests" OFF)
+  ffffff.vvvvvvvvvvvv sssssssssssssssss kkk.
+|
+| include(GNUInstallDirs)
+  fffffff.              .
+| find_package(Threads REQUIRED)
+  ffffffffffff.        CCCCCCCC.
+|
+| add_library(shapes STATIC ${SHAPE_SOURCES})
+  fffffffffff.       CCCCCC ..vvvvvvvvvvvvv..
+| target_include_directories(shapes PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
+  ffffffffffffffffffffffffff.       CCCCCC                   ..vvvvvvvvvvvvvvvvvvvvvvvv.         .
+| target_link_libraries(shapes PRIVATE Threads::Threads)
+  fffffffffffffffffffff.       CCCCCCC                 .
+| target_compile_options(shapes INTERFACE -Wall -Wextra)
+  ffffffffffffffffffffff.       CCCCCCCCC              .
+|
+| list(APPEND SHAPE_SOURCES src/triangle.cpp)
+  ffff.CCCCCC vvvvvvvvvvvvv                 .
+|
+| function(add_shape_test name)
+  kkkkkkkk.ffffffffffffff pppp.
+|     cmake_parse_arguments(ARG "QUIET" "LABEL" "SOURCES;LIBS" ${ARGN})
+      fffffffffffffffffffff.CCC sssssss sssssss ssssssssesssss ..vvvv..
+|     add_executable(${name} ${ARG_SOURCES})
+      ffffffffffffff...vvvv. ..vvvvvvvvvvv..
+|     add_test(NAME "shapes.${name}" COMMAND ${name})
+      ffffffff.CCCC ssssssss..vvvv.s CCCCCCC ..vvvv..
+|     return()
+      kkkkkk..
+| endfunction()
+  kkkkkkkkkkk..
+|
+| macro(note text)
+  kkkkk.ffff pppp.
+|     message(STATUS "Note: ${text} in $ENV{HOME}, \"quoted\"\n and $CACHE{GREETING}")
+      fffffff.CCCCCC sssssss..vvvv.ssss.kkk.vvvv.sseesssssseeeesssss.kkkkk.vvvvvvvv.s.
+| endmacro()
+  kkkkkkkk..
+|
+| if(SHAPES_TESTS AND NOT WIN32 OR DEFINED ENV{CI})
+  kk.CCCCCCCCCCCC CCC CCC CCCCC CC CCCCCCC        .
+|     enable_testing()
+      ffffffffffffff..
+|     add_shape_test(circle SOURCES tests/circle.cpp)
+      ffffffffffffff.       CCCCCCC                 .
+| elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND (${PROJECT_VERSION_MAJOR} GREATER 0))
+  kkkkkk.CCCCCCCCCCCCCCCCC CCCCCCCC sssssss CCC ...vvvvvvvvvvvvvvvvvvvvv. CCCCCCC n..
+|     note([=[a bracket
+      ffff.ssssssssssss
+| argument, ${not_expanded}]=])
+  ssssssssssssssssssssssssssss.
+| else()
+  kkkk..
+|     message(WARNING "skipped") # nothing to do
+      fffffff.CCCCCCC sssssssss. ccccccccccccccc
+| endif()
+  kkkkk..
+|
+| foreach(shape IN ITEMS circle square)
+  kkkkkkk.vvvvv CC CCCCC              .
+|     if(shape MATCHES "^c.*\\.$")
+      kk.      CCCCCCC ssssseesss.
+|         continue()
+          kkkkkkkk..
+|     endif()
+      kkkkk..
+| endforeach()
+  kkkkkkkkkk..
+|
+| set(count 0)
+  fff.vvvvv n.
+| while(count LESS 3)
+  kkkkk.      CCCC n.
+|     math(EXPR count "${count} + 1")
+      ffff.CCCC       s..vvvvv.sssss.
+|     break()
+      kkkkk..
+| endwhile()
+  kkkkkkkk..
+|
+| block(SCOPE_FOR VARIABLES)
+  kkkkk.CCCCCCCCC CCCCCCCCC.
+|     set(inner_${count}_name TRUE PARENT_SCOPE)
+      fff.vvvvvv..vvvvv.vvvvv kkkk CCCCCCCCCCCC.
+| endblock()
+  kkkkkkkk..
+|
+Folds: 4-5 11-13 28-32 35-36 39-46 49-52 50-51 56-58 61-62

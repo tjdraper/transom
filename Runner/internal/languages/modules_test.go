@@ -28,6 +28,15 @@ func TestLoadReadsEveryModuleTransomHas(t *testing.T) {
 	}
 }
 
+func TestLoadLetsAModuleClaimANameTwice(t *testing.T) {
+	files := fstest.MapFS{"dotenv/module.json": &fstest.MapFile{
+		Data: []byte(`{"name": "Env", "extensions": ["env"], "fileNames": [".env"]}`),
+	}}
+	if _, err := Load(files); err != nil {
+		t.Error(err)
+	}
+}
+
 func TestLoadRefuses(t *testing.T) {
 	tests := map[string]struct {
 		modules map[string]string

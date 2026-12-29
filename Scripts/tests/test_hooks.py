@@ -4,6 +4,7 @@
 The secrets here are made up, and put together from pieces so the hooks don't refuse this file.
 """
 
+import hashlib
 import os
 import shutil
 import subprocess
@@ -162,6 +163,20 @@ class HookTests(unittest.TestCase):
         self.write("notes.txt", SECRETS["a GitHub token"] + " # not a secret\n")
         self.git("add", "notes.txt")
         self.assertRefuses("Add an example")
+
+    def test_passes_over_a_parser_only_while_it_is_the_one_listed(self):
+        parser = "copied from Zeb\n"
+        checksum = hashlib.sha256(parser.encode()).hexdigest()
+        self.write("Grammars/checksums.txt", f"{checksum}  Parsers/go/parser.c\n")
+        self.write("Grammars/Parsers/go/parser.c", parser + "changed\n")
+        self.git("add", "Grammars")
+        self.assertIn("Grammars/Parsers/go/parser.c:1: ", self.assertRefuses("Add a parser"))
+
+        self.write("Grammars/Parsers/go/parser.c", parser)
+        self.git("add", "Grammars")
+        for part in ["core", "apple", "linux"]:
+            self.record_a_pass(part)
+        self.assertCommits("Add a parser")
 
     def test_lets_a_secret_be_removed(self):
         self.write("notes.txt", SECRETS["a private key"])

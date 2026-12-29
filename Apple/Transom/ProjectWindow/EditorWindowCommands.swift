@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+import CxxStdlib
 import TransomCore
 import TransomKit
 
@@ -7,7 +8,7 @@ import TransomKit
 extension EditorWindowController: NSMenuItemValidation {
     private static let needingAReadyFile: Set<Selector> = [
         #selector(goToLine(_:)), #selector(setIndentation(_:)), #selector(convertLineEndings(_:)),
-        #selector(setEncoding(_:)), #selector(readAgain(_:)), #selector(save(_:)),
+        #selector(setEncoding(_:)), #selector(readAgain(_:)), #selector(save(_:)), #selector(setLanguage(_:)),
     ]
 
     private static let needingATab: Set<Selector> = [
@@ -90,6 +91,8 @@ extension EditorWindowController: NSMenuItemValidation {
             return false
         }
         switch action {
+        case #selector(setLanguage(_:)):
+            return value == String(file.document.language().id())
         case #selector(setIndentation(_:)):
             let indentation = file.document.indentation()
             return value == (indentation.usesTabs ? "tabs" : "\(indentation.columns)")
@@ -336,6 +339,14 @@ extension EditorWindowController: NSMenuItemValidation {
         canvas.select { $0.setSelection(offset, offset) }
         canvas.didMoveSelection()
         area.front?.focus()
+    }
+
+    @objc func setLanguage(_ sender: NSMenuItem) {
+        guard let file, let value = sender.representedObject as? String else {
+            return
+        }
+        file.highlight(as: .withId(std.string(value)))
+        statusBar.update()
     }
 
     @objc func setIndentation(_ sender: NSMenuItem) {

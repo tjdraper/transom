@@ -108,6 +108,7 @@ final class EditorView: NSView {
             scrollView.reflectScrolledClipView(scrollView.contentView)
             isAdjusting = false
         }
+        canvas.file.parseIfNeeded()
     }
 
     private func updateContentSize() {

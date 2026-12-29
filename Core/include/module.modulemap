@@ -3,10 +3,14 @@ module TransomCore {
     header "TransomCore/Characters.h"
     header "TransomCore/Document.h"
     header "TransomCore/DocumentView.h"
+    header "TransomCore/Language.h"
     header "TransomCore/LineTable.h"
+    header "TransomCore/ParseJob.h"
     header "TransomCore/Positions.h"
     header "TransomCore/Rope.h"
     header "TransomCore/RowLayout.h"
+    header "TransomCore/Styles.h"
+    header "TransomCore/SwiftBridging.h"
     requires cplusplus
     export *
 }

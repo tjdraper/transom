@@ -1,5 +1,12 @@
 {
   "name": "PHP",
   "extensions": ["php", "phtml"],
-  "fileNames": []
+  "interpreters": ["php"],
+  "grammar": "php",
+  "lineComment": "//",
+  "blockComment": ["/*", "*/"],
+  "brackets": [["(", ")"], ["[", "]"], ["{", "}"]],
+  "quotes": ["'", "\"", "`"],
+  "indentAfter": [":"],
+  "outdentWords": ["case", "default", "else", "elseif", "endfor", "endforeach", "endif", "endswitch", "endwhile"]
 }

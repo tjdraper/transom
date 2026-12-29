@@ -138,7 +138,7 @@ final class StatusBar: NSView {
         buttons[.position]?.setAccessibilityLabel(
             String(localized: "Line \(place.line + 1), column \(place.column + 1)")
         )
-        set(.language, LanguageName.name(for: file.path))
+        set(.language, document.language().title)
         let indentation = document.indentation()
         set(.indentation, indentation.usesTabs
             ? String(localized: "Tabs") : String(localized: "\(indentation.columns) Spaces"))
@@ -180,7 +180,8 @@ final class StatusBar: NSView {
         case .indentation: pop(MainMenu.menu(of: .indentation), from: button)
         case .lineEndings: pop(MainMenu.menu(of: .lineEndings), from: button)
         case .encoding: pop(encodingMenu(), from: button)
-        case .trouble, .language, .linting, .indexing, .problems: break
+        case .language: pop(MainMenu.menu(of: .language), from: button)
+        case .trouble, .linting, .indexing, .problems: break
         }
     }
 

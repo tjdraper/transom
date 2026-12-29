@@ -1,0 +1,8 @@
+{
+  "name": "Twig",
+  "extensions": ["twig"],
+  "grammar": "twig",
+  "blockComment": ["{#", "#}"],
+  "brackets": [["(", ")"], ["[", "]"], ["{", "}"]],
+  "quotes": ["'", "\""]
+}

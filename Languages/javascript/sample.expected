@@ -1,0 +1,137 @@
+| #!/usr/bin/env node
+  ccccccccccccccccccc
+| /**
+  ccc
+|  * A sample of JavaScript, for the tests.
+  ccccccccccccccccccccccccccccccccccccccccc
+|  */
+  ccc
+| import fs, { readFile as read } from 'node:fs';
+  kkkkkk vv. . vvvvvvvv kk vvvv . kkkk sssssssss.
+| import * as path from "node:path";
+  kkkkkk o kk vvvv kkkk sssssssssss.
+| import data from './data.json' with { type: 'json' };
+  kkkkkk vvvv kkkk sssssssssssss kkkk . mmmm. ssssss ..
+|
+| // Every kind of value
+  cccccccccccccccccccccc
+| const LIMIT = 0xff_ff;
+  kkkkk CCCCC o nnnnnnn.
+| let price = 12.5e3, big = 10n, nothing = null, missing = undefined;
+  kkk vvvvv o nnnnnn. vvv o nnn. vvvvvvv o kkkk. vvvvvvv o kkkkkkkkk.
+| const pattern = /^(?<year>\d{4})-[a-z\-]+?$/giu;
+  kkkkk vvvvvvv o oeooommmmseeoooosososeeoooeokkk.
+| const message = `Hello, ${user.name ?? 'you'}!\n`;
+  kkkkk vvvvvvv o ssssssss..vvvvommmm oo sssss.sees.
+| const escaped = 'It\'s \u{1F600}';
+  kkkkk vvvvvvv o ssseesseeeeeeeees.
+|
+| export default class Order extends Base {
+  kkkkkk kkkkkkk kkkkk TTTTT kkkkkkk TTTT .
+|     static #count = 0;
+      kkkkkk mmmmmm o n.
+|     total = 0;
+      mmmmm o n.
+|
+|     constructor({ id, lines = [], ...rest }, [first, second], callback = () => {}) {
+      kkkkkkkkkkk.. pp. ppppp o ... ooopppp .. .ppppp. pppppp.. pppppppp o .. oo ... .
+|         super(id);
+          kkkkk.vv..
+|         this.lines = lines;
+          kkkkommmmm o vvvvv.
+|         Order.#count++;
+          TTTTTommmmmmoo.
+|     }
+      .
+|
+|     get size() {
+      kkk ffff.. .
+|         return this.lines.length;
+          kkkkkk kkkkommmmmommmmmm.
+|     }
+      .
+|
+|     async *each(limit) {
+      kkkkk offff.ppppp. .
+|         for await (const [key, line] of this.lines.entries()) {
+          kkk kkkkk .kkkkk .vvv. vvvv. kk kkkkommmmmofffffff... .
+|             if (key >= limit || !line?.isOpen) {
+              kk .vvv oo vvvvv oo ovvvvoommmmmm. .
+|                 continue;
+                  kkkkkkkk.
+|             }
+              .
+|             yield line;
+              kkkkk vvvv.
+|         }
+          .
+|     }
+      .
+| }
+  .
+|
+| const add = (left, right) => left + right;
+  kkkkk fff o .pppp. ppppp. oo vvvv o vvvvv.
+| const settings = {
+  kkkkk vvvvvvvv o .
+|     name: 'Transom',
+      mmmm. sssssssss.
+|     'quoted key': true,
+      ssssssssssss. kkkk.
+|     [computed]: false,
+      .vvvvvvvv.. kkkkk.
+|     save() {},
+      ffff.. ...
+|     load: async (file) => await read(file, 'utf8'),
+      ffff. kkkkk .pppp. oo kkkkk ffff.vvvv. ssssss..
+| };
+  ..
+|
+| function* numbers(start, ...others) {
+  kkkkkkkko fffffff.ppppp. ooopppppp. .
+|     outer: while (start < LIMIT) {
+      NNNNN. kkkkk .vvvvv o CCCCC. .
+|         switch (typeof start) {
+          kkkkkk .kkkkkk vvvvv. .
+|             case 'number':
+              kkkk ssssssss.
+|                 start **= 2;
+                  vvvvv ooo n.
+|                 break outer;
+                  kkkkk NNNNN.
+|             default:
+              kkkkkkk.
+|                 throw new TypeError(`No ${start}`);
+                  kkkkk kkk TTTTTTTTT.ssss..vvvvv.s..
+|         }
+          .
+|     }
+      .
+| }
+  .
+|
+| try {
+  kkk .
+|     delete settings.name;
+      kkkkkk vvvvvvvvommmm.
+| } catch (error) {
+  . kkkkk .ppppp. .
+|     console.error(error instanceof Error, Math.max(1, 2), isNaN(NaN));
+      vvvvvvvofffff.vvvvv kkkkkkkkkk TTTTT. TTTTofff.n. n.. fffff.nnn...
+| } finally {
+  . kkkkkkk .
+|     debugger;
+      kkkkkkkk.
+| }
+  .
+|
+| const style = css`
+  kkkkk vvvvv o fffs
+|     .order { color: ${color}; }
+      .TTTTT . mmmmm. ..vvvvv.. .
+| `;
+  s.
+| const view = <Panel.Body title="Orders" {...rest} onClick={() => add(1, 2)}>&nbsp;{total}</Panel.Body>;
+  kkkkk vvvv o .TTTTToTTTT aaaaaossssssss .ooovvvv. aaaaaaao... oo fff.n. n...eeeeee.vvvvv...TTTTToTTTT..
+|
+Folds: 2-3 16-37 20-23 26-27 30-36 31-35 32-33 41-46 49-58 50-57 51-56 61-62 63-64 65-66 69-70

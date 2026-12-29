@@ -1,0 +1,12 @@
+{
+  "name": "TypeScript",
+  "extensions": ["ts", "mts", "cts"],
+  "interpreters": ["ts-node", "tsx", "deno"],
+  "grammar": "typescript",
+  "lineComment": "//",
+  "blockComment": ["/*", "*/"],
+  "brackets": [["(", ")"], ["[", "]"], ["{", "}"]],
+  "quotes": ["'", "\"", "`"],
+  "indentAfter": ["=>"],
+  "outdentWords": ["case", "default"]
+}

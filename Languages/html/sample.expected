@@ -1,0 +1,120 @@
+| <!DOCTYPE html>
+  ..kkkkkkkkkkkk.
+| <!-- A sample of HTML, for the tests. -->
+  ccccccccccccccccccccccccccccccccccccccccc
+| <html lang="en">
+  .<<<< aaaaossss.
+| <head>
+  .<<<<.
+|   <meta charset="utf-8">
+    .<<<< aaaaaaaosssssss.
+|   <meta name="viewport" content="width=device-width, initial-scale=1">
+    .<<<< aaaaossssssssss aaaaaaaosssssssssssssssssssssssssssssssssssss.
+|   <title>Orders &amp; shapes</title>
+    .<<<<<.       eeeee       ..<<<<<.
+|   <link rel="stylesheet" href="orders.css?v=2"/>
+    .<<<< aaaossssssssssss aaaaossssssssssssssss..
+|   <style media="screen">
+    .<<<<< aaaaaossssssss.
+|     :root { --brand: #0a7bff; }
+      .aaaa . vvvvvvv. nnnnnnn. .
+|     .order > td:first-child { color: var(--brand); }
+      .TTTTT o <<.aaaaaaaaaaa . mmmmm. fff.vvvvvvv.. .
+|   </style>
+    ..<<<<<.
+|   <style lang="scss">
+    .<<<<< aaaaossssss.
+|     $gap: 8px;
+      vvvv. nnn.
+|     .card { &:hover { margin: $gap; } }
+      .TTTT . <.aaaaa . mmmmmm. vvvv. . .
+|   </style>
+    ..<<<<<.
+|   <script type="importmap">
+    .<<<<<< aaaaosssssssssss.
+|     { "imports": { "shapes": "/js/shapes.js" } }
+      . mmmmmmmmm. . mmmmmmmm. sssssssssssssss . .
+|   </script>
+    ..<<<<<<.
+|   <script type="application/ld+json">{ "@type": "Order", "total": 42.5, "paid": false }</script>
+    .<<<<<< aaaaosssssssssssssssssssss.. mmmmmmm. sssssss. mmmmmmm. nnnn. mmmmmm. kkkkk ...<<<<<<.
+|   <script type="module">
+    .<<<<<< aaaaossssssss.
+|     import { area } from "shapes";
+      kkkkkk . vvvv . kkkk ssssssss.
+|     const total = area({ width: 3, height: 4 });
+      kkkkk vvvvv o ffff.. mmmmm. n. mmmmmm. n ...
+|     console.log(`Area: ${total}`);
+      vvvvvvvofff.sssssss..vvvvv.s..
+|   </script>
+    ..<<<<<<.
+|   <script lang="ts">
+    .<<<<<< aaaaossss.
+|     const count: number = 3;
+      kkkkk vvvvv. kkkkkk o n.
+|   </script>
+    ..<<<<<<.
+|   <script type="text/template"><li>{{ name }}</li></script>
+    .<<<<<< aaaaosssssssssssssss.                   ..<<<<<<.
+| </head>
+  ..<<<<.
+| <body class=page data-empty="">
+  .<<<< aaaaaossss aaaaaaaaaaoss.
+|   <!--
+    cccc
+|     The list of orders.
+  ccccccccccccccccccccccc
+|   -->
+  ccccc
+|   <main id="orders">
+    .<<<< aaossssssss.
+|     <h1 style="margin: 0">Your orders &mdash; &#8364;42 &#x2713;</h1>
+      .<< aaaaaosssssssssss.            eeeeeee eeeeeee   eeeeeeee..<<.
+|     <img
+      .<<<
+|       src="shapes/circle.svg"
+        aaaosssssssssssssssssss
+|       alt='A "round" shape'
+        aaaosssssssssssssssss
+|       width=64
+        aaaaaoss
+|       hidden
+        aaaaaa
+|     >
+      .
+|     <ul>
+      .<<.
+|       <li>One
+        .<<.
+|       <li>Two<br>lines
+        .<<.   .<<.
+|     </ul>
+      ..<<.
+|     <form action="/orders" method="post" onsubmit="return validate(this)">
+      .<<<< aaaaaaosssssssss aaaaaaossssss aaaaaaaaoskkkkkk ffffffff.kkkk.s.
+|       <label for="amount">Amount</label>
+        .<<<<< aaaossssssss.      ..<<<<<.
+|       <input type="number" id="amount" name="amount" min="1" required disabled />
+        .<<<<< aaaaossssssss aaossssssss aaaaossssssss aaaosss aaaaaaaa aaaaaaaa ..
+|       <button type="button" onclick='add(1, "square"); this.blur()'>Add</button>
+        .<<<<<< aaaaossssssss aaaaaaaosfff.n. ssssssss.. kkkkoffff..s.   ..<<<<<<.
+|       <textarea name="note" placeholder="Anything else?"></textarea>
+        .<<<<<<<< aaaaossssss aaaaaaaaaaaossssssssssssssss...<<<<<<<<.
+|     </form>
+      ..<<<<.
+|     <svg viewBox="0 0 10 10" aria-hidden="true">
+      .<<< aaaaaaaosssssssssss aaaaaaaaaaaossssss.
+|       <circle cx="5" cy="5" r="4" fill="none" stroke-width="1.5"/>
+        .<<<<<< aaosss aaosss aosss aaaaossssss aaaaaaaaaaaaosssss..
+|     </svg>
+      ..<<<.
+|     <custom-element is:ready xlink:href="#top">Text with <em>emphasis</em>, and <code>a &lt; b</code>.</custom-element>
+      .<<<<<<<<<<<<<< aaaaaaaa aaaaaaaaaaossssss.          .<<.        ..<<.      .<<<<.  eeee  ..<<<<. ..<<<<<<<<<<<<<<.
+|   </main>
+    ..<<<<.
+| </body>
+  ..<<<<.
+| </html>
+  ..<<<<.
+|
+Folds: 3-58 4-29 9-11 13-15 17-18 21-24 26-27 31-57 32-33 35-56 37-42 43-45 47-51 53-54

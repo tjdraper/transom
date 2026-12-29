@@ -1,0 +1,10 @@
+{
+  "name": "SQL",
+  "extensions": ["sql"],
+  "aliases": ["mysql", "postgresql", "postgres", "sqlite", "mariadb"],
+  "grammar": "sql",
+  "lineComment": "--",
+  "blockComment": ["/*", "*/"],
+  "brackets": [["(", ")"], ["[", "]"]],
+  "quotes": ["'", "\"", "`"]
+}

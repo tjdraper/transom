@@ -1,30 +1,25 @@
 #pragma once
 
+#include "TransomCore/Language.h"
+#include "TransomCore/ParseJob.h"
 #include "TransomCore/Positions.h"
 #include "TransomCore/Rope.h"
+#include "TransomCore/Styles.h"
+#include "TransomCore/SwiftBridging.h"
 
 #include <algorithm>
 #include <atomic>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
-#if __has_include(<swift/bridging>)
-#include <swift/bridging>
-#define TRANSOM_SHARED_REFERENCE(retain, release) SWIFT_SHARED_REFERENCE(retain, release)
-#define TRANSOM_RETURNS_RETAINED SWIFT_RETURNS_RETAINED
-#define TRANSOM_INDEPENDENT_VALUE SWIFT_RETURNS_INDEPENDENT_VALUE
-#else
-#define TRANSOM_SHARED_REFERENCE(retain, release)
-#define TRANSOM_RETURNS_RETAINED
-#define TRANSOM_INDEPENDENT_VALUE
-#endif
-
 namespace transom {
 class Document;
 class DocumentView;
+class Highlighter;
 } // namespace transom
 
 // Swift only finds these outside a namespace.
@@ -95,10 +90,26 @@ public:
     [[nodiscard]] Indentation indentation() const { return indentation_; }
     void setIndentation(Indentation indentation) { indentation_ = indentation; }
 
+    // Colors the text as this language, from the start. Call it once all of the text is here.
+    void highlight(Language language);
+    [[nodiscard]] Language language() const { return language_; }
+    // Whether laying out a view found more to parse than fits between two frames. Then run the job on
+    // another thread, hand it back, and lay the views out again. Until then, what's on screen keeps the
+    // styles it has.
+    [[nodiscard]] bool needsParseJob() const;
+    ParseJob* startParseJob() TRANSOM_RETURNS_RETAINED;
+    void finishParseJob(ParseJob* job);
+    // The spans of a line, in bytes from its start.
+    [[nodiscard]] std::vector<StyleSpan> styles(LineIndex line);
+    // The last line hidden by folding what starts on this one.
+    [[nodiscard]] std::optional<LineIndex> foldEnd(LineIndex line);
+
     [[nodiscard]] std::int64_t lines() const { return text_.lineCount(); }
     [[nodiscard]] LineIndex lineOf(ByteOffset offset) const { return text_.line(offset); }
     [[nodiscard]] ByteOffset startOf(LineIndex line) const { return text_.lineStart(line); }
     [[nodiscard]] ByteOffset endOf(LineIndex line) const { return text_.lineEnd(line); }
+    // Cut short when it's long, since only a line that names a program is of any use.
+    [[nodiscard]] std::string firstLine() const;
     // Before the line's ending, whichever kind it is.
     [[nodiscard]] ByteOffset visibleEnd(LineIndex line) const;
 
@@ -142,8 +153,8 @@ private:
         bool keepsLines = false;
     };
 
-    Document() = default;
-    ~Document() = default;
+    Document();
+    ~Document();
 
     static std::string_view lineBreak(LineEnding ending);
     static std::string withLineEndings(std::string_view text, LineEnding ending);
@@ -162,6 +173,12 @@ private:
     // Before an edit in `view`, which takes the place of what's being composed there.
     void endComposing(DocumentView& view);
 
+    // Whether highlighting it would slow everything down, as with a minified file.
+    [[nodiscard]] bool isTooLargeToHighlight() const;
+    void highlightChange(const Rope& before, ByteRange removed, std::int64_t inserted);
+    void prepareStyles(LineIndex first, LineIndex end);
+    [[nodiscard]] std::vector<StyleSpan> preparedStyles(LineIndex line) const;
+
     [[nodiscard]] ByteRange lineRange(LineIndex line) const { return {text_.lineStart(line), text_.lineEnd(line)}; }
     [[nodiscard]] bool isInsideCharacter(ByteOffset offset) const;
 
@@ -169,6 +186,9 @@ private:
     Rope text_;
     LineEnding lineEnding_ = LineEnding::Lf;
     Indentation indentation_;
+    Language language_;
+    // Nothing for plain text, or a file that's too large.
+    std::unique_ptr<Highlighter> highlighter_;
     std::vector<LoggedChange> pendingChanges_;
     std::vector<LoggedChange> arriving_;
     std::vector<Transaction> undo_;

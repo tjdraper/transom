@@ -191,6 +191,7 @@ void DocumentView::rebuildFragments(double topRow, double rowsShown, double left
     if (last < first) {
         return;
     }
+    document_->prepareStyles(lines_.locate(first).line, lines_.locate(last).line + 1);
     for (std::int64_t row = first; row <= last;) {
         const LineTable::Location location = lines_.locate(row);
         const std::vector<PieceStart> pieces = piecesOf(location.line);
@@ -226,6 +227,9 @@ void DocumentView::addFragment(LineIndex line, ByteRange bytes, std::int64_t row
     const std::string utf8 = rope().string(bytes);
     const auto length = static_cast<std::int64_t>(utf8.size());
     storage.text.reserve(utf8.size());
+    const std::vector<StyleSpan> spans = document_->preparedStyles(line);
+    auto span = spans.begin();
+    const std::int64_t offsetInLine = bytes.start - lineStart;
 
     std::int64_t position = 0;
     const auto beginUnit = [&](std::int64_t byte) {
@@ -239,6 +243,12 @@ void DocumentView::addFragment(LineIndex line, ByteRange bytes, std::int64_t row
     };
     while (position < length) {
         const DecodedCharacter decoded = decodeUtf8(utf8.data() + position, length - position);
+        const std::int64_t byteInLine = offsetInLine + position;
+        while (span != spans.end() && span->start + span->length <= byteInLine) {
+            ++span;
+        }
+        const bool isStyled = span != spans.end() && span->start <= byteInLine;
+        const auto unit = static_cast<std::int32_t>(storage.text.size());
         beginUnit(position);
         if (decoded.character >= 0x10000) {
             const char32_t reduced = decoded.character - 0x10000;
@@ -253,12 +263,26 @@ void DocumentView::addFragment(LineIndex line, ByteRange bytes, std::int64_t row
             storage.text.push_back(static_cast<char16_t>(decoded.character));
         }
         position += decoded.bytes;
+        if (isStyled) {
+            const auto units = static_cast<std::int32_t>(storage.text.size()) - unit;
+            const bool continues = !storage.styles.empty() && storage.styles.back().style == span->style &&
+                                   storage.styles.back().start + storage.styles.back().length == unit;
+            if (continues) {
+                storage.styles.back().length += units;
+            } else {
+                storage.styles.push_back({.start = unit, .length = units, .style = span->style});
+            }
+        }
     }
 
     std::uint64_t key = 0xCBF29CE484222325U;
     const auto mix = [&key](std::uint64_t value) { key = (key ^ value) * 0x100000001B3U; };
     for (const char16_t unit : storage.text) {
         mix(unit);
+    }
+    for (const StyleSpan& style : storage.styles) {
+        mix((static_cast<std::uint64_t>(style.start) << 32U) | (static_cast<std::uint64_t>(style.length) << 8U) |
+            static_cast<std::uint64_t>(style.style));
     }
 
     storage.info = {
@@ -279,6 +303,8 @@ Fragment DocumentView::fragment(std::int32_t index) const {
     Fragment fragment = storage.info;
     fragment.text = storage.text.data();
     fragment.textLength = static_cast<std::int32_t>(storage.text.size());
+    fragment.styles = storage.styles.data();
+    fragment.styleCount = static_cast<std::int32_t>(storage.styles.size());
     return fragment;
 }
 

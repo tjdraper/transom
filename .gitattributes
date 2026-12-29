@@ -1,0 +1,4 @@
+Grammars/Parsers/** linguist-vendored -diff
+Grammars/TreeSitter/** linguist-vendored -diff
+Grammars/checksums.txt linguist-generated -diff
+Core/src/Languages/LanguageTable.cpp linguist-generated

@@ -1,0 +1,8 @@
+{
+  "name": "PostCSS",
+  "extensions": ["pcss", "postcss"],
+  "grammar": "scss",
+  "blockComment": ["/*", "*/"],
+  "brackets": [["(", ")"], ["[", "]"], ["{", "}"]],
+  "quotes": ["'", "\""]
+}

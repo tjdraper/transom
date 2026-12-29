@@ -1,0 +1,158 @@
+| // A sample of QML, for the tests.
+  cccccccccccccccccccccccccccccccccc
+| pragma Singleton
+  kkkkkk @@@@@@@@@
+| pragma ComponentBehavior: Bound
+  kkkkkk @@@@@@@@@@@@@@@@@. CCCCC
+|
+| import QtQuick 2.15
+  kkkkkk NNNNNNN nonn
+| import QtQuick.Controls
+  kkkkkk NNNNNNNoNNNNNNNN
+| import QtQuick.Layouts 1.3 as Layouts
+  kkkkkk NNNNNNNoNNNNNNN non kk NNNNNNN
+| import "shapes.js" as Shapes
+  kkkkkk sssssssssss kk NNNNNN
+|
+| /* A list of made-up orders. */
+  ccccccccccccccccccccccccccccccc
+| ApplicationWindow {
+  TTTTTTTTTTTTTTTTT .
+|     id: root
+      mm. vvvv
+|
+|     enum Status { Pending, Shipped = 4 }
+      kkkk TTTTTT . CCCCCCC. CCCCCCC o n .
+|
+|     property int count: 0x1F
+      kkkkkkkk kkk mmmmm. nnnn
+|     property real total: 1.5e3
+      kkkkkkkk kkkk mmmmm. nnnnn
+|     property string title: qsTr("Orders \"today\"\n")
+      kkkkkkkk kkkkkk mmmmm. ffff.sssssssseessssseeees.
+|     property var items: [{ name: 'tea', price: 3 }]
+      kkkkkkkk kkk mmmmm. .. mmmm. sssss. mmmmm. n ..
+|     property list<Item> extras
+      kkkkkkkk kkkk.TTTT. mmmmmm
+|     readonly property color accent: "#3366ff"
+      kkkkkkkk kkkkkkkk TTTTT mmmmmm. sssssssss
+|     default property alias content: column.data
+      kkkkkkk kkkkkkkk kkkkk mmmmmmm. vvvvvvommmm
+|     required property QtObject model
+      kkkkkkkk kkkkkkkk TTTTTTTT mmmmm
+|
+|     signal picked(string name, int index)
+      kkkkkk ffffff.kkkkkk pppp. kkk ppppp.
+|     signal cleared
+      kkkkkk fffffff
+|
+|     width: 640; height: 480
+      mmmmm. nnn. mmmmmm. nnn
+|     visible: true
+      mmmmmmm. kkkk
+|     color: Qt.rgba(0, 0, 0, 1)
+      mmmmm. TToffff.n. n. n. n.
+|
+|     onPicked: (name, index) => console.log(`picked ${name} at ${index + 1}`)
+      mmmmmmmm. .pppp. ppppp. oo vvvvvvvofff.ssssssss..vvvv.ssss..vvvvv o n.s.
+|
+|     function sum(list: var, scale: real): real {
+      kkkkkkkk fff.pppp. kkk. ppppp. kkkk.. kkkk .
+|         let result = 0;
+          kkk vvvvvv o n.
+|         for (const item of list) {
+          kkk .kkkkk vvvv kk vvvv. .
+|             result += item.price * scale;
+              vvvvvv oo vvvvommmmm o vvvvv.
+|         }
+          .
+|         return result > 0 ? result : NaN;
+          kkkkkk vvvvvv o n o vvvvvv . nnn.
+|     }
+      .
+|
+|     component OrderRow: Rectangle {
+      kkkkkkkkk TTTTTTTT. TTTTTTTTT .
+|         required property int index
+          kkkkkkkk kkkkkkkk kkk mmmmm
+|         implicitHeight: 24
+          mmmmmmmmmmmmmm. nn
+|     }
+      .
+|
+|     Layouts.ColumnLayout {
+      TTTTTTToTTTTTTTTTTTT .
+|         id: column
+          mm. vvvvvv
+|         anchors {
+          mmmmmmm .
+|             fill: parent
+              mmmm. vvvvvv
+|             margins: 8
+              mmmmmmm. n
+|         }
+          .
+|
+|         Text {
+          TTTT .
+|             Layout.fillWidth: true
+              TTTTTTommmmmmmmm. kkkk
+|             anchors.centerIn: parent
+              mmmmmmmommmmmmmm. vvvvvv
+|             font.pixelSize: 14
+              mmmmommmmmmmmm. nn
+|             horizontalAlignment: Text.AlignHCenter
+              mmmmmmmmmmmmmmmmmmm. TTTToCCCCCCCCCCCC
+|             text: root.title + Shapes.area(2) // inline
+              mmmm. vvvvommmmm o TTTTTToffff.n. ccccccccc
+|         }
+          .
+|
+|         Repeater {
+          TTTTTTTT .
+|             model: root.items
+              mmmmm. vvvvommmmm
+|             delegate: OrderRow {
+              mmmmmmmm. TTTTTTTT .
+|                 Behavior on opacity {
+                  TTTTTTTT kk mmmmmmm .
+|                     NumberAnimation { duration: 200 }
+                      TTTTTTTTTTTTTTT . mmmmmmmm. nnn .
+|                 }
+                  .
+|                 NumberAnimation on x { to: 50; running: false }
+                  TTTTTTTTTTTTTTT kk m . mm. nn. mmmmmmm. kkkkk .
+|             }
+              .
+|         }
+          .
+|     }
+      .
+|
+|     Connections {
+      TTTTTTTTTTT .
+|         target: root
+          mmmmmm. vvvv
+|         function onCleared() {
+          kkkkkkkk fffffffff.. .
+|             if (root.count === null || !/^\d+$/.test(root.title)) {
+              kk .vvvvommmmm ooo kkkk oo ooeeeoeooffff.vvvvommmmm.. .
+|                 root.count = undefined;
+                  vvvvommmmm o kkkkkkkkk.
+|             }
+              .
+|         }
+          .
+|     }
+      .
+|
+|     states: [
+      mmmmmm. .
+|         State { name: "empty"; when: root.count == 0 }
+          TTTTT . mmmm. sssssss. mmmm. vvvvommmmm oo n .
+|     ]
+      .
+| }
+  .
+|
+Folds: 11-84 34-39 36-37 42-44 47-70 49-51 54-59 62-69 64-68 65-66 73-79 75-78 76-77 82-83

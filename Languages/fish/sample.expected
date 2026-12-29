@@ -1,0 +1,112 @@
+| #!/usr/bin/env fish
+  ccccccccccccccccccc
+| # A sample of fish, for the tests.
+  cccccccccccccccccccccccccccccccccc
+| set -g MAX_ORDERS 50
+  fff    vvvvvvvvvv nn
+| set -gx REPORT_DIR "$HOME/.local/share/reports"
+  fff     vvvvvvvvvv svvvvvssssssssssssssssssssss
+| set --local shapes circle 'square' triangle
+  fff         vvvvvv        ssssssss
+| set -l prices 12 9 4.50
+  fff    vvvvvv nn n nnnn
+| set -e unused
+  fff    vvvvvv
+| set -gx PATH ~/bin $PATH
+  fff     vvvv       vvvvv
+| alias ll="ls -l"
+  fffff   osssssss
+| abbr --add gs 'git status'
+  ffff          ssssssssssss
+|
+| function load_orders --description "Read the orders" --argument-names file limit
+  kkkkkkkk fffffffffff               sssssssssssssssss                  pppp ppppp
+|     set -l count 0
+      fff    vvvvv n
+|     while read --line row
+      kkkkk ffff        vvv
+|         set -l fields (string split , -- $row)
+          fff    vvvvvv .ffffff            vvvv.
+|         if test -z "$fields[1]"
+          kk ffff oo svvvvvvv.n.s
+|             continue
+              kkkkkkkk
+|         else if test $count -ge $limit -o -n "$fields[3..-1]"
+          kkkk kk ffff vvvvvv ooo vvvvvv oo oo svvvvvvv.noonn.s
+|             break
+              kkkkk
+|         else
+          kkkk
+|             set count (math "$count + 1")
+              fff vvvvv .ffff svvvvvvsssss.
+|         end
+          kkk
+|     end <$file
+      kkk ovvvvv
+|     echo "loaded $count of $argv[1] from {$file}\n" \t 'it\'s done' "\$HOME is $HOME"
+      ffff ssssssssvvvvvvssssvvvvv.n.sssssssvvvvvsees ee ssseesssssss seessssssssvvvvvs
+|     return 0
+      kkkkkk n
+| end
+  kkk
+|
+| function fish_prompt --on-variable PWD
+  kkkkkkkk fffffffffff
+|     set -l last_status $status
+      fff    vvvvvvvvvvv vvvvvvv
+|     printf '%s%s%s> ' (set_color blue) (prompt_pwd) (set_color normal)
+      ffffff ssssssssss .fffffffff     . .ffffffffff. .fffffffff       .
+| end
+  kkk
+|
+| for shape in $shapes[1..2] *.order {a,b}.txt **
+  kkk vvvvv kk vvvvvvv.noon.         . . .
+|     switch $shape
+      kkkkkk vvvvvv
+|         case circle 'oval*'
+          kkkk        sssssss
+|             echo round
+              ffff
+|         case '*.order'
+          kkkk sssssssss
+|             cat $shape | grep -c open >>count.log 2>&1
+              fff vvvvvv o ffff         oo          oooo
+|         case '*'
+          kkkk sss
+|             echo (count $shapes) $(date +%s) "now $(date)" &| less
+              ffff .fffff vvvvvvv. ..ffff    . sssss..ffff.s oo ffff
+|     end
+      kkk
+| end
+  kkk
+|
+| if not command -q sqlite3; and status is-interactive
+  kk kkk fffffff           . kkk ffffff
+|     echo "sqlite3 isn't installed" >&2
+      ffff sssssssssssssssssssssssss ooo
+|     exit 1
+      kkkk n
+| else if [ -d $REPORT_DIR ] || ! test -w /tmp
+  kkkk kk . oo vvvvvvvvvvv . oo o ffff oo
+|     mkdir -p $REPORT_DIR && cd $REPORT_DIR
+      fffff    vvvvvvvvvvv oo ff vvvvvvvvvvv
+| end
+  kkk
+|
+| begin
+  kkkkk
+|     set -lx LANG C
+      fff     vvvv
+|     sort orders.txt; or echo failed
+      ffff           . kk ffff
+| end >sorted.txt 2>/dev/null
+  kkk o           oo
+|
+| LANG=C DEBUG= sort -r names.txt &
+  vvvvo  vvvvvv ffff              o
+| functions -q load_orders; and load_orders orders.csv $MAX_ORDERS
+  fffffffff               . kkk fffffffffff            vvvvvvvvvvv
+| echo $$name[1] ~/reports -$i
+  ffff vvvvvv.n.            vv
+|
+Folds: 12-25 14-22 16-21 28-30 33-41 34-40 44-48 51-53

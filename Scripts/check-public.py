@@ -6,11 +6,17 @@ Usage:
   Scripts/check-public.py staged            what the next commit adds
   Scripts/check-public.py message <file>    a commit message
   Scripts/check-public.py files             every file Git tracks or would add
+  Scripts/check-public.py everything        the same, with the parsers that `files` leaves out
+
+The parsers in Grammars/ would take minutes to read each time. Scripts/update-grammars.py checks them
+as it adds them, and the others pass over each one that's still what it listed in checksums.txt.
 
 It says where a problem is and what kind, and never prints a secret. A value that only
 looks like a password can have `not a secret` on its line. Nothing excuses a known kind of key.
 """
 
+import concurrent.futures
+import hashlib
 import math
 import os
 import re
@@ -52,6 +58,8 @@ SECRET_FILES = re.compile(
     r"(?i)(?:^|/)(?:\.env(?:\.(?!example$|template$)[^/]+)?|id_(?:rsa|ecdsa|ed25519)|[^/]+\.(?:p8|p12|pfx|pem|key|keychain-db|"
     r"mobileprovision|provisionprofile|local\.xcconfig|local\.env))$|(?:^|/)Plans/Local\.md$"
 )
+
+CHECKSUMS = "Grammars/checksums.txt"
 
 # Below this, a name is likely to turn up inside other words, such as "art" in "start".
 SHORTEST_NAME_FOUND_ANYWHERE = 6
@@ -153,11 +161,20 @@ def check_path(path, notes):
     return found + [f"{path}: its name has {problem}" for problem in problems_in(path, notes)]
 
 
+def checked_before(checksums):
+    listed = (line.split("  ", 1) for line in checksums.splitlines())
+    return {f"Grammars/{path}": checksum for checksum, path in listed}
+
+
 def staged(notes):
     found = []
     changed = git_text("diff", "--cached", "--name-only", "--no-renames", "--diff-filter=ACMT", "-z")
+    has_checksums = git("ls-files", "--", f":(top,literal){CHECKSUMS}")
+    parsers = checked_before(git_text("show", f":{CHECKSUMS}")) if has_checksums else {}
     for path in filter(None, changed.split("\0")):
         found += check_path(path, notes)
+        if path in parsers and hashlib.sha256(git("show", f":{path}")).hexdigest() == parsers[path]:
+            continue
         diff = git_text(
             "diff", "--cached", "--unified=0", "--text", "--no-color", "--no-ext-diff", "--no-textconv",
             "--no-renames", "--", f":(top,literal){path}",
@@ -189,18 +206,30 @@ def message(path, notes):
     return check_lines("commit message", kept, notes)
 
 
-def files(root, notes):
-    found = []
+def files(root, notes, is_everything=False):
     listed = git_text("-C", root, "ls-files", "--cached", "--others", "--exclude-standard", "-z")
-    for path in sorted(set(filter(None, listed.split("\0")))):
-        file = Path(root, path)
-        found += check_path(path, notes)
-        if file.is_symlink():
-            found += check_lines(path, [(1, os.readlink(file))], notes)
-        elif file.is_file():
-            text = file.read_bytes().decode("utf-8", "replace")
-            found += check_lines(path, enumerate(text.split("\n"), 1), notes, is_binary="\0" in text)
-    return found
+    paths = sorted(set(filter(None, listed.split("\0"))))
+    checksums = Path(root, CHECKSUMS)
+    parsers = checked_before(checksums.read_text(encoding="utf-8")) if checksums.is_file() and not is_everything else {}
+    if not is_everything:
+        return [problem for path in paths for problem in check_file(root, path, notes, parsers)]
+    with concurrent.futures.ProcessPoolExecutor() as pool:
+        checks = [pool.submit(check_file, root, path, notes, parsers) for path in paths]
+        return [problem for check in checks for problem in check.result()]
+
+
+def check_file(root, path, notes, parsers):
+    file = Path(root, path)
+    found = check_path(path, notes)
+    if file.is_symlink():
+        return found + check_lines(path, [(1, os.readlink(file))], notes)
+    if not file.is_file():
+        return found
+    contents = file.read_bytes()
+    if path in parsers and hashlib.sha256(contents).hexdigest() == parsers[path]:
+        return found
+    text = contents.decode("utf-8", "replace")
+    return found + check_lines(path, enumerate(text.split("\n"), 1), notes, is_binary="\0" in text)
 
 
 def main(arguments):
@@ -210,8 +239,8 @@ def main(arguments):
         found = staged(notes)
     elif len(arguments) == 2 and arguments[0] == "message":
         found = message(arguments[1], notes)
-    elif arguments == ["files"]:
-        found = files(root, notes)
+    elif arguments in (["files"], ["everything"]):
+        found = files(root, notes, is_everything=arguments == ["everything"])
     else:
         print(__doc__, file=sys.stderr)
         return 2

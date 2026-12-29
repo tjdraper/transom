@@ -1,4 +1,5 @@
 #include "Checks.h"
+#include "SampleChecks.h"
 #include "TransomCore/Rope.h"
 
 #include <algorithm>
@@ -8,6 +9,7 @@
 #include <random>
 #include <string>
 #include <string_view>
+#include <vector>
 
 using namespace transom;
 using namespace transom::checks;
@@ -91,14 +93,30 @@ void testAnEmptyText() {
 
 } // namespace
 
-int main() {
-    testEditsMatchAString();
-    testEveryByteIsKept();
-    testRangesPastTheTextAreCut();
-    testAnEmptyText();
-    testDocuments();
-    if (failureCount() > 0) {
-        std::fprintf(stderr, "%d checks failed\n", failureCount());
+// Usage: CoreTests [samples [language] | update [language] | show file]
+int main(int count, char** values) {
+    const std::vector<std::string> arguments(values + 1, values + count);
+    const std::string command = arguments.empty() ? "" : arguments[0];
+    const std::string argument = arguments.size() > 1 ? arguments[1] : "";
+    if (command == "show") {
+        std::fputs(samples::described(argument).c_str(), stdout);
+        return 0;
+    }
+    if (command == "update") {
+        samples::update(argument);
+        return 0;
+    }
+    if (command.empty()) {
+        testEditsMatchAString();
+        testEveryByteIsKept();
+        testRangesPastTheTextAreCut();
+        testAnEmptyText();
+        testDocuments();
+        testHighlighting();
+    }
+    const int failed = failureCount() + samples::check(argument) + samples::checkEdits(argument);
+    if (failed > 0) {
+        std::fprintf(stderr, "%d checks failed\n", failed);
         return 1;
     }
     std::puts("All core tests passed");

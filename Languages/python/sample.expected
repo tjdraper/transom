@@ -1,0 +1,166 @@
+| #!/usr/bin/env python3
+  cccccccccccccccccccccc
+| # A sample of Python, for the tests.
+  cccccccccccccccccccccccccccccccccccc
+| """Orders and shapes.
+  ccccccccccccccccccccc
+|
+| Nothing here is real.
+  ccccccccccccccccccccc
+| """
+  ccc
+|
+| from __future__ import annotations
+  kkkk NNNNNNNNNN kkkkkk vvvvvvvvvvv
+|
+| import asyncio
+  kkkkkk NNNNNNN
+| import os.path as path
+  kkkkkk NNoNNNN kk NNNN
+| from dataclasses import dataclass, field
+  kkkk NNNNNNNNNNN kkkkkk vvvvvvvvv. vvvvv
+| from enum import Enum, auto
+  kkkk NNNN kkkkkk TTTT. vvvv
+| from .store import Store, MAX_ITEMS
+  kkkk oNNNNN kkkkkk TTTTT. CCCCCCCCC
+|
+| type Price[T: (int, float)] = tuple[T, str]
+  kkkk TTTTT.T. .kkk. kkkkk.. o kkkkk.T. kkk.
+| RATES: dict[str, float] = {"tea": 1.5e-3, "cake": .25, **{}}
+  CCCCC. kkkk.kkk. kkkkk. o .sssss. nnnnnn. ssssss. nnn. oo...
+|
+|
+| class Status(Enum):
+  kkkkk TTTTTT.TTTT..
+|     PENDING = auto()
+      CCCCCCC o ffff..
+|     SHIPPED = 0x2F
+      CCCCCCC o nnnn
+|
+|
+| @dataclass(frozen=True, slots=True)
+  @@@@@@@@@@.ppppppokkkk. pppppokkkk.
+| class Order[T](Store):
+  kkkkk TTTTT.T..TTTTT..
+|     """An order."""
+      ccccccccccccccc
+|
+|     id: int
+      mm. kkk
+|     items: list[T] = field(default_factory=list)
+      mmmmm. kkkk.T. o fffff.pppppppppppppppokkkk.
+|     status: Status = Status.PENDING
+      mmmmmm. TTTTTT o TTTTTToCCCCCCC
+|
+|     @property
+      @@@@@@@@@
+|     def total(self) -> float:
+      kkk fffff.kkkk. oo kkkkk.
+|         """Add up the items."""
+          ccccccccccccccccccccccc
+|         return sum(item.price * 1_000 for item in self.items if item)
+          kkkkkk fff.vvvvommmmm o nnnnn kkk vvvv kk kkkkommmmm kk vvvv.
+|
+|     @classmethod
+      @@@@@@@@@@@@
+|     def empty(cls, *args, **kwargs) -> "Order":
+      kkk fffff.kkk. opppp. oopppppp. oo sssssss.
+|         return cls(0, *args, **kwargs)
+          kkkkkk kkk.n. ovvvv. oovvvvvv.
+|
+|     def __str__(self) -> str:
+      kkk fffffff.kkkk. oo kkk.
+|         width = 8
+          vvvvv o n
+|         return f"#{self.id:>{width}.2f} {self.status!r} {width=} {{ok}}\n"
+          kkkkkk sss.kkkkomm.s.vvvvv.sss.s.kkkkommmmmmoo.s.vvvvvo.seesseeees
+|
+|
+| async def fetch(ids, /, url: str = None, *, retries: int = 3):
+  kkkkk kkk fffff.ppp. o. ppp. kkk o kkkk. o. ppppppp. kkk o n..
+|     async with asyncio.timeout(10) as limit:
+      kkkkk kkkk vvvvvvvofffffff.nn. kk vvvvv.
+|         async for row in stream(url):
+          kkkkk kkk vvv kk ffffff.vvv..
+|             await asyncio.sleep(0)
+              kkkkk vvvvvvvofffff.n.
+|             yield row
+              kkkkk vvv
+|     if (count := len(ids)) > MAX_ITEMS:
+      kk .vvvvv oo fff.vvv.. o CCCCCCCCC.
+|         raise ValueError(f'too many: {count:,}') from None
+          kkkkk TTTTTTTTTT.ssssssssssss.vvvvv.s.s. kkkk kkkk
+|     elif not ids or ids is not None and count not in {1, 2}:
+      kkkk kkk vvv kk vvv kkkkkk kkkk kkk vvvvv kkkkkk .n. n..
+|         pass
+          kkkk
+|     else:
+      kkkk.
+|         del limit
+          kkk vvvvv
+|
+|
+| def describe(shape):
+  kkk ffffffff.ppppp..
+|     match shape:
+      kkkkk vvvvv.
+|         case {"kind": "circle", "radius": r} if r > 0:
+          kkkk .ssssss. ssssssss. ssssssss. v. kk v o n.
+|             return r ** 2 // 1
+              kkkkkk v oo n oo n
+|         case Order(id=0) | None:
+          kkkk TTTTT.ppon. o kkkk.
+|             return b"\x00" rb'\d+', u"é" 'e', 2j
+              kkkkkk sseeees sssssss. ssss sss. nn
+|         case [first, *rest]:
+          kkkk .vvvvv. ovvvv..
+|             return first @ rest
+              kkkkkk vvvvv o vvvv
+|         case _:
+          kkkk k.
+|             return ...
+              kkkkkk kkk
+|
+|
+| def main():
+  kkk ffff...
+|     global RATES
+      kkkkkk CCCCC
+|     squares = [x**2 for x in range(10) if x % 2 == 0]
+      vvvvvvv o .voon kkk v kk fffff.nn. kk v o n oo n.
+|     lookup = {name: len(name) for name in RATES}
+      vvvvvv o .vvvv. fff.vvvv. kkk vvvv kk CCCCC.
+|     unique = {c for c in "banana"}
+      vvvvvv o .v kkk v kk ssssssss.
+|     key = lambda pair, default=True: pair[1:-1]
+      vvv o kkkkkk pppp. pppppppokkkk. vvvv.n.on.
+|     # language=SQL
+      cccccccccccccc
+|     query = "select id from orders where total > 10"
+      vvvvv o skkkkkk mm kkkk TTTTTT kkkkk mmmmm o nns
+|     try:
+      kkk.
+|         with open(path.join("a", r"b\c")) as file, open(os.devnull) as sink:
+          kkkk ffff.vvvvoffff.sss. ssssss.. kk vvvv. ffff.vvommmmmmm. kk vvvv.
+|             print(file.read(), sorted(squares, key=key), file=sink)
+              fffff.vvvvoffff... ffffff.vvvvvvv. pppovvv.. ppppovvvv.
+|     except* (OSError, KeyError) as error:
+      kkkkkkk .TTTTTTT. TTTTTTTT. kk vvvvv.
+|         print(isinstance(error, Exception), type(error).__name__)
+          fffff.ffffffffff.vvvvv. TTTTTTTTT.. kkkk.vvvvv.ommmmmmmm.
+|     finally:
+      kkkkkkk.
+|         while True:
+          kkkkk kkkk.
+|             break
+              kkkkk
+|     assert squares, "empty"
+      kkkkkk vvvvvvv. sssssss
+|
+|
+| if __name__ == "__main__":
+  kk vvvvvvvv oo ssssssssss.
+|     main()
+      ffff..
+|
+Folds: 3-5 20-22 26-44 34-36 39-40 42-44 47-57 48-51 49-51 52-53 54-55 56-57 60-69 61-69 62-63 64-65 66-67 68-69 72-88 80-82 81-82 83-84 85-87 86-87 91-92

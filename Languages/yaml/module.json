@@ -1,0 +1,10 @@
+{
+  "name": "YAML",
+  "extensions": ["yml", "yaml"],
+  "fileNames": [".clang-format", ".clang-tidy"],
+  "grammar": "yaml",
+  "lineComment": "#",
+  "brackets": [["[", "]"], ["{", "}"]],
+  "quotes": ["\"", "'"],
+  "indentAfter": [":", "|", ">", "|-", ">-"]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "C++",
+  "extensions": ["cpp", "cc", "cxx", "hpp", "hh", "hxx", "ipp", "ixx", "cppm"],
+  "aliases": ["c++"],
+  "grammar": "cpp",
+  "lineComment": "//",
+  "blockComment": ["/*", "*/"],
+  "brackets": [["(", ")"], ["[", "]"], ["{", "}"]],
+  "quotes": ["'", "\""],
+  "indentAfter": [":"],
+  "outdentWords": ["case", "default", "private", "protected", "public"]
+}

@@ -1,0 +1,114 @@
+| # A sample of TOML, for the tests.
+  cccccccccccccccccccccccccccccccccc
+|
+| title = "Shapes and orders"
+  mmmmm o sssssssssssssssssss
+| version = 3
+  mmmmmmm o n
+| "quoted key" = 'literal key too'
+  mmmmmmmmmmmm o sssssssssssssssss
+| 'another.key' = true
+  mmmmmmmmmmmmm o kkkk
+| site."example.com".enabled = false
+  mmmm.mmmmmmmmmmmmm.mmmmmmm o kkkkk
+|
+| [owner]
+  .TTTTT.
+| name = "Sample Shop"
+  mmmm o sssssssssssss
+| since = 2019-05-27T07:32:00Z
+  mmmmm o nnnnnnnnnnnnnnnnnnnn
+| local = 2019-05-27T07:32:00.999999
+  mmmmm o nnnnnnnnnnnnnnnnnnnnnnnnnn
+| spaced = 2019-05-27 07:32:00-08:00
+  mmmmmm o nnnnnnnnnnnnnnnnnnnnnnnnn
+| day = 1979-05-27
+  mmm o nnnnnnnnnn
+| opens = 07:30:00
+  mmmmm o nnnnnnnn
+|
+| [numbers]
+  .TTTTTTT.
+| decimal = +99
+  mmmmmmm o nnn
+| negative = -17
+  mmmmmmmm o nnn
+| grouped = 1_000_000
+  mmmmmmm o nnnnnnnnn
+| hex = 0xDEAD_beef
+  mmm o nnnnnnnnnnn
+| octal = 0o755
+  mmmmm o nnnnn
+| binary = 0b1101_0110
+  mmmmmm o nnnnnnnnnnn
+| pi = 3.14159
+  mm o nnnnnnn
+| avogadro = 6.022e+23
+  mmmmmmmm o nnnnnnnnn
+| tiny = -2E-2
+  mmmm o nnnnn
+| infinite = -inf
+  mmmmmmmm o nnnn
+| missing = nan
+  mmmmmmm o nnn
+|
+| [strings]
+  .TTTTTTT.
+| basic = "Line one\nLine two\t\"quoted\" \u25B3 \U0001F4E6"
+  mmmmm o ssssssssseesssssssseeeesssssseeseeeeeeseeeeeeeeees
+| literal = 'C:\Users\orders\*.csv'
+  mmmmmmm o sssssssssssssssssssssss
+| paragraph = """
+  mmmmmmmmm o sss
+| The first line, \
+  sssssssssssssssse
+|   joined to the second.
+  sssssssssssssssssssssss
+| Says "hello" twice.
+  sssssssssssssssssss
+| """
+  sss
+| pattern = '''
+  mmmmmmm o sss
+| ^\d{4}-\d{2}$
+  sssssssssssss
+| '''
+  sss
+|
+| [servers.alpha]
+  .TTTTTTT.TTTTT.
+| ip = "10.0.0.1"
+  mm o ssssssssss
+| ports = [8000, 8001, 8002]
+  mmmmm o .nnnn. nnnn. nnnn.
+| shapes = [
+  mmmmmm o .
+|   "circle",  # the round one
+    ssssssss.  ccccccccccccccc
+|   "square",
+    ssssssss.
+|   ["nested", 1, true],
+    .ssssssss. n. kkkk..
+| ]
+  .
+| limits = { cpu = 2, memory.max = "4G" }
+  mmmmmm o . mmm o n. mmmmmm.mmm o ssss .
+|
+| [dependencies."odd name".nested]
+  .TTTTTTTTTTTT.TTTTTTTTTT.TTTTTT.
+| empty = {}
+  mmmmm o ..
+|
+| [[products]]
+  ..TTTTTTTT..
+| name = "Circle"
+  mmmm o ssssssss
+| sku = 738594937
+  mmm o nnnnnnnnn
+|
+| [[products.variants]]
+  ..TTTTTTTT.TTTTTTTT..
+| color = "gray"
+  mmmmm o ssssss
+|
+Folds: 9-15 17-28 30-40 33-36 38-39 42-50 45-48 52-53 55-57 59-60

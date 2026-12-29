@@ -1,0 +1,12 @@
+{
+  "name": "Zsh",
+  "extensions": ["zsh"],
+  "fileNames": [".zshrc", ".zshenv", ".zprofile", ".zlogin", ".zlogout"],
+  "interpreters": ["zsh"],
+  "grammar": "zsh",
+  "lineComment": "#",
+  "brackets": [["(", ")"], ["[", "]"], ["{", "}"]],
+  "quotes": ["'", "\"", "`"],
+  "indentAfter": ["then", "do", "else", "in"],
+  "outdentWords": ["done", "elif", "else", "end", "esac", "fi"]
+}

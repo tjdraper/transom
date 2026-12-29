@@ -1,0 +1,11 @@
+{
+  "name": "TSX",
+  "extensions": ["tsx"],
+  "grammar": "tsx",
+  "lineComment": "//",
+  "blockComment": ["/*", "*/"],
+  "brackets": [["(", ")"], ["[", "]"], ["{", "}"]],
+  "quotes": ["'", "\"", "`"],
+  "indentAfter": ["=>"],
+  "outdentWords": ["case", "default"]
+}

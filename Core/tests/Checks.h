@@ -20,5 +20,6 @@ ByteOffset byteOffset(std::size_t offset);
 ByteRange randomRange(std::mt19937& random, std::string_view text, unsigned longest);
 
 void testDocuments();
+void testHighlighting();
 
 } // namespace transom::checks

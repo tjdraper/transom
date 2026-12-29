@@ -1,0 +1,9 @@
+{
+  "name": "Less",
+  "extensions": ["less"],
+  "grammar": "less",
+  "lineComment": "//",
+  "blockComment": ["/*", "*/"],
+  "brackets": [["(", ")"], ["[", "]"], ["{", "}"]],
+  "quotes": ["'", "\""]
+}

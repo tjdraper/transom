@@ -1,10 +1,11 @@
 #if os(macOS)
 import AppKit
+import CxxStdlib
 import TransomCore
 
 extension Command {
     /// Every command, in the order the menus show them.
-    static let all: [Command] = app + openingAndSaving + closing + file + textFormat + edit + view
+    static let all: [Command] = app + openingAndSaving + closing + file + languages + textFormat + edit + view
         + navigate + window + fileTabs + projectTabs + otherWindows
 
     /// The value of the command that shows the last tab, whichever number it is.
@@ -131,6 +132,14 @@ extension Command {
             contextMenus: [.fileTree, .fileTab]
         ),
     ]
+
+    private static let languages = transom.Language.all.map { language in
+        Command(
+            id: "language.\(language.id())", title: language.title, place: .file,
+            action: #selector(EditorWindowController.setLanguage(_:)), submenu: .language, value: String(language.id()),
+            startsGroup: true
+        )
+    }
 
     private static let textFormat = [2, 4, 8].map { columns in
         Command(

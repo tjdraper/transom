@@ -1,0 +1,196 @@
+| <?php
+  <<<<<
+| /**
+  ccc
+|  * A sample of PHP, for the tests.
+  cccccccccccccccccccccccccccccccccc
+|  *
+  cc
+|  * @param string $name
+  cccccccccccccccccccccc
+|  */
+  ccc
+|
+| declare(strict_types=1);
+  kkkkkkk.            on..
+|
+| namespace App\Http\Orders;
+  kkkkkkkkk NNN.NNNN.NNNNNN.
+|
+| use App\Models\Order;
+  kkk NNN.NNNNNN.TTTTT.
+| use App\Support\{Clock, Money as Cash};
+  kkk NNN.NNNNNNN..TTTTT. TTTTT kk TTTT..
+| use function App\Support\tap;
+  kkk kkkkkkkk NNN.NNNNNNN.fff.
+| use const App\Support\LIMIT;
+  kkk kkkkk NNN.NNNNNNN.CCCCC.
+|
+| # An old style of comment
+  ccccccccccccccccccccccccc
+| #[Route('/orders', methods: ['GET'])]
+  @@@@@@@.sssssssss. ppppppp. .sssss...
+| final class OrderController extends Controller implements \Countable, HasName
+  kkkkk kkkkk TTTTTTTTTTTTTTT kkkkkkk TTTTTTTTTT kkkkkkkkkk .TTTTTTTTT. TTTTTTT
+| {
+  .
+|     use Loggable;
+      kkk TTTTTTTT.
+|
+|     public const int MAX = 0xFF_00;
+      kkkkkk kkkkk kkk CCC o nnnnnnn.
+|     private static ?self $shared = null;
+      kkkkkkk kkkkkk okkkk mmmmmmm o kkkk.
+|     protected array $cache = ['one' => 1, 'two' => 2.5e3];
+      kkkkkkkkk kkkkk mmmmmm o .sssss oo n. sssss oo nnnnn..
+|
+|     public function __construct(
+      kkkkkk kkkkkkkk fffffffffff.
+|         private readonly Clock $clock,
+          kkkkkkk kkkkkkkk TTTTT mmmmmm.
+|         protected int|string $id = PHP_INT_MAX,
+          kkkkkkkkk kkkokkkkkk mmm o CCCCCCCCCCC.
+|     ) {
+      . .
+|         parent::__construct();
+          kkkkkkoofffffffffff...
+|     }
+      .
+|
+|     public function show(Order $order, bool ...$flags): ?string
+      kkkkkk kkkkkkkk ffff.TTTTT pppppp. kkkk ooopppppp.. okkkkkk
+|     {
+      .
+|         // Every kind of string
+          ccccccccccccccccccccccc
+|         $plain = 'It\'s ' . $order->name;
+          vvvvvv o ssseesss o vvvvvvoommmm.
+|         $rich = "Hello, {$order->customer->name}\n and $plain[0] or $order->id";
+          vvvvv o ssssssss.vvvvvvoommmmmmmmoommmm.eesssssvvvvvv.n.ssssvvvvvvoomms.
+|         $items = array_map(fn (int $n): int => $n ** 2, [1, 2, 3]);
+          vvvvvv o fffffffff.kk .kkk pp.. kkk oo vv oo n. .n. n. n...
+|         $total = $this->total($order)?->rounded(precision: 2) ?? self::MAX;
+          vvvvvv o kkkkkoofffff.vvvvvv.ooofffffff.ppppppppp. n. oo kkkkooCCC.
+|
+|         foreach ($items as $key => $item) {
+          kkkkkkk .vvvvvv kk vvvv oo vvvvv. .
+|             if ($item instanceof Order && !$flags || $key <=> 3) {
+              kk .vvvvv kkkkkkkkkk TTTTT oo ovvvvvv oo vvvv ooo n. .
+|                 continue;
+                  kkkkkkkk.
+|             }
+              .
+|             Cash::from($item)::$instances++;
+              TTTTooffff.vvvvv.oommmmmmmmmmoo.
+|         }
+          .
+|
+|         return match (true) {
+          kkkkkk kkkkk .kkkk. .
+|             $total > 10, $total === null => null,
+              vvvvvv o nn. vvvvvv ooo kkkk oo kkkk.
+|             default => throw new \RuntimeException("Too low: {$total}"),
+              kkkkkkk oo kkkkk kkk .TTTTTTTTTTTTTTTT.ssssssssss.vvvvvv.s..
+|         };
+          ..
+|     }
+      .
+|
+|     public function find(int $id): array
+      kkkkkk kkkkkkkk ffff.kkk ppp.. kkkkk
+|     {
+      .
+|         $sql = <<<SQL
+          vvvv o oookkk
+|             SELECT id, name FROM orders WHERE id = {$id} AND state = 'open'
+              kkkkkk mm. mmmm kkkk TTTTTT kkkkk mm o .vvv. kkk       o ssssss
+|             SQL;
+  sssssssssssskkk.
+|         $other = $this->db->select(/** @lang SQL */ 'SELECT count(*) FROM orders');
+          vvvvvv o kkkkkoommooffffff.cccccccccccccccc skkkkkk fffff.o. kkkk TTTTTTs..
+|         // language=SQL
+          ccccccccccccccc
+|         $third = "UPDATE orders SET total = 1 WHERE id = $id";
+          vvvvvv o skkkkkk TTTTTT kkk mmmmm o n kkkkk mm o vvvs.
+|
+|         return [$sql, $other, $third, __CLASS__, static::class, Order::class, (int) $id];
+          kkkkkk .vvvv. vvvvvv. vvvvvv. CCCCCCCCC. kkkkkkooCCCCC. TTTTTooCCCCC. .kkk. vvv..
+|     }
+      .
+| }
+  .
+|
+| enum Suit: string
+  kkkk TTTT. kkkkkk
+| {
+  .
+|     case Hearts = 'H';
+      kkkk CCCCCC o sss.
+|     case Spades = 'S';
+      kkkk CCCCCC o sss.
+|
+|     public static function first(): self
+      kkkkkk kkkkkk kkkkkkkk fffff... kkkk
+|     {
+      .
+|         return self::Hearts;
+          kkkkkk kkkkooCCCCCC.
+|     }
+      .
+| }
+  .
+|
+| abstract class Shape { abstract protected function area(): float; }
+  kkkkkkkk kkkkk TTTTT . kkkkkkkk kkkkkkkkk kkkkkkkk ffff... kkkkk. .
+|
+| $html = <<<'HTML'
+  vvvvv o oooskkkks
+|     <p class="note">Never <b>read</b></p>
+      .< aaaaaossssss.      .<.    ..<...<.
+|     HTML;
+  sssskkkk.
+| ?>
+  <<
+| <!DOCTYPE html>
+  ..kkkkkkkkkkkk.
+| <html lang="en">
+  .<<<< aaaaossss.
+| <head>
+  .<<<<.
+|     <style>
+      .<<<<<.
+|         .order { color: #c96442; }
+          .TTTTT . mmmmm. nnnnnnn. .
+|     </style>
+      ..<<<<<.
+| </head>
+  ..<<<<.
+| <body class="<?= $class ?> wide" data-id="<?php echo $id; ?>">
+  .<<<< aaaaaos<<< vvvvvv << sssss aaaaaaaos<<<<< kkkk vvv. <<s.
+|     <?php if ($orders): ?>
+      <<<<< kk .vvvvvvv.. <<
+|         <h1 title="All"><?= htmlspecialchars($title) ?></h1>
+          .<< aaaaaosssss.<<< ffffffffffffffff.vvvvvv. <<..<<.
+|     <?php else: ?>
+      <<<<< kkkk. <<
+|         <p>None &amp; nothing</p>
+          .<.     eeeee        ..<.
+|     <?php endif ?>
+      <<<<< kkkkk <<
+|     <script>
+      .<<<<<<.
+|         const total = <?= json_encode($total) ?>;
+          kkkkk vvvvv o <<< fffffffffff.vvvvvv. <<.
+|         console.log(`Total: ${total}`);
+          vvvvvvvofff.ssssssss..vvvvv.s..
+|     </script>
+      ..<<<<<<.
+| </body>
+  ..<<<<.
+| </html>
+  ..<<<<.
+|
+Folds: 2-5 20-65 27-29 30-31 35-52 42-46 43-44 49-51 56-64 57-58 69-76 74-75 81-82 86-102 87-90 88-89 92-101 98-100
+Not all of it could be read as javascript
+Not all of it could be read as sql
+Not all of it could be read as sql

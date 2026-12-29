@@ -1,0 +1,8 @@
+{
+  "name": "HTML",
+  "extensions": ["html", "htm", "xhtml"],
+  "grammar": "html",
+  "blockComment": ["<!--", "-->"],
+  "brackets": [["(", ")"], ["[", "]"], ["{", "}"]],
+  "quotes": ["'", "\""]
+}

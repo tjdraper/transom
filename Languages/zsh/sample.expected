@@ -1,0 +1,167 @@
+| #!/usr/bin/env zsh
+  cccccccccccccccccc
+| # A sample of Zsh, for the tests.
+  ccccccccccccccccccccccccccccccccc
+| emulate -L zsh
+  fffffff
+| setopt extended_glob null_glob no_beep
+  ffffff
+| unsetopt nomatch
+  ffffffff
+| autoload -Uz compinit add-zsh-hook && compinit
+  ffffffff                           oo ffffffff
+| zmodload zsh/datetime
+  ffffffff
+| zstyle ':completion:*' matcher-list 'm:{a-z}={A-Z}'
+  ffffff sssssssssssssss              sssssssssssssss
+| bindkey '^R' history-incremental-search-backward
+  fffffff ssss
+|
+| typeset -gU path fpath
+  fffffff     vvvv vvvvv
+| typeset -A prices=(circle 12 square 9)
+  fffffff    vvvvvvo.       nn        n.
+| export REPORT_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/reports"
+  ffffff vvvvvvvvvvos..vvvvvvvvvvvvvoovvvvv             .sssssssss
+| readonly MAX_ORDERS=50
+  ffffffff vvvvvvvvvvonn
+| integer count=0
+  fffffff vvvvvon
+| float total=1.5e3
+  fffff vvvvvonnnnn
+| path=($HOME/bin $path)
+  vvvvo.vvvvv     vvvvv.
+| alias ll='ls -l' 
+  fffff    sssssss
+| alias -g G='| grep'
+  fffff      ssssssss
+|
+| PROMPT='%F{blue}%~%f %(?.%#.%F{red}%#%f) '
+  vvvvvvosssssssssssssssssssssssssssssssssss
+| RPROMPT="%B%n@%m%b"
+  vvvvvvvosssssssssss
+|
+| function load_orders {
+  kkkkkkkk fffffffffff .
+|   local file=$1 line
+    fffff vvvvovv vvvv
+|   local -a lines=("${(@f)$(<$file)}")
+    fffff    vvvvvo.s..oooo..ovvvvv..s.
+|   for line in $lines; do
+    kkk vvvv kk vvvvvv. kk
+|     (( count++, total += ${line##*,} ))
+      ..      oo.       oo ..vvvv    . ..
+|   done
+    kkkk
+|   print -r -- "first: $lines[1], last: $lines[-1], all: ${#lines}"
+    fffff       ssssssssvvvvvv.n.ssssssssvvvvvv.on.sssssss..ovvvvv.s
+|   print ${(j:, :)${(s:,:)line}} ${(U)line} ${(kv)prices}
+    fffff ..ooooooo..oooooovvvv.. ..ooovvvv. ..oooovvvvvv.
+| }
+  .
+|
+| report() {
+  ffffff.. .
+|   emulate -L zsh
+    fffffff
+|   local -a files=( $REPORT_DIR/**/*.csv(.Nom[1,3]) )
+    fffff    vvvvvo. vvvvvvvvvvv         .ooooooooo. .
+|   local name=${files[1]:t:r} dir=${files[1]:h}
+    fffff vvvvo..vvvvv.n.oooo. vvvo..vvvvv.n.oo.
+|   print -P "%F{green}${name}%f in $dir, ${+commands[git]}"
+    fffff    ssssssssss..vvvv.ssssssvvvvss..ovvvvvvvv.   ..s
+|   print -l -- ${files:#*.bak} ${=name} ${~pattern} ${^path}
+    fffff       ..vvvvv.      . ..ovvvv. ..ovvvvvvv. ..ovvvv.
+|   print ${name//(#b)(o*)/$match[1]} ${name:u} ${name/#old/new}
+    fffff ..vvvvoo        ovvvvvv.n.. ..vvvvoo. ..vvvvo    o   .
+| }
+  .
+|
+| () {
+  .. .
+|   local tmp=$(mktemp) status_line=$'done\n'
+    fffff vvvo..ffffff. vvvvvvvvvvvosssssssss
+|   print -rn -- $status_line >! $tmp
+    fffff        vvvvvvvvvvvv oo vvvv
+|   diff =(sort a.txt) <(sort b.txt) >>| diff.log
+    ffff ..ffff      . ..ffff      . ooo
+|   rm -f -- $tmp
+    ff       vvvv
+| }
+  .
+|
+| for shape (circle square) print $shape $prices[$shape]
+  kkk vvvvv .             . fffff vvvvvv vvvvvvv.vvvvvv.
+| foreach file (*.order)
+  kkkkkkk vvvv .       .
+|   print $file
+    fffff vvvvv
+| end
+  kkk
+| repeat 3 print -n .
+  kkkkkk n fffff
+| for i in {1..10..2}; { print $i }
+  kkk v kk           . . fffff vv .
+|
+| if [[ -n $1 && $1 == <-> ]] {
+  kk .. oo vv oo vv oo     .. .
+|   print "number: $1"
+    fffff sssssssssvvs
+| } elif (( $# == 0 )) {
+  kkkkkk .. vv oo n .. .
+|   return 1
+    kkkkkk n
+| } else {
+  kkkkkk .
+|   print -u2 'usage: report [count]'
+    fffff     sssssssssssssssssssssss
+| }
+  .
+|
+| while (( count < MAX_ORDERS )) do
+  kkkkk ..       o            .. kk
+|   (( count += 10 ))
+    ..       oo nn ..
+| done
+  kkkk
+|
+| case ${1:-run} in
+  kkkk ..voo   . kk
+|   (start|run) load_orders orders.csv ;;
+    .     o   . fffffffffff            ..
+|   stop) print stopping ;&
+        . fffff          ..
+|   st*) print status ;|
+       . fffff        ..
+|   *) print -- $argv $@ $? $pipestatus[1] ;;
+     . fffff    vvvvv vv vv vvvvvvvvvvv.n. ..
+| esac
+  kkkk
+|
+| {
+  .
+|   print working
+    fffff
+| } always {
+  . kkkkkk .
+|   unfunction load_orders
+    ffffffffff
+| }
+  .
+|
+| cat <<EOF
+  fff ookkk
+| Total: $total for ${USER} on $(date +%F)
+  sssssssvvvvvvsssss..vvvv.ssss..ffff    .
+| EOF
+  kkk
+| sqlite3 shop.db <<'SQL'
+  fffffff         ookkkkk
+| SELECT id FROM orders WHERE total > 100;
+  kkkkkk mm kkkk TTTTTT kkkkk mmmmm o nnn.
+| SQL
+  kkk
+| add-zsh-hook precmd report
+  ffffffffffff
+|
+Folds: 24-31 27-28 34-40 43-47 51-52 57-62 65-66 69-73 76-79 82-83 85-86

@@ -1,0 +1,12 @@
+{
+  "name": "Go",
+  "extensions": ["go"],
+  "aliases": ["golang"],
+  "grammar": "go",
+  "lineComment": "//",
+  "blockComment": ["/*", "*/"],
+  "brackets": [["(", ")"], ["[", "]"], ["{", "}"]],
+  "quotes": ["'", "\"", "`"],
+  "indentAfter": [":"],
+  "outdentWords": ["case", "default"]
+}

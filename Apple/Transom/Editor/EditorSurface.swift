@@ -119,6 +119,12 @@ final class EditorSurface {
         guard let text = CFAttributedStringCreateMutable(nil, 0) else { fatalError("Out of memory") }
         CFAttributedStringReplaceString(text, CFRange(), string)
         CFAttributedStringSetAttributes(text, CFRange(location: 0, length: Int(fragment.textLength)), attributes, true)
+        for span in UnsafeBufferPointer(start: fragment.styles, count: Int(fragment.styleCount)) {
+            CFAttributedStringSetAttribute(
+                text, CFRange(location: Int(span.start), length: Int(span.length)),
+                kCTForegroundColorAttributeName, theme.color(for: span.style)
+            )
+        }
         return CTLineCreateWithAttributedString(text)
     }
 

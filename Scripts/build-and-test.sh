@@ -3,9 +3,10 @@
 # Builds, lints, and tests everything this computer can build. Fails if any step fails or logs a
 # single warning.
 #
-# Everywhere: checks the files for secrets and private names, tests the Git hooks, tests and lints
-# the runner, and makes its tarballs for Linux on x86_64 and arm64, without cgo.
-# On a Mac: also lints and builds the runner for macOS, tests the core, TransomKit, and the Mac app,
+# Everywhere: checks the files for secrets and private names, checks that the parsers are as released
+# and the core has the current language modules, tests the Git hooks, tests and lints the runner, and makes its tarballs for Linux on x86_64 and arm64, without cgo.
+# On a Mac: also lints and builds the runner for macOS, tests the core, there and in an iPhone
+# simulator that no window shows, tests TransomKit, and the Mac app,
 # and builds the app for macOS and iOS. Nothing is signed or shown, so it needs no certificate and no
 # screen.
 # On Linux: also builds, lints, and tests the core and the Linux app. Only this runs clang-format
@@ -112,11 +113,35 @@ test_runner() {
     return $failed
 }
 
+# The newest iPhone the simulator has, as an ID.
+newest_iphone() {
+    xcrun simctl list devices available --json | python3 -c '
+import json, sys
+devices = json.load(sys.stdin)["devices"]
+version = lambda runtime: [int(part) for part in runtime.split("iOS-")[-1].split("-")[:2]]
+found = [(version(runtime), device["name"], device["udid"]) for runtime, listed in devices.items() if ".iOS-" in runtime
+         for device in listed if device["name"].startswith("iPhone")]
+print(max(found)[2])'
+}
+
+test_core_on_iphone() {
+    local phone
+    if ! phone="$(newest_iphone 2> /dev/null)"; then
+        echo "core-iphone          FAILED: Xcode has no iPhone simulator. Add one in its settings, under Components" >&2
+        return 1
+    fi
+    run_step core-iphone Core xcodebuild test -scheme Core-Package -destination "id=$phone" \
+        -derivedDataPath "$logs/core-iphone" CODE_SIGNING_ALLOWED=NO
+}
+
 test_core() {
-    local failed=0
+    local failed=0 iphone
+    test_core_on_iphone &
+    iphone=$!
     # A folder of its own for the sanitized build, so the two don't rebuild each other's files.
     run_step core-test Core swift run --scratch-path "$logs/core-sanitized" --sanitize address CoreTests || failed=1
     run_step core-from-swift Core swift test --scratch-path "$logs/core" -Xswiftc -warnings-as-errors || failed=1
+    wait "$iphone" || failed=1
     return $failed
 }
 
@@ -158,6 +183,8 @@ test_and_record() {
 failed=0
 # Always, since it reads every file and the private notes, which no part's hash covers.
 run_step public-files . Scripts/check-public.py files || failed=1
+run_step grammars . Scripts/update-grammars.py --check || failed=1
+run_step languages . Scripts/embed-languages.py --check || failed=1
 
 running=()
 for part in $(tested_parts); do

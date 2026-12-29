@@ -1,0 +1,11 @@
+{
+  "name": "fish",
+  "extensions": ["fish"],
+  "interpreters": ["fish"],
+  "grammar": "fish",
+  "lineComment": "#",
+  "brackets": [["(", ")"], ["[", "]"], ["{", "}"]],
+  "quotes": ["'", "\""],
+  "indentAfter": ["else"],
+  "outdentWords": ["case", "else", "end"]
+}

@@ -1,0 +1,11 @@
+{
+  "name": "CMake",
+  "extensions": ["cmake"],
+  "fileNames": ["CMakeLists.txt"],
+  "grammar": "cmake",
+  "lineComment": "#",
+  "blockComment": ["#[[", "]]"],
+  "brackets": [["(", ")"], ["[", "]"], ["{", "}"]],
+  "quotes": ["\""],
+  "outdentWords": ["else", "elseif", "endblock", "endforeach", "endfunction", "endif", "endmacro", "endwhile"]
+}

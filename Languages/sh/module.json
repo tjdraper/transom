@@ -1,0 +1,12 @@
+{
+  "name": "Shell",
+  "extensions": ["sh"],
+  "fileNames": [".profile"],
+  "interpreters": ["sh", "dash"],
+  "grammar": "bash",
+  "lineComment": "#",
+  "brackets": [["(", ")"], ["[", "]"], ["{", "}"]],
+  "quotes": ["'", "\"", "`"],
+  "indentAfter": ["then", "do", "else", "in"],
+  "outdentWords": ["done", "elif", "else", "esac", "fi"]
+}

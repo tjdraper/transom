@@ -1,6 +1,7 @@
 #if os(macOS)
 import AppKit
 import CoreText
+import TransomCore
 
 /// The editor's colors, light and dark. C10 makes these a choice.
 struct EditorTheme: Equatable {
@@ -11,6 +12,20 @@ struct EditorTheme: Equatable {
     var cursor: CGColor { hex(0xC96442, 0xD17455) }
     var selection: CGColor { hex(0xC96442, 0xD17455, alpha: 0.22) }
     var gray: CGColor { hex(0x83827D, 0x6B6963) }
+
+    /// Only a first choice of colors. C10 decides what each style gets.
+    func color(for style: transom.StyleId) -> CGColor {
+        switch style {
+        case .Keyword, .Tag, .Heading: hex(0xC96442, 0xD17455)
+        case .String, .Code: hex(0x5A7A3F, 0xA8B97F)
+        case .Comment: gray
+        case .Number, .Constant, .Escape: hex(0x8A4F70, 0xC49BB8)
+        case .Type, .Attribute, .Annotation: hex(0xA66D1F, 0xE0A85C)
+        case .Function, .Link: hex(0x3F7A6A, 0x86B5A6)
+        case .Variable, .Parameter, .Property: hex(0xB05730, 0xE8A08A)
+        default: text
+        }
+    }
 
     private func hex(_ light: UInt32, _ dark: UInt32, alpha: CGFloat = 1) -> CGColor {
         let value = isDark ? dark : light

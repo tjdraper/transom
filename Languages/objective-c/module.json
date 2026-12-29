@@ -1,0 +1,12 @@
+{
+  "name": "Objective-C",
+  "extensions": ["m", "mm"],
+  "aliases": ["objc", "objectivec"],
+  "grammar": "objc",
+  "lineComment": "//",
+  "blockComment": ["/*", "*/"],
+  "brackets": [["(", ")"], ["[", "]"], ["{", "}"]],
+  "quotes": ["'", "\""],
+  "indentAfter": [":"],
+  "outdentWords": ["case", "default"]
+}

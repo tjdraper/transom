@@ -1,0 +1,120 @@
+| #!/bin/sh
+  ccccccccc
+| # A sample of POSIX shell, for the tests.
+  ccccccccccccccccccccccccccccccccccccccccc
+| set -eu
+  fff
+|
+| : "${PREFIX:=/usr/local}"
+  f s..vvvvvvoo          .s
+| VERSION='1.4.2'
+  vvvvvvvosssssss
+| export PATH="$PREFIX/bin:$PATH"
+  ffffff vvvvosvvvvvvvsssssvvvvvs
+| readonly PREFIX
+  ffffffff vvvvvv
+| umask 022
+  fffff nnn
+|
+| die() {
+  fff.. .
+| 	printf 'error: %s\n' "$*" >&2
+  	ffffff sssssssssssss svvs oon
+| 	exit 1
+  	kkkk n
+| }
+  .
+|
+| parse_options() {
+  fffffffffffff.. .
+| 	while getopts "vo:h" option; do
+  	kkkkk fffffff ssssss       . kk
+| 		case "$option" in
+  		kkkk svvvvvvvs kk
+| 			v) verbose=1 ;;
+  			 . vvvvvvvon ..
+| 			o) output=$OPTARG ;;
+  			 . vvvvvvovvvvvvv ..
+| 			h | \?)
+  			  o   .
+| 				cat <<-EOF
+  				fff oookkk
+| 					Usage: ${0##*/} [-v] [-o file]
+  					sssssss..voo  .sssssssssssssss
+| 					Version $VERSION, on $(uname -s).
+  					ssssssssvvvvvvvvsssss..fffff   .s
+| 				EOF
+  				kkk
+| 				return 2
+  				kkkkkk n
+| 				;;
+  				..
+| 		esac
+  		kkkk
+| 	done
+  	kkkk
+| 	shift $((OPTIND - 1))
+  	fffff ...vvvvvv o n..
+| }
+  .
+|
+| parse_options "$@"
+  fffffffffffff svvs
+|
+| if ! command -v sqlite3 >/dev/null 2>&1; then
+  kk o fffffff            o          noon. kkkk
+| 	die "sqlite3 isn't installed"
+  	fff sssssssssssssssssssssssss
+| elif [ -z "${output-}" ] && [ ! -d "$PREFIX" ]; then
+  kkkk . oo s..vvvvvvo.s . oo . o oo svvvvvvvs .. kkkk
+| 	die 'nowhere to write'
+  	fff ssssssssssssssssss
+| else
+  kkkk
+| 	output=${output:-orders.txt}
+  	vvvvvvo..vvvvvvoo          .
+| fi
+  kk
+|
+| for file in *.order; do
+  kkk vvvv kk        . kk
+| 	[ -e "$file" ] || continue
+  	. oo svvvvvs . oo kkkkkkkk
+| 	read -r id total < "$file"
+  	ffff             o svvvvvs
+| 	test "$total" -ge 100 -a -n "$id" && echo "$id" >> "$output"
+  	ffff svvvvvvs     nnn       svvvs oo ffff svvvs oo svvvvvvvs
+| done
+  kkkk
+|
+| count=$(wc -l < "$output")
+  vvvvvo..ff    o svvvvvvvs.
+| count=$((count + 1))
+  vvvvvo...vvvvv o n..
+| until [ "$count" -le 0 ]; do
+  kkkkk . svvvvvvs ooo n .. kk
+| 	count=`expr $count - 1`
+  	vvvvvo.ffff vvvvvv   n.
+| done
+  kkkk
+|
+| { echo "shape: square"; echo "sides: 4"; } | sort -r
+  . ffff sssssssssssssss. ffff ssssssssss. . o ffff
+| ( cd /tmp && rm -f ./*.lock )
+  . ff      oo ff             .
+|
+| sqlite3 shop.db <<SQL
+  fffffff         ookkk
+| SELECT id FROM orders WHERE total > 100;
+  kkkkkk mm kkkk TTTTTT kkkkk mmmmm o nnn.
+| SQL
+  kkk
+|
+| trap 'rm -f "$output"' EXIT
+  ffff sssssssssssssssss
+| wait
+  ffff
+| unset verbose
+  fffff vvvvvvv
+|
+Folds: 11-13 16-30 17-28 18-27 21-26 22-24 35-40 43-46 51-52 58-59

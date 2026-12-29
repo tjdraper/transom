@@ -1,0 +1,101 @@
+// A sample of SCSS, for the tests.
+/* Styles for an order summary,
+   with the shapes drawn beside it. */
+@use "sass:math";
+@forward "src/shapes";
+
+$base: 16px;
+$ratio: 1.5;
+$sizes: 4px 8px 16px;
+$name: "card";
+
+@function rem($pixels, $root: $base) {
+  @return math.div($pixels, $root) * 1rem;
+}
+
+@mixin panel($padding, $radius: 4px) {
+  padding: $padding;
+  border-radius: $radius;
+  @content;
+}
+
+%quiet {
+  color: rgba(0, 0, 0, 0.5);
+}
+
+.#{$name} {
+  @include panel(rem(12px), $radius: 8px) {
+    background: url("tile.png") #fafafa;
+  }
+
+  &:hover,
+  &.is-open::before {
+    transform: translateY(-2px);
+  }
+
+  &__title {
+    @extend .muted;
+    font-size: rem(20px) !important;
+    margin-#{"top"}: $base * 0.5;
+  }
+
+  & > li + li ~ a[target="_blank"] {
+    width: calc(100% - $base);
+  }
+
+  @media screen and (max-width: $base * 40) {
+    display: none;
+  }
+}
+
+@each $key, $value in $sizes {
+  .gap-#{$key} { gap: $value; }
+}
+
+@for $i from 1 through 3 {
+  .col-#{$i} { width: math.percentage($i); }
+}
+
+@if $ratio > 1 {
+  #app { line-height: $ratio; }
+} @else if $ratio < 0 {
+  @warn "Negative ratio: #{$ratio}";
+} @else {
+  @error "No ratio";
+}
+
+@while $ratio > 3 {
+  @debug $ratio;
+}
+
+@keyframes pulse {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@use "tokens" as t with ($gap: 1px, $wide: 2px);
+@use "sass:map" as *;
+@forward "src/list" hide list-reset, $internal;
+$breakpoints: (
+  small: 320px,
+  "large": 960px,
+) !default;
+
+@mixin on($name, $rest...) {
+  @if $name == small and not $wide {
+    @content(map.get($breakpoints, $name));
+  } @else if $name != "large" or 10 % 3 >= 1 {
+    @content;
+  }
+}
+
+.grid {
+  @include t.reset();
+  @include on(small) using ($width) { max-width: $width; }
+  @extend %quiet !optional;
+  font: { family: serif; size: calc(#{$base} + 2px); }
+  color: map.get($breakpoints, "large");
+
+  > li { margin: -$base auto; }
+  $count: 3 !global;
+}

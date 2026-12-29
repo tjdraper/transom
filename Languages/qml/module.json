@@ -1,0 +1,11 @@
+{
+  "name": "QML",
+  "extensions": ["qml"],
+  "grammar": "qmljs",
+  "lineComment": "//",
+  "blockComment": ["/*", "*/"],
+  "brackets": [["(", ")"], ["[", "]"], ["{", "}"]],
+  "quotes": ["'", "\"", "`"],
+  "indentAfter": ["=>"],
+  "outdentWords": ["case", "default"]
+}

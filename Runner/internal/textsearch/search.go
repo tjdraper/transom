@@ -211,7 +211,12 @@ func (s *search) list(ctx context.Context, p piece) []piece {
 // gather passes results on until the work is done or there are enough.
 func (s *search) gather(ctx context.Context, done <-chan struct{}, tell func([]protocol.FoundText)) protocol.SearchTextResult {
 	var total protocol.SearchTextResult
-	b := batch{tell: tell}
+	b := batch{tell: func(files []protocol.FoundText) {
+		// When results are waiting too, select can choose them over the cancellation.
+		if ctx.Err() == nil {
+			tell(files)
+		}
+	}}
 	defer b.send()
 	replaced := 0
 	take := func(r result) (isEnough bool) {
@@ -239,7 +244,6 @@ func (s *search) gather(ctx context.Context, done <-chan struct{}, tell func([]p
 		case <-b.due:
 			b.send()
 		case <-ctx.Done():
-			b.files = nil
 			return total
 		case <-done:
 			for {

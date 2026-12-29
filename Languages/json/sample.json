@@ -1,0 +1,39 @@
+// A sample of JSON, for the tests.
+{
+  "$schema": "https://example.com/schemas/order.json",
+  "id": 1042,
+  "reference": "ORD-2026-0042",
+  "paid": true,
+  "cancelled": false,
+  "note": null,
+  /* Comments are allowed here, as in a
+     settings file. */
+  "totals": {
+    "net": 118.50,
+    "tax": -0.75,
+    "weight": 2.5e3,
+    "tolerance": 1E-6,
+    "discount": 0,
+    "credit": -12
+  },
+  "lines": [
+    { "sku": "CIRCLE-10", "quantity": 3, "price": 4.25 },
+    { "sku": "SQUARE-04", "quantity": 1, "price": 9.0 }, // a trailing comment
+    {
+      "sku": "TRIANGLE-07",
+      "quantity": 12,
+      "tags": ["fragile", "gift", ""]
+    }
+  ],
+  "matrix": [
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1]
+  ],
+  "label": "Line one\nLine two\t\"quoted\" \\ \/ \b \f \r",
+  "unicode": "Triangle \u25B3 and caf\u00e9, or café △",
+  "a \"quoted\" key": {},
+  "empty": [],
+  "true": "true",
+  "123": "456"
+}
