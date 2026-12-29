@@ -23,6 +23,13 @@ func newOutbox(limit int) *outbox {
 	return o
 }
 
+// allow changes how much can wait.
+func (o *outbox) allow(limit int) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.limit = limit
+}
+
 // add queues a message, and reports whether there was room. Once the outbox is closed, messages are
 // dropped.
 func (o *outbox) add(message []byte) bool {

@@ -1,6 +1,10 @@
 package protocol
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"math"
+	"time"
+)
 
 // The refusals below are the ones several requests share. None of a Message holds a path or a name.
 
@@ -22,6 +26,52 @@ func InvalidParams() *Error {
 // Failed is for the runner's own failure.
 func Failed() *Error {
 	return &Error{Code: CodeInternalError, Message: "The runner failed."}
+}
+
+// Unauthenticated is for a connection that has to sign in first.
+func Unauthenticated() *Error {
+	return &Error{Code: CodeUnauthenticated, Message: "This connection hasn't signed in."}
+}
+
+// SignInFailed doesn't say why, which would tell a stranger which devices are paired.
+func SignInFailed() *Error {
+	return &Error{Code: CodeSignInFailed, Message: "Signing in failed."}
+}
+
+// RateLimited is for too many failures, with how long to wait.
+func RateLimited(wait time.Duration) *Error {
+	seconds := int(math.Ceil(wait.Seconds()))
+	return withData(CodeRateLimited, "There have been too many failures. Try again later.", map[string]int{"retryAfter": seconds})
+}
+
+// PairingRefused doesn't say why, for the same reason as SignInFailed.
+func PairingRefused() *Error {
+	return &Error{Code: CodePairingRefused, Message: "Pairing was refused."}
+}
+
+// PresenceFailed is for a proof that a person is there which isn't one.
+func PresenceFailed() *Error {
+	return &Error{Code: CodePresenceFailed, Message: "That didn't prove a person is here."}
+}
+
+// NoPairingPassword is for an account that needs a pairing password, and has none yet.
+func NoPairingPassword() *Error {
+	return NotFound("pairingPassword", "This computer has no pairing password.")
+}
+
+// NeedsPerson is for what only a person can choose.
+func NeedsPerson() *Error {
+	return &Error{Code: CodeNeedsPerson, Message: "A person has to choose this."}
+}
+
+// LocalOnly is for what works only on the Unix socket.
+func LocalOnly() *Error {
+	return &Error{Code: CodeLocalOnly, Message: "This works only on the runner's own computer."}
+}
+
+// NotListening is for pairing while no device could reach the runner.
+func NotListening() *Error {
+	return &Error{Code: CodeNotListening, Message: "The runner has no address a device could reach."}
 }
 
 // Cancelled is for a request its client cancelled.

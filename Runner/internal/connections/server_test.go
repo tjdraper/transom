@@ -10,23 +10,49 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/tjdraper/transom/Runner/internal/access"
+	"github.com/tjdraper/transom/Runner/internal/devices"
 	"github.com/tjdraper/transom/Runner/internal/documents"
 	"github.com/tjdraper/transom/Runner/internal/files"
 	"github.com/tjdraper/transom/Runner/internal/folders"
+	"github.com/tjdraper/transom/Runner/internal/identity"
 	"github.com/tjdraper/transom/Runner/internal/ignoring"
 	"github.com/tjdraper/transom/Runner/internal/lastcommit"
+	"github.com/tjdraper/transom/Runner/internal/listening"
 	"github.com/tjdraper/transom/Runner/internal/projects"
 	"github.com/tjdraper/transom/Runner/internal/protocol"
 	"github.com/tjdraper/transom/Runner/internal/repositories"
+	"github.com/tjdraper/transom/Runner/internal/secrets"
 	"github.com/tjdraper/transom/Runner/internal/watching"
 )
 
 const hello = `{"jsonrpc":"2.0","id":1,"method":"hello","params":{"protocol":{"version":1,"oldest":1},` +
 	`"features":[],"client":{"kind":"app","version":"1.0","platform":"macOS"},"interactive":true}}`
+
+// madeUpPresence takes one password as proof.
+type madeUpPresence struct{}
+
+const rightPassword = "made-up password"
+
+func (madeUpPresence) Kind(context.Context) string { return "accountPassword" }
+
+func (madeUpPresence) Prove(_ context.Context, given protocol.Presence) *protocol.Error {
+	if given.Kind != "accountPassword" || given.Password != rightPassword {
+		return protocol.PresenceFailed()
+	}
+	return nil
+}
+
+func (madeUpPresence) Change(_ context.Context, old, _ string) *protocol.Error {
+	if old != rightPassword {
+		return protocol.PresenceFailed()
+	}
+	return nil
+}
 
 type runningServer struct {
 	folder string
@@ -62,11 +88,30 @@ func startIn(t *testing.T, folder string, change func(*Server)) runningServer {
 	if err != nil {
 		t.Fatal(err)
 	}
-	server := NewServer(Options{
+	paired, err := devices.Load(folder, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var server *Server
+	network, err := listening.Load(listening.Options{
+		DataFolder: folder, Log: log, Serve: func(conn net.Conn) { server.ServeNetwork(conn) },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	own, err := identity.Load(secrets.Files{Folder: filepath.Join(folder, "keys")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	server, err = NewServer(Options{
 		Runner: protocol.RunnerInfo{Name: "Desk", Version: "1.0", Platform: "linux"}, Home: "/home/sam",
-		Presence: "accountPassword", Projects: kept, Folders: folders.NewLister(reached, rules), Files: files.New(reached),
+		Presence: madeUpPresence{}, Network: network, Devices: paired, Projects: kept, Folders: folders.NewLister(reached, rules), Files: files.New(reached),
 		Commits: &lastcommit.Reader{Access: reached, User: user, Rules: rules}, Watcher: watcher, Log: log, Documents: open,
 	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	server.UseIdentity(own)
 	if change != nil {
 		change(server)
 	}
@@ -77,12 +122,10 @@ func startIn(t *testing.T, folder string, change func(*Server)) runningServer {
 	}
 	ctx, stop := context.WithCancel(context.Background())
 	running.stop = stop
-	finished := make(chan struct{})
-	go func() {
-		defer close(finished)
-		running.done <- server.Serve(ctx, listener)
-	}()
-	t.Cleanup(func() { stop(); <-finished; _ = open.Close() })
+	var finished sync.WaitGroup
+	finished.Go(func() { network.Run(ctx, true) })
+	finished.Go(func() { running.done <- server.Serve(ctx, listener) })
+	t.Cleanup(func() { stop(); finished.Wait(); _ = open.Close() })
 	return running
 }
 
@@ -148,7 +191,8 @@ func (c testClient) expectClosed() {
 
 func TestAClientAsksHowTheRunnerIsSetUp(t *testing.T) {
 	// Arrange
-	client := start(t, nil).connect(t)
+	server := start(t, nil)
+	client := server.connect(t)
 
 	// Act
 	client.send(`{"jsonrpc":"2.0","id":0,"method":"health"}`)
@@ -166,8 +210,8 @@ func TestAClientAsksHowTheRunnerIsSetUp(t *testing.T) {
 	if string(greeting.Result) != want {
 		t.Errorf("hello got %s", greeting.Result)
 	}
-	want = `{"runner":{"name":"Desk","version":"1.0","platform":"linux"},"keyHash":"","home":"/home/sam",` +
-		`"presence":"accountPassword","listeners":[],"hasTrash":`
+	want = `{"runner":{"name":"Desk","version":"1.0","platform":"linux"},"keyHash":"` + keyHashIn(t, server.folder) +
+		`","home":"/home/sam","presence":"accountPassword","listeners":[],"hasTrash":`
 	// Whether there's a trash is up to the computer.
 	if !strings.HasPrefix(string(status.Result), want) {
 		t.Errorf("runner/status got %s", status.Result)

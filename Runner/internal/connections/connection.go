@@ -16,16 +16,24 @@ import (
 // largestID is the highest request ID every client's numbers can hold exactly.
 const largestID = 1 << 53
 
-// connection is one client on this computer.
+// connection is one client, on this computer or on a paired device.
 type connection struct {
 	server *Server
-	conn   *net.UnixConn
+	conn   net.Conn
+	// visit is nil on the Unix socket.
+	visit  *visit
 	outbox *outbox
 	// watching is what this client wants to hear of.
 	watching *watchingFor
 
-	// greeted is set by the goroutine that reads, and never unset.
-	greeted atomic.Bool
+	// greeted and signedIn are set by the goroutine that reads, and never unset. Nothing about the
+	// runner is sent before signedIn, which on the Unix socket comes with greeted.
+	greeted  atomic.Bool
+	signedIn atomic.Bool
+	// isEnding stops messages that have already arrived from being acted on.
+	isEnding atomic.Bool
+	// isInteractive is whether someone can answer a question there. It's set before greeted.
+	isInteractive bool
 
 	ctx     context.Context
 	cancel  context.CancelFunc
@@ -40,14 +48,21 @@ type connection struct {
 	unsaved   unsavedTold
 }
 
-func newConnection(server *Server, conn *net.UnixConn) *connection {
-	c := &connection{
-		server: server, conn: conn, outbox: newOutbox(server.waitingAtMost), asked: map[int64]context.CancelFunc{},
-	}
-	c.ctx, c.cancel = context.WithCancel(context.Background())
-	c.watching = newWatchingFor(c)
+func newLocalConnection(server *Server, conn *net.UnixConn) *connection {
+	c := newConnection(server, conn, server.waitingAtMost)
 	c.documents = server.Documents.NewClient(server.Runner.Name, c.notify)
 	return c
+}
+
+func newConnection(server *Server, conn net.Conn, waitingAtMost int) *connection {
+	c := &connection{server: server, conn: conn, outbox: newOutbox(waitingAtMost), asked: map[int64]context.CancelFunc{}}
+	c.ctx, c.cancel = context.WithCancel(context.Background())
+	c.watching = newWatchingFor(c)
+	return c
+}
+
+func (c *connection) isLocal() bool {
+	return c.visit == nil
 }
 
 // serve reads messages until the client leaves or has to be closed.
@@ -67,19 +82,23 @@ func (c *connection) serve() {
 
 	c.cancel()
 	c.running.Wait()
+	c.server.windows.Left(c)
 	c.watching.stop()
-	c.documents.Leave()
+	if c.documents != nil {
+		c.documents.Leave()
+	}
 	_ = c.conn.SetWriteDeadline(time.Now().Add(closingTakes))
 	c.outbox.close(nil)
 	<-written
 	_ = c.conn.Close()
-	if c.greeted.Load() {
+	if c.signedIn.Load() {
 		c.server.Log.Info("a client left", "after", time.Since(started).Round(time.Millisecond))
 	}
 }
 
 // end closes the connection from the runner's side, once the client has been told why.
 func (c *connection) end(reason string) {
+	c.isEnding.Store(true)
 	c.outbox.close(closing(reason))
 	c.stopReading()
 }
@@ -97,7 +116,14 @@ func closing(reason string) []byte {
 
 // takeOne reads a message and acts on it, and reports whether to go on.
 func (c *connection) takeOne() bool {
-	body, err := protocol.ReadMessage(c.conn, protocol.MaxMessageSize)
+	limit := protocol.MaxMessageSize
+	if !c.isLocal() && !c.signedIn.Load() {
+		limit = protocol.MaxUnauthenticatedMessageSize
+	}
+	body, err := protocol.ReadMessage(c.conn, limit)
+	if c.isEnding.Load() {
+		return false
+	}
 	if err != nil {
 		if errors.Is(err, protocol.ErrEmptyMessage) || errors.Is(err, protocol.ErrMessageTooLarge) {
 			c.server.Log.Warn("closed a connection that sent a message of a size that isn't allowed")
@@ -111,6 +137,9 @@ func (c *connection) takeOne() bool {
 	}
 	if !c.greeted.Load() {
 		return c.greet(envelope)
+	}
+	if !c.signedIn.Load() {
+		return c.takeBeforeSigningIn(envelope)
 	}
 	if envelope.ID == nil {
 		c.takeNotification(envelope)
@@ -140,16 +169,24 @@ func (c *connection) greet(envelope protocol.Envelope) bool {
 		c.answer(*envelope.ID, nil, protocol.InvalidParams())
 		return true
 	}
-	c.answer(*envelope.ID, protocol.HelloResult{
-		Protocol: protocol.Current, Features: []string{}, SignedIn: true, Runner: &c.server.Runner,
-	}, nil)
+	c.isInteractive = hello.Interactive
+	result := protocol.HelloResult{Protocol: protocol.Current, Features: []string{}}
+	if c.isLocal() {
+		result.SignedIn, result.Runner = true, &c.server.Runner
+	} else {
+		result.Nonce = c.visit.nonce
+	}
+	c.answer(*envelope.ID, result, nil)
 	agreement := protocol.Agree(hello.Protocol, protocol.Current)
 	if agreement != protocol.Compatible {
 		c.server.Log.Warn("closed a client of a version this runner can't work with", "agreement", string(agreement))
 		return false
 	}
 	c.greeted.Store(true)
-	c.server.Log.Info("a client connected", "kind", knownKind(hello.Client.Kind))
+	if c.isLocal() {
+		c.signedIn.Store(true)
+		c.server.Log.Info("a client connected", "kind", knownKind(hello.Client.Kind))
+	}
 	return true
 }
 
@@ -190,7 +227,16 @@ func (c *connection) takeRequest(id int64, envelope protocol.Envelope) {
 		c.answer(id, nil, protocol.MethodNotFound())
 		return
 	}
+	message, _ := protocol.LookUp(envelope.Method)
+	if message.LocalOnly && !c.isLocal() {
+		c.answer(id, nil, protocol.LocalOnly())
+		return
+	}
 	params, refusal := readParams(envelope)
+	if refusal == nil && message.NeedsPerson && !c.isChosenByPerson(params) {
+		c.server.Log.Warn("refused a request that needs a person", "method", message.Method)
+		refusal = protocol.NeedsPerson()
+	}
 	if refusal != nil {
 		c.answer(id, nil, refusal)
 		return
@@ -225,6 +271,11 @@ func (c *connection) takeRequest(id int64, envelope protocol.Envelope) {
 		c.finish(id)
 		c.answer(id, result, refusal)
 	})
+}
+
+func (c *connection) isChosenByPerson(params any) bool {
+	chosen, ok := params.(interface{ IsByPerson() bool })
+	return ok && c.isInteractive && chosen.IsByPerson()
 }
 
 func (c *connection) begin(id int64, stop context.CancelFunc) bool {

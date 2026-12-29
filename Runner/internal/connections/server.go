@@ -10,14 +10,20 @@ import (
 	"net"
 	"os"
 	"sync"
+	"sync/atomic"
 	"time"
 
+	"github.com/tjdraper/transom/Runner/internal/devices"
 	"github.com/tjdraper/transom/Runner/internal/documents"
 	"github.com/tjdraper/transom/Runner/internal/files"
 	"github.com/tjdraper/transom/Runner/internal/folders"
+	"github.com/tjdraper/transom/Runner/internal/identity"
 	"github.com/tjdraper/transom/Runner/internal/lastcommit"
+	"github.com/tjdraper/transom/Runner/internal/listening"
+	"github.com/tjdraper/transom/Runner/internal/pairing"
 	"github.com/tjdraper/transom/Runner/internal/projects"
 	"github.com/tjdraper/transom/Runner/internal/protocol"
+	"github.com/tjdraper/transom/Runner/internal/signingin"
 	"github.com/tjdraper/transom/Runner/internal/watching"
 )
 
@@ -31,10 +37,11 @@ const (
 
 // Options are what a server says of its runner, and what it answers with.
 type Options struct {
-	Runner protocol.RunnerInfo
-	Home   string
-	// Presence is the proof the runner wants that a person is there.
-	Presence string
+	Runner   protocol.RunnerInfo
+	Home     string
+	Presence Presence
+	Network  *listening.Listeners
+	Devices  *devices.Store
 	Projects *projects.Store
 	Folders  *folders.Lister
 	Files    *files.Files
@@ -46,11 +53,26 @@ type Options struct {
 	Log     *slog.Logger
 }
 
-// Server serves clients on this computer.
+// Presence asks for proof that a person is at the runner's computer.
+type Presence interface {
+	// Kind is the proof it wants.
+	Kind(ctx context.Context) string
+	Prove(ctx context.Context, given protocol.Presence) *protocol.Error
+	// Change replaces the pairing password.
+	Change(ctx context.Context, old, chosen string) *protocol.Error
+}
+
+// Server serves clients on this computer, and paired devices.
 type Server struct {
 	Options
 
-	// user is the only one whose connections are served.
+	// identity is nil until the runner's key has been read, and no device is served before then.
+	identity atomic.Pointer[identity.Identity]
+	gate     *signingin.Gate
+	windows  *pairing.Windows
+	visitors visitors
+
+	// user is the only one whose connections on the Unix socket are served.
 	user          int
 	handlers      map[string]handler
 	waitingAtMost int
@@ -67,8 +89,13 @@ type Server struct {
 }
 
 // NewServer makes a server for the user the runner runs as.
-func NewServer(options Options) *Server {
+func NewServer(options Options) (*Server, error) {
+	gate, err := signingin.NewGate(options.Devices)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // It says what failed.
+	}
 	server := &Server{
+		gate: gate, windows: pairing.NewWindows(), visitors: visitors{signingInTakes: signingInTakes},
 		Options: options, user: os.Getuid(), handlers: handlers,
 		waitingAtMost: waitingAtMost, open: map[*connection]struct{}{},
 	}
@@ -80,7 +107,20 @@ func NewServer(options Options) *Server {
 		}()
 	})
 	options.Documents.WhenListChanges(server.announceUnsaved)
-	return server
+	return server, nil
+}
+
+// UseIdentity lets devices connect, now that the runner's key has been read.
+func (s *Server) UseIdentity(own *identity.Identity) {
+	s.identity.Store(own)
+}
+
+// keyHash is empty while the runner has no key.
+func (s *Server) keyHash() string {
+	if own := s.identity.Load(); own != nil {
+		return own.KeyHash
+	}
+	return ""
 }
 
 // announceProjects sends every client the whole list.
@@ -91,7 +131,7 @@ func (s *Server) announceProjects() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for client := range s.open {
-		if client.greeted.Load() {
+		if client.signedIn.Load() {
 			client.notify("projects/changed", list)
 		}
 	}
@@ -158,12 +198,16 @@ func (s *Server) serve(conn *net.UnixConn) {
 		_ = conn.Close()
 		return
 	}
-	client := newConnection(s, conn)
+	client := newLocalConnection(s, conn)
 	if !s.add(client) {
 		_ = conn.Close()
 		return
 	}
 	client.serve()
+	s.remove(client)
+}
+
+func (s *Server) remove(client *connection) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.open, client)
@@ -186,5 +230,6 @@ func (s *Server) stop() {
 		client.end("runnerStopping")
 	}
 	s.mu.Unlock()
+	s.visitors.closeAll()
 	s.running.Wait()
 }

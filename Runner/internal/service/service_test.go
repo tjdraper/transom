@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/tjdraper/transom/Runner/internal/command"
 	"github.com/tjdraper/transom/Runner/internal/protocol"
+	"github.com/tjdraper/transom/Runner/internal/secrets"
 )
 
 var self = protocol.ClientInfo{Kind: "command", Version: "1.0", Platform: Platform}
@@ -29,12 +31,17 @@ func shortFolder(t *testing.T) string {
 	return folder
 }
 
+// optionsFor keeps the runner's key in a file, since a test never uses the real Keychain.
+func optionsFor(folder string, log *slog.Logger) Options {
+	return Options{DataFolder: folder, Version: "1.0", Log: log, Secrets: secrets.Files{Folder: filepath.Join(folder, "keys")}}
+}
+
 // runIn runs the runner until the test ends, or the function it returns is called.
 func runIn(t *testing.T, folder string, log *slog.Logger) func() error {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- Run(ctx, Options{DataFolder: folder, Version: "1.0", Log: log}) }()
+	go func() { done <- Run(ctx, optionsFor(folder, log)) }()
 	stop := sync.OnceValue(func() error { cancel(); return <-done })
 	t.Cleanup(func() { _ = stop() })
 	awaitRunner(t, folder)
@@ -100,7 +107,7 @@ func TestASecondRunnerRefusesAndLeavesTheFirstRunning(t *testing.T) {
 	runIn(t, folder, slog.New(slog.DiscardHandler))
 
 	// Act
-	err := Run(t.Context(), Options{DataFolder: folder, Version: "1.0", Log: slog.New(slog.DiscardHandler)})
+	err := Run(t.Context(), optionsFor(folder, slog.New(slog.DiscardHandler)))
 
 	// Assert
 	if !errors.Is(err, ErrAlreadyRunning) {
@@ -119,7 +126,7 @@ func TestARunnerThatCannotStartDoesNotNameThePath(t *testing.T) {
 	}
 
 	// Act
-	err := Run(t.Context(), Options{DataFolder: filepath.Join(file, "runner"), Log: slog.New(slog.DiscardHandler)})
+	err := Run(t.Context(), optionsFor(filepath.Join(file, "runner"), slog.New(slog.DiscardHandler)))
 
 	// Assert
 	if err == nil || strings.Contains(err.Error(), "client-work") {
@@ -178,9 +185,64 @@ func TestTheLogHoldsNoPathsOrNames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, private := range []string{folder, home, "client-work", "sams-laptop", computerName()} {
+	for _, private := range []string{folder, home, "client-work", "sams-laptop", ComputerName()} {
 		if strings.Contains(text, private) {
 			t.Errorf("the log holds %q: %s", private, text)
 		}
+	}
+}
+
+type noSecrets struct{ secrets.Store }
+
+func (noSecrets) Load(string) ([]byte, error) { return nil, errors.New("the Keychain is locked") }
+
+func TestARunnerThatCannotReadItsKeyStillServesThisComputer(t *testing.T) {
+	// Arrange
+	folder := shortFolder(t)
+	options := optionsFor(folder, slog.New(slog.DiscardHandler))
+	options.Secrets = noSecrets{}
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- Run(ctx, options) }()
+	awaitRunner(t, folder)
+
+	// Act
+	conn, err := (&net.Dialer{}).DialContext(t.Context(), "unix", SocketPath(folder))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	if err := listenOnNothingReal(conn); err != nil {
+		t.Fatal(err)
+	}
+	text, err := command.Status(t.Context(), SocketPath(folder), self)
+
+	// Assert
+	if err != nil || !strings.Contains(text, "couldn't read its key") {
+		t.Errorf("got %q, %v", text, err)
+	}
+	cancel()
+	if err := <-done; err != nil {
+		t.Errorf("it ended with %v", err)
+	}
+}
+
+func TestARunnerWhoseSocketFailsEnds(t *testing.T) {
+	// Arrange
+	options := optionsFor(shortFolder(t), slog.New(slog.DiscardHandler))
+	options.serving = func(listener net.Listener) { _ = listener.Close() }
+	done := make(chan error, 1)
+
+	// Act
+	go func() { done <- Run(t.Context(), options) }()
+
+	// Assert
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Error("it ended as if it had been stopped")
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("it's still running, so nothing would start it again")
 	}
 }

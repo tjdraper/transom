@@ -17,7 +17,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tjdraper/transom/Runner/internal/addresses"
 	"github.com/tjdraper/transom/Runner/internal/command"
 	"github.com/tjdraper/transom/Runner/internal/protocol"
 )
@@ -161,19 +160,16 @@ func beIdle(kind, folder string) int {
 	return 0
 }
 
-// startIdleRunner also watches addresses, as a runner with an address chosen does. It returns a client
-// that has a project open, and follows folders in it.
+// startIdleRunner starts a runner with an address chosen that the computer doesn't have, so it watches
+// for it. It returns a client that has a project open, and follows folders in it.
 func startIdleRunner(ctx context.Context, folder string) (net.Conn, error) {
 	project := filepath.Join(folder, "project")
 	if err := os.MkdirAll(filepath.Join(project, "src"), 0o700); err != nil { //nolint:gosec // G703: the test's own folder.
 		return nil, err //nolint:wrapcheck // It says what failed.
 	}
 	go func() {
-		_ = Run(ctx, Options{DataFolder: folder, Version: "1.0", Log: slog.New(slog.DiscardHandler)})
+		_ = Run(ctx, optionsFor(folder, slog.New(slog.DiscardHandler)))
 	}()
-	if _, err := addresses.Watch(ctx); err != nil {
-		return nil, err //nolint:wrapcheck // The same.
-	}
 	for range 500 {
 		if _, err := command.Status(ctx, SocketPath(folder), self); err == nil {
 			return openProject(ctx, SocketPath(folder), project)
@@ -183,15 +179,25 @@ func startIdleRunner(ctx context.Context, folder string) (net.Conn, error) {
 	return nil, command.ErrNotRunning
 }
 
+// listenOnNothingReal says hello, and chooses an address kept for documentation (RFC 5737).
+func listenOnNothingReal(conn net.Conn) error {
+	hello := protocol.Hello{Protocol: protocol.Current, Features: []string{}, Client: self, Interactive: true}
+	if _, err := ask(conn, 1, "hello", hello); err != nil {
+		return err
+	}
+	_, err := ask(conn, 2, "runner/setListeners", protocol.SetListeners{Addresses: []string{"192.0.2.1:4600"}, ByPerson: true})
+	return err
+}
+
 func openProject(ctx context.Context, socket, folder string) (net.Conn, error) {
 	conn, err := (&net.Dialer{}).DialContext(ctx, "unix", socket)
 	if err != nil {
 		return nil, err //nolint:wrapcheck // The same.
 	}
-	if _, err := ask(conn, 1, "hello", protocol.Hello{Protocol: protocol.Current, Features: []string{}, Client: self}); err != nil {
+	if err := listenOnNothingReal(conn); err != nil {
 		return nil, err
 	}
-	answer, err := ask(conn, 2, "projects/add", protocol.Path{Path: folder})
+	answer, err := ask(conn, 3, "projects/add", protocol.Path{Path: folder})
 	if err != nil {
 		return nil, err
 	}
@@ -199,10 +205,10 @@ func openProject(ctx context.Context, socket, folder string) (net.Conn, error) {
 	if err := json.Unmarshal(answer, &added); err != nil {
 		return nil, err //nolint:wrapcheck // The same.
 	}
-	if _, err := ask(conn, 3, "projects/open", protocol.ProjectID{ProjectID: added.Project.ProjectID}); err != nil {
+	if _, err := ask(conn, 4, "projects/open", protocol.ProjectID{ProjectID: added.Project.ProjectID}); err != nil {
 		return nil, err
 	}
-	_, err = ask(conn, 4, "folders/list", protocol.ListFolders{
+	_, err = ask(conn, 5, "folders/list", protocol.ListFolders{
 		Folders: []protocol.KnownFolder{{Path: folder}, {Path: filepath.Join(folder, "src")}}, Follow: true,
 	})
 	return conn, err

@@ -66,6 +66,9 @@ type OpenPairing struct {
 	ByPerson bool     `json:"byPerson"`
 }
 
+// IsByPerson reports whether someone chose it.
+func (o OpenPairing) IsByPerson() bool { return o.ByPerson }
+
 // OpenPairingResult has the code to show.
 type OpenPairingResult struct {
 	PairingID string    `json:"pairingId"`
@@ -152,3 +155,6 @@ type SetListeners struct {
 	Addresses []string `json:"addresses"`
 	ByPerson  bool     `json:"byPerson"`
 }
+
+// IsByPerson reports whether someone chose it.
+func (s SetListeners) IsByPerson() bool { return s.ByPerson }

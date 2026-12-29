@@ -7,6 +7,6 @@ const HowToStart = "Open Transom and turn it on there"
 const Platform = "macOS"
 
 const (
-	dataFolder = "Library/Application Support/Transom/Runner"
-	presence   = "system"
+	dataFolder    = "Library/Application Support/Transom/Runner"
+	commandFolder = "Library/Application Support/Transom/Command"
 )

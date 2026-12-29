@@ -12,21 +12,27 @@ type handler func(ctx context.Context, client *connection, params any) (any, *pr
 
 // handlers are the requests a client can make once it has said hello.
 var handlers = map[string]handler{
-	"health":           handled(nothing),
-	"ping":             handled(nothing),
-	"runner/status":    handled(status),
-	"projects/list":    handled(listProjects),
-	"projects/add":     handled(addProject),
-	"projects/remove":  handled(removeProject),
-	"projects/open":    handled(openProject),
-	"projects/close":   handled(closeProject),
-	"folders/list":     handled(listFolders),
-	"folders/unfollow": handled(unfollowFolders),
-	"files/create":     changing(createFile),
-	"files/duplicate":  changing(duplicateFile),
-	"files/delete":     changing(deleteFiles),
-	"files/read":       handled(readFile),
-	"git/committed":    handled(readCommitted),
+	"health":              handled(nothing),
+	"ping":                handled(nothing),
+	"runner/status":       handled(status),
+	"runner/setListeners": handled(setListeners),
+	"pairing/open":        handled(openPairing),
+	"pairing/close":       handled(closePairing),
+	"pairing/setPassword": handled(setPairingPassword),
+	"devices/list":        handled(listDevices),
+	"devices/revoke":      handled(revokeDevice),
+	"projects/list":       handled(listProjects),
+	"projects/add":        handled(addProject),
+	"projects/remove":     handled(removeProject),
+	"projects/open":       handled(openProject),
+	"projects/close":      handled(closeProject),
+	"folders/list":        handled(listFolders),
+	"folders/unfollow":    handled(unfollowFolders),
+	"files/create":        changing(createFile),
+	"files/duplicate":     changing(duplicateFile),
+	"files/delete":        changing(deleteFiles),
+	"files/read":          handled(readFile),
+	"git/committed":       handled(readCommitted),
 }
 
 // handled gives a request's handler its own type of parameters, which protocol.Messages decides.
@@ -76,11 +82,11 @@ func nothing(context.Context, *connection, *protocol.Empty) (protocol.Empty, *pr
 	return protocol.Empty{}, nil
 }
 
-func status(_ context.Context, client *connection, _ *protocol.Empty) (protocol.Status, *protocol.Error) {
+func status(ctx context.Context, client *connection, _ *protocol.Empty) (protocol.Status, *protocol.Error) {
 	server := client.server
 	return protocol.Status{
-		Runner: server.Runner, Home: server.Home, Presence: server.Presence, Listeners: []protocol.Listener{},
-		HasTrash: server.Files.HasTrash(),
+		Runner: server.Runner, KeyHash: server.keyHash(), Home: server.Home, Presence: server.Presence.Kind(ctx),
+		Listeners: server.Network.Status(), HasTrash: server.Files.HasTrash(),
 	}, nil
 }
 

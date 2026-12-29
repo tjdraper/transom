@@ -4,10 +4,7 @@ package projects
 import (
 	"context"
 	"crypto/rand"
-	"encoding/json"
-	"errors"
 	"fmt"
-	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -18,6 +15,7 @@ import (
 
 	"github.com/tjdraper/transom/Runner/internal/access"
 	"github.com/tjdraper/transom/Runner/internal/ignoring"
+	"github.com/tjdraper/transom/Runner/internal/privatefiles"
 	"github.com/tjdraper/transom/Runner/internal/protocol"
 	"github.com/tjdraper/transom/Runner/internal/spelling"
 	"github.com/tjdraper/transom/Runner/internal/watching"
@@ -73,21 +71,12 @@ func Load(options Options) (*Store, error) {
 		file:    filepath.Join(options.DataFolder, "projects.json"),
 		refused: map[string]bool{}, open: map[string]*openProject{}, changed: func() {},
 	}
-	text, err := os.ReadFile(s.file)
-	if errors.Is(err, fs.ErrNotExist) {
-		return s, nil
-	}
+	file, wasDamaged, err := privatefiles.ReadJSON[savedFile](s.file)
 	if err != nil {
-		return nil, fmt.Errorf("reading the projects: %w", withoutPath(err))
+		return nil, fmt.Errorf("reading the projects: %w", err)
 	}
-	var file savedFile
-	if err := json.Unmarshal(text, &file); err != nil {
-		aside := fmt.Sprintf("%s.damaged-%d", s.file, time.Now().Unix())
-		if err := os.Rename(s.file, aside); err != nil {
-			return nil, fmt.Errorf("setting aside a damaged list of projects: %w", withoutPath(err))
-		}
+	if wasDamaged {
 		s.log.Error("the list of projects was damaged, so it was set aside")
-		return s, nil
 	}
 	s.projects = file.Projects
 	return s, nil
@@ -246,60 +235,14 @@ func (s *Store) find(id string) int {
 
 // save needs the lock. It changes nothing when the new list can't be written.
 func (s *Store) save(projects []saved) *protocol.Error {
-	text, err := json.MarshalIndent(savedFile{Projects: projects}, "", "  ")
-	if err == nil {
-		err = replaceFile(s.file, append(text, '\n'))
-	}
-	if err != nil {
-		s.log.Error("the list of projects couldn't be written", "error", withoutPath(err))
+	if err := privatefiles.WriteJSON(s.file, savedFile{Projects: projects}); err != nil {
+		s.log.Error("the list of projects couldn't be written", "error", err)
 		return s.access.WriteRefusal(s.file, err)
 	}
 	s.projects = projects
 	return nil
 }
 
-// replaceFile leaves either the old file or the new one, even if the power goes out.
-func replaceFile(path string, text []byte) error {
-	next, err := os.CreateTemp(filepath.Dir(path), "projects-*")
-	if err != nil {
-		return err //nolint:wrapcheck // The caller says what failed.
-	}
-	_, err = next.Write(text)
-	if err == nil {
-		err = next.Sync()
-	}
-	if closed := next.Close(); err == nil {
-		err = closed
-	}
-	if err == nil {
-		err = os.Rename(next.Name(), path)
-	}
-	if err != nil {
-		_ = os.Remove(next.Name())
-		return err //nolint:wrapcheck // The same.
-	}
-	folder, err := os.Open(filepath.Dir(path))
-	if err != nil {
-		return err //nolint:wrapcheck // The same.
-	}
-	defer func() { _ = folder.Close() }()
-	return folder.Sync() //nolint:wrapcheck // The same.
-}
-
 func noProject() *protocol.Error {
 	return protocol.NotFound("project", "There's no such project.")
-}
-
-// withoutPath leaves the path out of a system error, since it ends up in the log.
-func withoutPath(err error) error {
-	var path *fs.PathError
-	var link *os.LinkError
-	switch {
-	case errors.As(err, &path):
-		return path.Err
-	case errors.As(err, &link):
-		return link.Err
-	default:
-		return err
-	}
 }

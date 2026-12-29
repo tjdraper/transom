@@ -97,6 +97,9 @@ type AnswerQuestion struct {
 	ByPerson   bool   `json:"byPerson"`
 }
 
+// IsByPerson reports whether someone chose it.
+func (a AnswerQuestion) IsByPerson() bool { return a.ByPerson }
+
 // QuestionID names a question.
 type QuestionID struct {
 	QuestionID string `json:"questionId"`

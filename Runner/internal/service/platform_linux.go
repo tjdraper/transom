@@ -7,6 +7,6 @@ const HowToStart = "Start it with `transom runner install`"
 const Platform = "linux"
 
 const (
-	dataFolder = ".local/state/transom/runner"
-	presence   = "accountPassword"
+	dataFolder    = ".local/state/transom/runner"
+	commandFolder = ".local/state/transom/command"
 )

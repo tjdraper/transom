@@ -18,6 +18,16 @@ func DataFolder() (string, error) {
 	return filepath.Join(home, dataFolder), nil
 }
 
+// CommandFolder is where the transom command keeps the runners this computer is paired with. The
+// runner's own folder is only the runner's.
+func CommandFolder() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("finding the home folder: %w", err)
+	}
+	return filepath.Join(home, commandFolder), nil
+}
+
 // SocketPath is the runner's Unix socket in its data folder.
 func SocketPath(dataFolder string) string {
 	return filepath.Join(dataFolder, "runner.sock")

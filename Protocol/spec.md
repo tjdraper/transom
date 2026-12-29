@@ -83,8 +83,8 @@ transom-sign-in-v1
 - **A nonce works once,** on the connection it was sent on. After one failure, the runner answers `signInFailed` and closes the connection.
 - **The connection stays signed in until it closes.** There are no session tokens, so there are none to steal. Every connection signs again, in the same round trip a token would take, so the key can't be one that asks for Face ID each time.
 - **`signInFailed` is the same** whether the device is unknown, revoked, or signed wrongly. For an unknown device, the runner still checks the signature, against a made-up key, so the time taken doesn't tell either.
-- **Before signing in,** the runner answers only `hello`, `health`, `auth/signIn`, and `pairing/pair`. Anything else gets `unauthenticated`, without its parameters being read. A connection has 30 seconds to sign in from when it's accepted. Each address can have at most 8 that haven't, and there can be 64 in all, with the oldest closed to make room.
-- **Failures are limited** for each address and each device ID, known or not. After 5 in 15 minutes, the next gets `rateLimited`, with `data.retryAfter` in seconds, until the oldest is 15 minutes old. An IPv6 address counts by its /64. **A paired device's good signature is always accepted,** limit or not, since many devices can share an address, and nobody should be able to lock one out. The runner keeps a bounded number of these counts, and drops the oldest.
+- **Before signing in,** the runner answers only `hello`, `health`, `auth/signIn`, and `pairing/pair`. Anything else gets `unauthenticated`, without its parameters being read. A connection has 30 seconds to sign in from when it's accepted. Each address can have at most 8 that haven't, and there can be 64 in all, with the oldest, of that address or of all, closed to make room. An IPv6 address counts by its /64, here and below.
+- **Failures are limited** for each address and each device ID, known or not. After 5 in 15 minutes, the next gets `rateLimited`, with `data.retryAfter` in seconds, until the oldest is 15 minutes old, and the runner closes the connection. **A paired device's good signature is always accepted,** limit or not, since many devices can share an address, and nobody should be able to lock one out. The runner keeps a bounded number of these counts, and drops the oldest.
 - **`health` answers `{}`** and nothing more.
 
 ## 5. Pairing and devices
@@ -96,7 +96,7 @@ transom-sign-in-v1
 3. **The new device connects** to an address in the code, checks the runner's key against `keyHash` before sending anything, and sends `hello`. It then sends `pairing/pair`, with the `token`, its `device` (`name`, `kind`, and `platform`), and its `publicKey`. It gets back a `deviceId`, and signs in on the same connection.
 4. **Whoever opened the window gets `pairing/completed`,** with the `pairingId` and the `device`. The window closes when it's used, when it expires, on `pairing/close`, or when the connection that opened it closes.
 
-A wrong, used, or expired token gets `pairingRefused`, and so does pairing with no window open. Both count as failures (§4), and an address past the limit can't pair, even with a good token.
+A wrong, used, or expired token gets `pairingRefused`, and so does pairing with no window open. Both count as failures (§4), and an address past the limit can't pair, even with a good token. The `name`, `kind`, and `platform` each have 1 to 100 characters, all of them printable. A device that gets those or its key wrong gets `invalidParams`, and can try again with the same token.
 
 **Proof that a person is there** goes in `presence`. `runner/status` says which kind a runner wants (§6):
 
@@ -104,17 +104,18 @@ A wrong, used, or expired token gets `pairingRefused`, and so does pairing with 
 | --- | --- | --- |
 | `system` | A Mac | The runner asks for Touch ID or the account password on its own screen |
 | `accountPassword` | Linux | The client asks for the account password and sends it as `password` |
-| `pairingPassword` | Linux, on an account with no password | The same, with the password chosen at install |
+| `pairingPassword` | Linux, on an account with no password, or one nothing there can check | The same, with the password chosen at install |
 
-A failed proof gets `presenceFailed`, and so does any kind but the one the runner wants. Wrong passwords share one limit, 5 in 15 minutes, past which even the right one gets `rateLimited`. `pairing/setPassword`, with `old` and `new`, changes the pairing password, within the same limit. It works only on the Unix socket, and only when there's a password to change: `transom runner install` sets the first one itself, at a terminal. A paired device can't open a window from elsewhere.
+A failed proof gets `presenceFailed`, and so does any kind but the one the runner wants. The runner looks at the account each time, so one that's given a password later wants that from then on. On a Mac, the question goes away after 2 minutes, or when the request is cancelled. Wrong passwords share one limit, 5 in 15 minutes, past which even the right one gets `rateLimited`. `pairing/setPassword`, with `old` and `new`, changes the pairing password, within the same limit. It works only on the Unix socket, and only when there's a password to change: `transom runner install` sets the first one itself, at a terminal. Without one, both requests get `notFound`. A new one has at least 8 characters, and at most 512 bytes. A paired device can't open a window from elsewhere.
 
 **Devices:** `devices/list` answers with `devices`, each with a `deviceId`, `name`, `kind`, `platform`, `pairedAt`, `lastSeenAt`, and `current`, true for the one asking. `devices/revoke`, with `deviceId`, takes effect at once: the device's connections get `connection/closing` with `revoked`, and close.
 
 ## 6. The runner
 
 - **`runner/status`** answers with `runner` (as in `hello`), its `keyHash`, `home`, the user's home folder, `presence` (§5), `listeners`, and `hasTrash` (§8).
-- **`runner/setListeners`,** with `addresses`, replaces the addresses the runner listens on. An empty list, the default, leaves only the Unix socket. The port is 4600 unless the person chooses another. It needs a person (§14).
-- **Each listener** has its `address`, a `state` of `listening` or `failed`, and a `reason` when it failed.
+- **`runner/setListeners`,** with `addresses`, replaces the addresses the runner listens on. An empty list, the default, leaves only the Unix socket. Each is an IP address and a port, such as `100.64.0.2:4600` or `[2001:db8::2]:4600`, with `0.0.0.0` or `[::]` for every address of that kind. The port is 4600 unless the person chooses another. It needs a person (§14), and is answered once each address is open or has failed. Connections that are already open stay open.
+- **Each listener** has its `address`, a `state` of `listening` or `failed`, and a `reason` when it failed, as a sentence to show. One that failed is opened later by itself, such as when the computer gets that address.
+- **When the runner can't read its own key,** `keyHash` is empty, and every listener has failed.
 
 ## 7. Projects
 
@@ -455,7 +456,7 @@ An error has a `code`, a `message`, and sometimes `data`. Clients act on the `co
 | 1006 | `localOnly` | It works only on the Unix socket |
 | 1007 | `notListening` | The runner has no address for a device to reach |
 | 1010 | `cancelled` | The client cancelled it |
-| 1011 | `notFound` | `data.kind` says what: `path`, `project`, `document`, `device`, `question`, `group`, `upload`, or `request` |
+| 1011 | `notFound` | `data.kind` says what: `path`, `project`, `document`, `device`, `question`, `group`, `upload`, `request`, or `pairingPassword` |
 | 1012 | `alreadyAnswered` | Another client got there first |
 | 1013 | `noApp` | No app is connected on this computer |
 | 1020 | `unreadable` | The file or folder can't be used. `data.reason` is `denied`, `needsAccess`, `wrongKind`, or `tooLarge` |

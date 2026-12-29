@@ -192,7 +192,7 @@ func (s *Server) announceUnsaved() {
 	s.mu.Lock()
 	clients := make([]*connection, 0, len(s.open))
 	for client := range s.open {
-		if client.greeted.Load() {
+		if client.signedIn.Load() {
 			clients = append(clients, client)
 		}
 	}

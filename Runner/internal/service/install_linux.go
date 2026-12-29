@@ -6,18 +6,25 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"os/exec"
 	"os/user"
 	"path/filepath"
 	"strings"
+
+	"github.com/tjdraper/transom/Runner/internal/presence"
 )
 
 const unitName = "transom-runner.service"
 
 // Install makes the running binary a systemd user service, starts it, and turns on lingering, so it
-// starts at boot with nobody logged in. Over an older one, it restarts it into this binary.
-func Install(ctx context.Context) error {
+// starts at boot with nobody logged in. Over an older one, it restarts it into this binary. It first
+// asks for a pairing password when the account needs one, so stopping there leaves nothing behind.
+func Install(ctx context.Context, terminal presence.Terminal) error {
+	if err := setUpPairing(ctx, terminal); err != nil {
+		return err
+	}
 	program, err := os.Executable()
 	if err != nil {
 		return fmt.Errorf("finding this program: %w", err)
@@ -46,6 +53,17 @@ func Install(ctx context.Context) error {
 		}
 	}
 	return linger(ctx)
+}
+
+func setUpPairing(ctx context.Context, terminal presence.Terminal) error {
+	folder, err := DataFolder()
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(folder, 0o700); err != nil {
+		return fmt.Errorf("making the data folder: %w", err)
+	}
+	return presence.New(folder, slog.New(slog.DiscardHandler)).SetUp(ctx, terminal) //nolint:wrapcheck // It says what failed.
 }
 
 // Uninstall stops the service and removes it. Lingering stays on, since other services may need it.

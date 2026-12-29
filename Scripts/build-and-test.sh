@@ -70,10 +70,11 @@ run_step() {
 
     # A diagnostic starts its line or follows a location, once the colors are taken out. Xcode logs
     # the App Intents line for every target that doesn't use them, and it isn't about our code.
-    problems=$(sed $'s/\x1b\\[[0-9;]*m//g' "$log" \
-        | grep -E '(^|[[:space:]]|: )(warning|error|Warning|Error): |^CMake (Deprecation )?Warning' \
-        | grep -v 'Metadata extraction skipped, no AppIntents.framework dependency found' \
-        | sort -u)
+    # A log can hold bytes that aren't text, which would stop sed, or have grep leave its matches out.
+    problems=$(LC_ALL=C sed $'s/\x1b\\[[0-9;]*m//g' "$log" \
+        | LC_ALL=C grep -aE '(^|[[:space:]]|: )(warning|error|Warning|Error): |^CMake (Deprecation )?Warning' \
+        | LC_ALL=C grep -av 'Metadata extraction skipped, no AppIntents.framework dependency found' \
+        | LC_ALL=C sort -u)
     if [[ $status -eq 0 && -z $problems ]]; then
         printf '%-20s ok\n' "$name"
         return 0
