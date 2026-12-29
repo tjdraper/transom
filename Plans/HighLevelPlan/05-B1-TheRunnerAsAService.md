@@ -27,7 +27,7 @@ References like §3 point to [00-Info.md](00-Info.md).
 - [x] Installed on Linux, where systemd starts it again after it's killed
 - [x] Opens a guarded folder on the Mac once it's allowed, without restarting
 - [ ] Starts by itself after logging in again on the Mac, and after a restart on Linux
-- [ ] An hour idle, as installed, on both
+- [x] An hour idle, as installed, on both: no CPU time that `ps` could show, with 267 context switches on the Mac, a few folder listings included, and 120 on Linux
 
 ## Decisions
 
