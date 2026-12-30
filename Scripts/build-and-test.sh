@@ -3,7 +3,7 @@
 # Builds, lints, and tests everything this computer can build. Fails if any step fails or logs a
 # single warning.
 #
-# Everywhere: checks the files for secrets and private names, checks that the parsers are as released
+# Everywhere: checks the files for secrets and private names, checks that the parsers and RE2 are as released
 # and the core has the current language modules, tests the Git hooks, tests and lints the runner, and makes its tarballs for Linux on x86_64 and arm64, without cgo.
 # On a Mac: also lints and builds the runner for macOS, tests the core, there and in an iPhone
 # simulator that no window shows, tests TransomKit, and the Mac app,
@@ -184,6 +184,7 @@ failed=0
 # Always, since it reads every file and the private notes, which no part's hash covers.
 run_step public-files . Scripts/check-public.py files || failed=1
 run_step grammars . Scripts/update-grammars.py --check || failed=1
+run_step re2 . Scripts/update-re2.py --check || failed=1
 run_step languages . Scripts/embed-languages.py --check || failed=1
 
 running=()

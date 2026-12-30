@@ -1,14 +1,17 @@
 #pragma once
 
 #include "TransomCore/Document.h"
+#include "TransomCore/FoldedLines.h"
 #include "TransomCore/LineTable.h"
 #include "TransomCore/Positions.h"
 #include "TransomCore/Rope.h"
 #include "TransomCore/RowLayout.h"
+#include "TransomCore/Search.h"
 #include "TransomCore/Styles.h"
 
 #include <atomic>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -22,6 +25,7 @@ void transomReleaseDocumentView(transom::DocumentView* view);
 
 namespace transom {
 
+class MatchList;
 class Surroundings;
 struct SurroundingLine;
 
@@ -37,6 +41,8 @@ enum class Motion : std::uint8_t {
     DocumentStart,
     DocumentEnd,
 };
+
+enum class SearchStep : std::uint8_t { NoneFound, Found, StartedOver };
 
 struct BracketPair {
     bool isFound = false;
@@ -72,6 +78,11 @@ struct Fragment {
     bool endsLine = false;
     // Whether more of the line comes after it, and hasn't arrived.
     bool isCut = false;
+    // Whether the lines below this one are folded into it, and whether some could be.
+    bool isFolded = false;
+    bool canFold = false;
+    // How many levels of indentation to draw a line for. A blank line has those of the code around it.
+    std::int32_t guides = 0;
 };
 
 struct RowPosition {
@@ -91,8 +102,10 @@ public:
     DocumentView& operator=(DocumentView&&) = delete;
 
     // Layout. Rows count from the top of the document, and one row is one line of text on screen.
-    void setLayoutMetrics(const LayoutMetrics& metrics);
-    [[nodiscard]] std::int64_t rowCount() const { return isWrapped() ? lines_.rowCount() : rope().lineCount(); }
+    // A text with a line of tens of megabytes isn't wrapped, whatever is asked for.
+    void setLayoutMetrics(const LayoutMetrics& requested);
+    [[nodiscard]] bool isWrapped() const { return metrics_.wrapWidth > 0; }
+    [[nodiscard]] std::int64_t rowCount() const;
     [[nodiscard]] double contentWidth() const;
     // Where the last top row is now, after edits or a new width moved it.
     [[nodiscard]] double anchoredTopRow() const;
@@ -182,6 +195,53 @@ public:
     void toggleBlockComment();
     void toggleCase();
 
+    // Folding. A line can be folded once the text has been parsed.
+    [[nodiscard]] bool isFolded(LineIndex line) const { return folded_.isFolded(line); }
+    // Folds what starts on a line, or opens it. With everything inside it too, when asked.
+    void toggleFold(LineIndex line, bool isWithNested);
+    void foldAtCursors(bool isWithNested);
+    void unfoldAtCursors(bool isWithNested);
+    void foldAll();
+    void unfoldAll();
+    // Opens what hides a place. Returns whether anything did.
+    bool unfoldAround(ByteOffset offset);
+    [[nodiscard]] bool hasFolds() const { return !folded_.folds().empty(); }
+    // The lines that others are folded into, for folding them again with `restoreFold`, which waits until
+    // the text has been parsed.
+    [[nodiscard]] std::vector<LineIndex> foldedLines() const;
+    void restoreFold(LineIndex line) { foldsToRestore_.push_back(line); }
+
+    // Finding text. What's found is kept as the text changes. When that takes reading all of it, there's a job to
+    // run on another thread and hand back, and until then the matches there were stay with their text.
+    void search(const SearchQuery& query);
+    // What's wrong with a regular expression, or nothing.
+    [[nodiscard]] std::string searchProblem() const;
+    // Finds only what's inside the text that's selected now, or in all of it again.
+    void searchInSelections(bool isLimited);
+    [[nodiscard]] bool searchesInSelections() const;
+    [[nodiscard]] SelectionSpans searchedSpans() const;
+    [[nodiscard]] bool needsSearchJob() const;
+    SearchJob* startSearchJob() TRANSOM_RETURNS_RETAINED;
+    void finishSearchJob(SearchJob* job);
+    [[nodiscard]] std::int64_t matchCount() const;
+    // Whether there are more than are kept.
+    [[nodiscard]] bool hasMoreMatches() const;
+    [[nodiscard]] ByteRange match(std::int64_t index) const;
+    // The first one that ends after a place, or `matchCount`.
+    [[nodiscard]] std::int64_t firstMatchAfter(ByteOffset offset) const;
+    // The one that's selected, or -1.
+    [[nodiscard]] std::int64_t selectedMatch() const;
+    // Selects the next match, or the one before, starting over at the end.
+    SearchStep goToMatch(bool isBackward);
+    // The first one at or after a place.
+    SearchStep goToMatchFrom(ByteOffset offset);
+    void selectMatches();
+    // Replaces the match that's selected, and goes to the next one. When none is, it only goes there. In a regular
+    // expression's replacement, `$1` and `${name}` stand for what those groups matched.
+    SearchStep replaceMatch(const std::string& replacement);
+    // Every one, as one undo step. Returns how many there were.
+    std::int64_t replaceMatches(const std::string& replacement);
+
     // The document's last step, whichever view it was made in.
     void undo() { document_->undo(*this); }
     void redo() { document_->redo(*this); }
@@ -233,7 +293,6 @@ private:
     [[nodiscard]] const Rope& rope() const { return document_->text(); }
     // What's here of a line.
     [[nodiscard]] ArrivedLine arrivedLine(LineIndex line) const { return rope().arrivedLine(line); }
-    [[nodiscard]] bool isWrapped() const { return metrics_.wrapWidth > 0; }
 
     // What the document tells it of a change. Selections can be left between a character's bytes, or
     // out of order, until `settleSelections`.
@@ -241,8 +300,7 @@ private:
     void startOver();
     // More of the text is here, from one place to another.
     void textArrived(ByteRange range);
-    void linesChanged(LineIndex first, std::int64_t removedNewlines, std::int64_t insertedNewlines,
-                      const LineEdit& edit);
+    void linesChanged(const ChangedLines& lines, const LineEdit& edit);
     void moveSelections(ByteRange removed, std::int64_t inserted);
     void settleSelections();
     void takeSelections(const std::vector<Selection>& selections);
@@ -253,13 +311,28 @@ private:
     void updateLongLines(LineIndex first, std::int64_t removedNewlines, std::int64_t insertedNewlines,
                          const LineEdit& edit);
     [[nodiscard]] std::int64_t estimatedRows(std::int64_t length) const;
+    [[nodiscard]] LineInfo infoOf(LineIndex line, std::int64_t length) const;
     [[nodiscard]] std::int64_t firstRow(LineIndex line) const;
     [[nodiscard]] LineTable::Location locate(std::int64_t row) const;
     // Until one that starts past `until`, when the line isn't wrapped. They're valid until the next call.
     std::span<const PieceStart> piecesOf(LineIndex line, const PieceStart& until);
     bool makeExact(LineIndex line);
     void rebuildFragments(double topRow, double rowsShown, double left, double right);
+    void prepareLines(std::int64_t firstRow, std::int64_t lastRow);
+    void findGuides(const std::vector<LineRange>& shown);
+    [[nodiscard]] std::int32_t guidesOf(LineIndex line) const;
     void addFragment(LineIndex line, ByteRange bytes, std::int64_t row, double x, ByteOffset lineStart);
+
+    void hide(const std::vector<Fold>& folds);
+    // Takes note of which lines are folded, after that changed for some in a range.
+    void hiddenChanged(LineRange lines);
+    void restoreFolds();
+    // The innermost block around a cursor that isn't folded yet.
+    [[nodiscard]] std::optional<Fold> foldAround(LineIndex line) const;
+    // Out of the lines that are folded, the way it was going.
+    [[nodiscard]] ByteOffset pastFolded(ByteOffset offset, bool isForward) const;
+    SearchStep selectMatch(std::int64_t index, bool isStartingOver);
+    [[nodiscard]] std::string replacementFor(ByteRange match, const std::string& with) const;
 
     struct Edit {
         ByteRange range;
@@ -307,6 +380,7 @@ private:
 
     // The lines of each selection, with those that share or touch lines as one.
     [[nodiscard]] std::vector<LineBlock> lineBlocks() const;
+    // With what's folded into the last one, since the two look like one line.
     [[nodiscard]] LineBlock linesOf(const Selection& selection) const;
     [[nodiscard]] double xInLine(ByteOffset offset) const;
     [[nodiscard]] ByteOffset offsetInLine(LineIndex line, double x) const;
@@ -334,6 +408,12 @@ private:
     std::vector<PieceStart> shortLine_;
     std::vector<FragmentStorage> fragments_;
     ScrollAnchor anchor_;
+    FoldedLines folded_;
+    // First lines of folds to make once the text has been parsed.
+    std::vector<LineIndex> foldsToRestore_;
+    // Of the lines on screen, by line.
+    std::vector<std::pair<LineIndex, std::int32_t>> guides_;
+    std::unique_ptr<MatchList> matches_;
 
     std::vector<Selection> selections_{Selection{}};
     std::int32_t primary_ = 0;

@@ -10,6 +10,7 @@ struct Command {
 
     enum Submenu: Hashable {
         case openRecent, showFileTab, language, indentation, encoding, rereadAs, lineEndings
+        case find, folding, invisibles
     }
 
     enum ContextMenu {
@@ -74,6 +75,9 @@ extension Command.Submenu {
         case .encoding: String(localized: "Save with Encoding")
         case .rereadAs: String(localized: "Read Again with Encoding")
         case .lineEndings: String(localized: "Line Endings")
+        case .find: String(localized: "Find")
+        case .folding: String(localized: "Folding")
+        case .invisibles: String(localized: "Tabs, Spaces, and Returns")
         }
     }
 }

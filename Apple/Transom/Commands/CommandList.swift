@@ -5,8 +5,9 @@ import TransomCore
 
 extension Command {
     /// Every command, in the order the menus show them.
-    static let all: [Command] = app + openingAndSaving + closing + file + languages + textFormat + edit + lines
-        + selection + view + navigate + code + window + fileTabs + projectTabs + otherWindows
+    static let all: [Command] = app + openingAndSaving + closing + file + languages + textFormat + edit
+        + finding + lines + selection + view + display + navigate + code + folding + window + fileTabs
+        + projectTabs + otherWindows
 
     /// The value of the command that shows the last tab, whichever number it is.
     static let lastTab = "last"
@@ -137,19 +138,18 @@ extension Command {
         ),
     ]
 
-    private static let languages = transom.Language.all.map { language in
+    private static let languages = transom.Language.all.enumerated().map { index, language in
         Command(
             id: "language.\(language.id())", title: language.title, place: .file,
             action: #selector(EditorWindowController.setLanguage(_:)), submenu: .language, value: String(language.id()),
-            startsGroup: true
+            startsGroup: index == 0
         )
     }
 
     private static let textFormat = [2, 4, 8].map { columns in
         Command(
             id: "indentation.spaces\(columns)", title: String(localized: "\(columns) Spaces"), place: .file,
-            action: #selector(EditorWindowController.setIndentation(_:)), submenu: .indentation, value: "\(columns)",
-            startsGroup: true
+            action: #selector(EditorWindowController.setIndentation(_:)), submenu: .indentation, value: "\(columns)"
         )
     } + [
         Command(
@@ -241,6 +241,11 @@ extension Command {
         Command(
             id: "goToMatchingBracket", title: String(localized: "Go to Matching Bracket"), place: .navigate,
             action: #selector(EditorCanvas.goToMatchingBracket(_:)), shortcut: Shortcut("m", .control)
+        ),
+        Command(
+            id: "goToBreadcrumbs", title: String(localized: "Go to Breadcrumbs"), place: .navigate,
+            action: #selector(EditorWindowController.goToBreadcrumbs(_:)),
+            shortcut: Shortcut("\u{F700}", [.command, .control])
         ),
     ]
 

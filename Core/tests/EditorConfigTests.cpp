@@ -82,6 +82,14 @@ void testSettings() {
               Indentation{.usesTabs = true, .columns = 4, .tabColumns = 4},
           "tabs as wide as the size that every file has");
 
+    check(php.maxLineLength(120) == 120, "a file above the root one doesn't count");
+    EditorConfig lengths;
+    lengths.addFile("/a/.editorconfig", "[*]\nmax_line_length = 80\n[*.md]\nmax_line_length = off\n"
+                                        "[*.x]\nmax_line_length = wide\n");
+    check(lengths.settings("/a/b.php").maxLineLength(120) == 80, "how long a line should be");
+    check(lengths.settings("/a/b.md").maxLineLength(120) == 0, "as long as it likes");
+    check(lengths.settings("/a/b.x").maxLineLength(120) == 120, "a length that isn't one");
+
     const auto encoded = [&](const std::string& text, const std::string& current) {
         Document* document = Document::create();
         document->setText(text);

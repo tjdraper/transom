@@ -14,6 +14,8 @@ final class MouseSelection {
 
     var unit = Unit.character
     var start = transom.ByteOffset()
+    /// Whether the button went down on an arrow or a placeholder, which selects nothing.
+    var isOnFold = false
     /// Goes on scrolling while the pointer is held still outside the text, which sends no events.
     var scrolling: CADisplayLink?
 
@@ -37,6 +39,11 @@ extension EditorCanvas {
         if inputContext?.handleEvent(event) == true { return }
         let point = convert(event.locationInWindow, from: nil)
         file.commitComposing()
+        if foldLine(for: event, at: point) {
+            selecting.isOnFold = true
+            return
+        }
+        selecting.isOnFold = false
         let offset = surface.offset(at: point)
         selecting.start = offset
         let modifiers = event.modifierFlags.intersection([.command, .option, .shift, .control])
@@ -71,6 +78,9 @@ extension EditorCanvas {
     }
 
     override func mouseDragged(with event: NSEvent) {
+        guard !selecting.isOnFold else {
+            return
+        }
         let point = convert(event.locationInWindow, from: nil)
         extendSelection(to: point)
         if distanceOutside(point) == .zero {

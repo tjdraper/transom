@@ -23,6 +23,8 @@ void testArriving();
 void testDocuments();
 void testEditing();
 void testEditorConfig();
+void testFinding();
+void testFolding();
 void testHighlighting();
 
 } // namespace transom::checks

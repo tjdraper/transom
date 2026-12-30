@@ -34,9 +34,9 @@ set_part_paths() {
     case "$1" in
         scripts) part_paths=(Scripts) ;;
         runner) part_paths=(Runner Protocol Languages Scripts/package-runner.sh) ;;
-        core) part_paths=(Core Grammars Languages) ;;
-        apple) part_paths=(Apple Core Grammars Languages Protocol Icons/Transom.icon Scripts/bundle-runner.sh) ;;
-        linux) part_paths=(Linux Core Grammars Languages Protocol .clang-format .clang-tidy) ;;
+        core) part_paths=(Core Grammars Languages RE2) ;;
+        apple) part_paths=(Apple Core Grammars Languages RE2 Protocol Icons/Transom.icon Scripts/bundle-runner.sh) ;;
+        linux) part_paths=(Linux Core Grammars Languages RE2 Protocol .clang-format .clang-tidy) ;;
         *) echo "error: no part named $1" >&2; return 1 ;;
     esac
     part_paths+=(Scripts/build-and-test.sh ':(exclude)*.md')

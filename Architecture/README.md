@@ -7,12 +7,13 @@ Transom is organized by what people do with it, such as opening a project or sea
 | Folder | What it is | Reached by |
 | --- | --- | --- |
 | `Runner/` | The `transom` binary, in Go: the runner, and the command that talks to it | Every client, only through the protocol |
-| `Core/` | The text editor's logic in C++20: text, undo, selections, editing, layout, highlighting, indentation, and EditorConfig now, then folding. It draws nothing | Both apps, directly |
+| `Core/` | The text editor's logic in C++20: text, undo, selections, editing, layout, highlighting, folding, finding, indentation, and EditorConfig. It draws nothing | Both apps, directly |
 | `Apple/` | The app for Mac, iPad, and iPhone, and `TransomKit`, the protocol's client in Swift | |
 | `Linux/` | The app for Linux, in C++20 and Qt 6 Quick, with the protocol's client in `src/Protocol/` | |
 | `Protocol/` | The spec, and the fixtures every client tests against | All three clients' tests |
 | `Languages/` | A module for each language | The runner, and the core, which has a copy built in |
 | `Grammars/` | Tree-sitter and its parsers, exactly as their authors released them | The core |
+| `RE2/` | Google's regular expressions, exactly as released | The core |
 | `Scripts/` | Building, testing, and the Git hooks | |
 
 `Prototype/` is throwaway code from slice A2. Nothing builds on it, and `Scripts/build-and-test.sh` leaves it out.
@@ -59,6 +60,23 @@ What's typed passes through these, and what other programs and devices change co
 2. **`Surroundings`** says what's around a cursor: whether it's in code, a string, or a comment, in which language, and which bracket belongs with which. It's made for one command, and reads the text as it was before.
 3. **`Indenter`** works out how far a line is indented, from the lines above it and what `Languages/` says.
 4. **One command is one undo step.** What follows from it, such as a closing brace moving out, joins that step, and so does what saving does to the text.
+
+## Folding
+
+1. **`Languages/`** says what can be folded, and `SyntaxTree` finds it.
+2. **`FoldedLines`** has what's folded in one `DocumentView`, and moves it with the text. A hidden line has no rows, so everything that counts rows skips it.
+3. **Whatever puts the cursor somewhere hidden opens it,** with `unfoldAround`.
+
+## Finding
+
+1. **`SearchPattern`** is a query that's ready to be looked for, and also makes what replaces a match.
+2. **`SearchJob`** looks through a whole text. The app runs it on another thread, and hands it back.
+3. **`MatchList`** has what was found in one `DocumentView`, and keeps it with the text. Plain text that's typed is looked at again there and then, and anything more waits for another job.
+4. **`EditorFinding`,** in the Mac app, runs the jobs, and does what was asked for once there's an answer.
+
+## Settings
+
+`Settings` has how the app looks and behaves, from the JSON files in one folder. Changing one tells every window. A project's own settings are its runner's, and never go there.
 
 ## EditorConfig
 

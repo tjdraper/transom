@@ -139,6 +139,9 @@ void DocumentView::addCursorsToLineEnds() {
     for (const Selection& selection : selections_) {
         const LineBlock lines = linesOf(selection);
         for (LineIndex line = lines.first; line <= lines.last; line = line + 1) {
+            if (folded_.isHidden(line)) {
+                continue;
+            }
             const ByteOffset end = document_->visibleEnd(line);
             ends.push_back({.anchor = end, .head = end, .goalX = {}});
         }

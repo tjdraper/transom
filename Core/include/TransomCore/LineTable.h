@@ -14,6 +14,8 @@ struct LineInfo {
     // An estimate until `isExact`, so a long log can be wrapped without reading all of it.
     std::int64_t rows = 1;
     bool isExact = false;
+    // Folded away, and then it has no rows.
+    bool isHidden = false;
 };
 
 // The visual rows each line takes up when lines are wrapped, for turning a scroll position into a line and
@@ -29,7 +31,7 @@ public:
     void reset(std::vector<LineInfo> lines);
     void replace(LineIndex first, std::int64_t count, std::span<const LineInfo> replacement);
     void update(LineIndex line, const LineInfo& info);
-    void transform(const std::function<void(LineInfo&)>& change);
+    void transform(LineIndex first, std::int64_t count, const std::function<void(LineIndex, LineInfo&)>& change);
 
     [[nodiscard]] LineInfo at(LineIndex line) const;
     [[nodiscard]] std::int64_t lineCount() const;

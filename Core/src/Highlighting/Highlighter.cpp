@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <iterator>
 #include <utility>
 
 namespace transom {
@@ -28,27 +29,17 @@ void Highlighter::edit(const Rope& before, const Rope& after, const TextEdit& ed
         editsDuringJob_.push_back({.before = before, .after = after, .edit = edit});
     }
     const LineIndex first = before.line(edit.removed.start);
-    const std::int64_t removed = before.line(edit.removed.end).value - first.value;
-    const std::int64_t inserted = after.line(edit.removed.start + edit.inserted).value - first.value;
-    const std::int64_t slot = first.value - keptFirst_.value;
-    if (slot < 0) {
-        if (first.value + removed >= keptFirst_.value) {
-            kept_.clear();
-        } else {
-            keptFirst_ = keptFirst_ + (inserted - removed);
+    const LineIndex last = before.line(edit.removed.end);
+    const std::int64_t added = after.line(edit.removed.start + edit.inserted) - last;
+    std::erase_if(kept_, [&](const KeptLine& line) { return first <= line.line && line.line <= last; });
+    for (KeptLine& line : kept_) {
+        if (line.line > last) {
+            line.line = line.line + added;
         }
-        return;
     }
-    if (std::cmp_greater_equal(slot, kept_.size())) {
-        return;
-    }
-    const auto from = kept_.begin() + slot;
-    const auto until = kept_.begin() + std::min<std::int64_t>(slot + removed + 1, std::ssize(kept_));
-    const auto next = kept_.erase(from, until);
-    kept_.insert(next, static_cast<std::size_t>(inserted) + 1, std::nullopt);
 }
 
-void Highlighter::prepare(const Rope& text, LineIndex first, LineIndex end) {
+void Highlighter::prepare(const Rope& text, std::span<const LineRange> shown) {
     if (!isJobRunning_ && !needsJob_ && !tree_.isCurrent()) {
         needsJob_ = !tree_.update(text, std::chrono::steady_clock::now() + kParseBudget);
         hasStyles_ = hasStyles_ || !needsJob_;
@@ -57,60 +48,61 @@ void Highlighter::prepare(const Rope& text, LineIndex first, LineIndex end) {
     if (!hasStyles_) {
         return;
     }
-    constexpr std::int64_t kMargin = 32;
+    // Lines scroll into view one at a time, and reading a few more costs little.
+    constexpr std::int64_t kReadAhead = 32;
     constexpr std::size_t kMostKept = 1024;
-    const LineIndex keptEnd = keptFirst_ + std::ssize(kept_);
-    if (kept_.empty() || kept_.size() > kMostKept || first > keptEnd || end < keptFirst_) {
-        keptFirst_ = first;
+    if (kept_.size() > kMostKept) {
         kept_.clear();
     }
-    if (first < keptFirst_) {
-        kept_.insert(kept_.begin(), static_cast<std::size_t>(keptFirst_.value - first.value), std::nullopt);
-        keptFirst_ = first;
-    }
-    for (LineIndex line = first; line < end;) {
-        const auto slot = static_cast<std::size_t>(line.value - keptFirst_.value);
-        if (slot < kept_.size() && kept_[slot]) {
-            line = line + 1;
-            continue;
-        }
-        // Lines scroll into view one at a time, and reading a few more costs little.
-        LineIndex until = std::min(line + kMargin, LineIndex{text.lineCount()});
-        for (LineIndex next = line + 1; next < until; next = next + 1) {
-            const auto nextSlot = static_cast<std::size_t>(next.value - keptFirst_.value);
-            if (nextSlot < kept_.size() && kept_[nextSlot]) {
-                until = next;
+    for (std::size_t index = 0; index < shown.size(); ++index) {
+        const bool isLast = index + 1 == shown.size();
+        // What comes after the others is folded.
+        const LineIndex readable = isLast ? LineIndex{text.lineCount()} : shown[index].end;
+        for (LineIndex line = shown[index].first; line < shown[index].end;) {
+            const auto next = std::ranges::lower_bound(kept_, line, {}, &KeptLine::line);
+            if (next != kept_.end() && next->line == line) {
+                line = line + 1;
+                continue;
             }
+            LineIndex until = std::min(line + kReadAhead, readable);
+            if (next != kept_.end()) {
+                until = std::min(until, next->line);
+            }
+            until = std::max(until, line + 1);
+            std::vector<KeptLine> found;
+            for (LineStyles& styles : read(text, line, until)) {
+                found.push_back({.line = line + std::ssize(found), .styles = std::move(styles)});
+            }
+            for (const Fold& fold : folds(text, line, until)) {
+                found[static_cast<std::size_t>(fold.start - line)].startsFold = true;
+            }
+            kept_.insert(next, std::make_move_iterator(found.begin()), std::make_move_iterator(found.end()));
+            line = until;
         }
-        until = std::max(until, line + 1);
-        std::vector<LineStyles> lines = read(text, line, until);
-        kept_.resize(std::max(kept_.size(), slot + lines.size()));
-        std::ranges::move(lines, kept_.begin() + static_cast<std::ptrdiff_t>(slot));
-        line = until;
     }
+}
+
+const Highlighter::KeptLine* Highlighter::kept(LineIndex line) const {
+    const auto found = std::ranges::lower_bound(kept_, line, {}, &KeptLine::line);
+    return found != kept_.end() && found->line == line ? &*found : nullptr;
 }
 
 const LineStyles& Highlighter::line(LineIndex line) const {
     static const LineStyles kNone;
-    const std::int64_t slot = line.value - keptFirst_.value;
-    if (slot < 0 || std::cmp_greater_equal(slot, kept_.size())) {
-        return kNone;
-    }
-    const std::optional<LineStyles>& styles = kept_[static_cast<std::size_t>(slot)];
-    return styles ? *styles : kNone;
+    const KeptLine* found = kept(line);
+    return found == nullptr ? kNone : found->styles;
+}
+
+bool Highlighter::startsFold(LineIndex line) const {
+    const KeptLine* found = kept(line);
+    return found != nullptr && found->startsFold;
 }
 
 void Highlighter::forgetChanged(const Rope& text) {
     for (const ByteRange& range : tree_.takeChanged()) {
-        forget(text.line(range.start), text.line(range.end) + 1);
-    }
-}
-
-void Highlighter::forget(LineIndex first, LineIndex end) {
-    const std::int64_t from = std::max<std::int64_t>(first.value - keptFirst_.value, 0);
-    const std::int64_t until = std::min<std::int64_t>(end.value - keptFirst_.value, std::ssize(kept_));
-    for (std::int64_t slot = from; slot < until; ++slot) {
-        kept_[static_cast<std::size_t>(slot)].reset();
+        const LineIndex first = text.line(range.start);
+        const LineIndex last = text.line(range.end);
+        std::erase_if(kept_, [&](const KeptLine& line) { return first <= line.line && line.line <= last; });
     }
 }
 

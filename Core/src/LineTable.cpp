@@ -111,14 +111,24 @@ void LineTable::replace(LineIndex first, std::int64_t count, std::span<const Lin
     invalidateTotals(firstBlock);
 }
 
-void LineTable::transform(const std::function<void(LineInfo&)>& change) {
-    for (Block& block : blocks_) {
-        for (LineInfo& line : block.lines) {
-            change(line);
-        }
-        block.summarize();
+void LineTable::transform(LineIndex first, std::int64_t count,
+                          const std::function<void(LineIndex, LineInfo&)>& change) {
+    if (count <= 0) {
+        return;
     }
-    invalidateTotals(0);
+    const std::size_t firstBlock = blockHolding(first);
+    LineIndex line{totals_[firstBlock].lines};
+    const LineIndex end = first + count;
+    for (std::size_t index = firstBlock; index < blocks_.size() && line < end; ++index) {
+        for (LineInfo& info : blocks_[index].lines) {
+            if (first <= line && line < end) {
+                change(line, info);
+            }
+            line = line + 1;
+        }
+        blocks_[index].summarize();
+    }
+    invalidateTotals(firstBlock);
 }
 
 std::int64_t LineTable::lineCount() const {

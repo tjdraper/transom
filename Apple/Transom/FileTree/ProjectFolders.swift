@@ -55,6 +55,17 @@ final class ProjectFolders {
         list(Array(followed.values))
     }
 
+    /// The item for a path in the project, when it's been listed already.
+    func known(at path: String) -> TreeItem? {
+        guard path != root.path else {
+            return root
+        }
+        guard path.isInside(root.path) else {
+            return nil
+        }
+        return path.relative(to: root.path).split(separator: "/").reduce(root) { $0?.child(named: $1) }
+    }
+
     /// The item for a path in the project, listing the folders on the way to it.
     func item(at path: String) async -> TreeItem? {
         guard path != root.path else {

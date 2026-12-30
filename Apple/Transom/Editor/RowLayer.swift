@@ -9,12 +9,14 @@ nonisolated final class RowLayer: CALayer {
     static let overhang: CGFloat = 4
 
     private(set) var line: CTLine?
-    private var baseline: CGFloat = 0
+    private var marks: InvisibleMarks?
+    private var font: EditorFont?
 
-    func show(_ line: CTLine, font: EditorFont, scale: CGFloat) {
+    func show(_ line: CTLine, marks: InvisibleMarks? = nil, font: EditorFont, scale: CGFloat) {
         self.line = line
-        baseline = font.baseline
-        let width = ceil(CTLineGetTypographicBounds(line, nil, nil, nil)) + 4
+        self.marks = marks
+        self.font = font
+        let width = ceil(max(CTLineGetTypographicBounds(line, nil, nil, nil), marks?.width ?? 0)) + 4
         bounds = CGRect(x: 0, y: 0, width: width, height: font.rowHeight + 2 * Self.overhang)
         anchorPoint = .zero
         contentsScale = scale
@@ -29,11 +31,13 @@ nonisolated final class RowLayer: CALayer {
     }
 
     override func draw(in context: CGContext) {
-        guard let line else { return }
+        guard let line, let font else { return }
         context.translateBy(x: 0, y: bounds.height)
         context.scaleBy(x: 1, y: -1)
-        context.textPosition = CGPoint(x: 0, y: bounds.height - Self.overhang - baseline)
+        let baseline = bounds.height - Self.overhang - font.baseline
+        context.textPosition = CGPoint(x: 0, y: baseline)
         CTLineDraw(line, context)
+        marks?.draw(in: context, baseline: baseline, font: font)
     }
 }
 

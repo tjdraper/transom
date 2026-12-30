@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Grammar.h"
+#include "TransomCore/FoldedLines.h"
 #include "TransomCore/Positions.h"
 #include "TransomCore/Rope.h"
 #include "TransomCore/Styles.h"
@@ -19,13 +20,6 @@ namespace transom {
 struct TextEdit {
     ByteRange removed;
     std::int64_t inserted = 0;
-};
-
-// The lines a fold hides: those after `start`, up to and including `lastHidden`.
-struct Fold {
-    LineIndex start;
-    LineIndex lastHidden;
-    friend bool operator==(const Fold&, const Fold&) = default;
 };
 
 // A text's syntax: a tree for its language, and one for each piece of another language inside it, to any

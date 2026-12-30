@@ -22,6 +22,8 @@ public:
     // Classic Mac OS's `cr` isn't one that Transom writes.
     [[nodiscard]] bool hasLineEnding() const { return lineEnding_.has_value(); }
     [[nodiscard]] LineEnding lineEnding(LineEnding found) const { return lineEnding_.value_or(found); }
+    // The column its lines should end by, or 0 for `off`.
+    [[nodiscard]] std::int32_t maxLineLength(std::int32_t found) const;
     // As the protocol names it, or empty.
     [[nodiscard]] std::string encoding() const { return encoding_; }
     [[nodiscard]] SaveRules saveRules() const;

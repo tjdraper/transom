@@ -648,9 +648,10 @@ std::vector<Fold> SyntaxTree::folds(const Rope& text, ByteRange range) const {
                     }
                     const LineIndex first = text.line(node.start);
                     const LineIndex last = text.line(node.end);
-                    const LineIndex hidden = isBody || names[capture.index] == "fold.all" ? last : last - 1;
+                    const bool isEndShown = !isBody && names[capture.index] != "fold.all";
+                    const LineIndex hidden = isEndShown ? last - 1 : last;
                     if (node.start >= range.start && node.start < range.end && hidden > first) {
-                        found.push_back({.start = first, .lastHidden = hidden});
+                        found.push_back({.start = first, .lastHidden = hidden, .isEndShown = isEndShown});
                     }
                 }
             }));

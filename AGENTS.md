@@ -189,13 +189,13 @@ A clean build is not evidence that anything works. Launching the app and looking
 
 ## Core Conventions
 
-- `Core/` is a C++20 library that every app uses. It holds text, undo, highlighting, folding, indentation, and EditorConfig, and draws nothing. Keep AppKit, UIKit, Qt, and network code out of it.
+- `Core/` is a C++20 library that every app uses. It holds text, undo, finding, highlighting, folding, indentation, and EditorConfig, and draws nothing. Keep AppKit, UIKit, Qt, and network code out of it.
 - Behavior that should be the same on every platform goes in the core, with its tests. A view only draws and passes on input.
 - `clang-format` and `clang-tidy` pass with no issues. Only a Linux computer runs them. A `NOLINT` comment names the check and says why.
 - List every public header in `Core/include/module.modulemap`. The build doesn't notice a new one otherwise.
 - Swift reads the public headers. It can't call a method named `begin` or `end`, or an operator the compiler derives from `<=>`, and a C++ exception that reaches it ends the app. `Core/SwiftTests/` calls the core from Swift.
 - `Languages/README.md` says how a language is highlighted, and how to see a change. Run `Scripts/embed-languages.py` after changing anything in `Languages/`, and read the difference in `sample.expected` before keeping it.
-- Never edit what's in `Grammars/` by hand. `Scripts/update-grammars.py` copies it from the parsers' authors, and checks it.
+- Never edit what's in `Grammars/` by hand. `Scripts/update-grammars.py` copies it from the parsers' authors, and checks it. The same goes for `RE2/` and `Scripts/update-re2.py`.
 - Positions are never bare integers. The type says whether it counts bytes, UTF-16 units, or lines and columns, since Swift, Qt, and language servers each count differently.
 
 ## Go Conventions

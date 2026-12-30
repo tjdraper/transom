@@ -1,0 +1,182 @@
+#if os(macOS)
+import AppKit
+import TransomKit
+
+/// The thin bar above an editor with its file's path. Each part opens a list of what's beside it.
+final class BreadcrumbBar: NSView {
+    static let height: CGFloat = 26
+    private static let spacing: CGFloat = 14
+    private static let margin: CGFloat = 10
+    private static let smallestPart: CGFloat = 26
+
+    weak var part: EditorPart?
+    private var shown: [Breadcrumb] = []
+    private var buttons: [BreadcrumbButton] = []
+    private var separators: [NSImageView] = []
+    private var list: BreadcrumbMenu?
+
+    init() {
+        super.init(frame: .zero)
+        wantsLayer = true
+        clipsToBounds = true
+        setAccessibilityElement(true)
+        setAccessibilityRole(.group)
+        setAccessibilityLabel(String(localized: "Breadcrumbs"))
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        fatalError("Not used from a nib")
+    }
+
+    override var isFlipped: Bool {
+        true
+    }
+
+    override var wantsUpdateLayer: Bool {
+        true
+    }
+
+    override func updateLayer() {
+        layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
+    }
+
+    override func setFrameSize(_ size: NSSize) {
+        super.setFrameSize(size)
+        layOutParts()
+    }
+
+    // MARK: What it shows
+
+    /// Shows the path of the tab in front.
+    func update() {
+        guard let part, let tab = part.front else {
+            return
+        }
+        let project = part.project.project
+        let parts = Breadcrumb.parts(of: tab.path, inProject: project.name, at: project.path)
+        guard parts != shown else {
+            return
+        }
+        shown = parts
+        (buttons + separators).forEach { $0.removeFromSuperview() }
+        buttons = parts.enumerated().map { index, crumb in
+            BreadcrumbButton(crumb, isFile: index == parts.count - 1, bar: self)
+        }
+        separators = parts.dropFirst().map { _ in
+            let image = NSImage(systemSymbolName: "chevron.compact.right", accessibilityDescription: nil) ?? NSImage()
+            let separator = NSImageView(image: image)
+            separator.contentTintColor = .tertiaryLabelColor
+            separator.cell?.setAccessibilityElement(false)
+            return separator
+        }
+        (buttons + separators).forEach(addSubview)
+        layOutParts()
+    }
+
+    private func layOutParts() {
+        let gaps = Self.spacing * CGFloat(max(buttons.count - 1, 0))
+        let widths = Breadcrumb.widths(
+            buttons.map { ceil($0.intrinsicContentSize.width) }, in: bounds.width - 2 * Self.margin - gaps,
+            smallest: Self.smallestPart
+        )
+        var x = Self.margin
+        for (index, width) in widths.enumerated() {
+            buttons[index].frame = NSRect(x: x, y: 2, width: width, height: bounds.height - 4)
+            x += width
+            if separators.indices.contains(index) {
+                separators[index].frame = NSRect(x: x, y: 0, width: Self.spacing, height: bounds.height)
+            }
+            x += Self.spacing
+        }
+    }
+
+    // MARK: The keyboard
+
+    /// Puts the keyboard on the file, from where the arrows go to the folders.
+    func focus() {
+        window?.makeFirstResponder(buttons.last)
+    }
+
+    func focusNeighbor(of button: BreadcrumbButton, _ step: Int) {
+        if let index = buttons.firstIndex(of: button), buttons.indices.contains(index + step) {
+            window?.makeFirstResponder(buttons[index + step])
+        }
+    }
+
+    func leave() {
+        part?.focus()
+    }
+
+    // MARK: Lists
+
+    func open(_ button: BreadcrumbButton) {
+        guard let part, let index = buttons.firstIndex(of: button) else {
+            return
+        }
+        // Nothing is beside the project's own folder, so it lists what's in it.
+        let folder = index == 0 ? shown[0].path : shown[index - 1].path
+        let list = BreadcrumbMenu(
+            of: folder, in: part.project, onPath: Set(shown.map(\.path))
+        ) { [weak part] path in
+            part?.becomeActive()
+            part?.area?.open(path)
+        }
+        self.list = list
+        list.popUp(from: button)
+    }
+}
+
+/// A folder of the path, or the file.
+final class BreadcrumbButton: NSButton {
+    private weak var bar: BreadcrumbBar?
+
+    init(_ crumb: Breadcrumb, isFile: Bool, bar: BreadcrumbBar) {
+        self.bar = bar
+        super.init(frame: .zero)
+        title = crumb.name
+        toolTip = crumb.path
+        isBordered = false
+        font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        contentTintColor = isFile ? .labelColor : .secondaryLabelColor
+        lineBreakMode = .byTruncatingMiddle
+        target = self
+        action = #selector(clicked)
+        // A button's cell is what VoiceOver meets, and setting these on the button makes it a second one.
+        cell?.setAccessibilityRole(.popUpButton)
+        cell?.setAccessibilityHelp(String(localized: "Lists what’s beside it"))
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        fatalError("Not used from a nib")
+    }
+
+    /// Also when macOS's own setting keeps the keyboard to text and lists, since a command leads here.
+    override var acceptsFirstResponder: Bool {
+        true
+    }
+
+    @objc private func clicked() {
+        bar?.open(self)
+    }
+
+    override func keyDown(with event: NSEvent) {
+        switch event.specialKey {
+        case .leftArrow: bar?.focusNeighbor(of: self, -1)
+        case .rightArrow: bar?.focusNeighbor(of: self, 1)
+        case .downArrow, .carriageReturn, .enter: bar?.open(self)
+        default: super.keyDown(with: event)
+        }
+    }
+
+    override func cancelOperation(_: Any?) {
+        bar?.leave()
+    }
+
+    override func accessibilityPerformShowMenu() -> Bool {
+        bar?.open(self)
+        return true
+    }
+}
+#endif

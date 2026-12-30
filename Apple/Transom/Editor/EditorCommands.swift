@@ -30,6 +30,8 @@ extension EditorCanvas: NSMenuItemValidation {
             return file.isReady && document.canUndo()
         case #selector(redo(_:)):
             return file.isReady && document.canRedo()
+        case let action where Self.foldingCommands.contains(action):
+            return file.isReady && !document.language().isPlainText()
         default:
             break
         }

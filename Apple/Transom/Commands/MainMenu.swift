@@ -71,6 +71,9 @@ enum MainMenu {
     static func menu(of submenu: Command.Submenu) -> NSMenu {
         let menu = NSMenu(title: submenu.title)
         for command in Command.all where command.submenu == submenu {
+            if command.startsGroup, !menu.items.isEmpty {
+                menu.addItem(.separator())
+            }
             menu.addItem(command.menuItem())
         }
         return menu
@@ -80,10 +83,10 @@ enum MainMenu {
         var submenus: Set<Command.Submenu> = []
         for command in commands {
             if let submenu = command.submenu {
-                if submenus.isEmpty, command.startsGroup {
-                    menu.addItem(.separator())
-                }
                 if submenus.insert(submenu).inserted {
+                    if command.startsGroup {
+                        menu.addItem(.separator())
+                    }
                     add(submenu, to: menu, at: menu.items.count)
                 }
                 continue

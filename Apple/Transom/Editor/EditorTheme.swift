@@ -13,6 +13,12 @@ struct EditorTheme: Equatable {
     var selection: CGColor { hex(0xC96442, 0xD17455, alpha: 0.22) }
     var bracket: CGColor { hex(0x3D3929, 0xC9C7BC, alpha: 0.18) }
     var gray: CGColor { hex(0x83827D, 0x6B6963) }
+    var currentLine: CGColor { hex(0x3D3929, 0xC9C7BC, alpha: 0.05) }
+    var guide: CGColor { hex(0x83827D, 0x6B6963, alpha: isDark ? 0.45 : 0.3) }
+    var invisible: CGColor { hex(0x83827D, 0x6B6963, alpha: isDark ? 0.9 : 0.6) }
+    var match: CGColor { hex(0xE0A53A, 0xE0A85C, alpha: isDark ? 0.3 : 0.38) }
+    /// The part of the text that's searched, when it isn't all of it.
+    var searched: CGColor { hex(0x3F7A6A, 0x86B5A6, alpha: 0.12) }
     /// Stands in for text that's still to come.
     var missing: CGColor { hex(0x83827D, 0x6B6963, alpha: isDark ? 0.35 : 0.2) }
 
@@ -82,6 +88,12 @@ nonisolated struct EditorFont {
                 return CTParagraphStyleCreate(settings, settings.count)
             }
         }
+    }
+
+    /// A few characters of the editor's own, such as a line's number.
+    func shaped(_ string: String, color: CGColor) -> CTLine {
+        let attributes = [kCTFontAttributeName: font, kCTForegroundColorAttributeName: color] as CFDictionary
+        return CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, string as CFString, attributes))
     }
 }
 #endif

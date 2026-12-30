@@ -1,5 +1,6 @@
 #pragma once
 
+#include "TransomCore/FoldedLines.h"
 #include "TransomCore/Language.h"
 #include "TransomCore/ParseJob.h"
 #include "TransomCore/Positions.h"
@@ -144,7 +145,7 @@ public:
     // The spans of a line, in bytes from its start.
     [[nodiscard]] std::vector<StyleSpan> styles(LineIndex line);
     // The last line hidden by folding what starts on this one.
-    [[nodiscard]] std::optional<LineIndex> foldEnd(LineIndex line);
+    [[nodiscard]] std::optional<LineIndex> foldEnd(LineIndex line) const;
 
     // The language of the character at `offset`, which can be another one inside the file's own.
     [[nodiscard]] Language languageAt(ByteOffset offset);
@@ -225,9 +226,19 @@ private:
 
     // Whether highlighting it would slow everything down, as with a minified file.
     [[nodiscard]] bool isTooLargeToHighlight() const;
+    // Whether there's only indentation in front of a place in its line.
+    [[nodiscard]] bool isBeforeCode(ByteOffset offset) const;
     void highlightChange(const Rope& before, ByteRange removed, std::int64_t inserted);
     void prepareStyles(LineIndex first, LineIndex end);
+    // Ranges in order, with more than one when lines between them are folded.
+    void prepareStyles(const std::vector<LineRange>& shown);
     [[nodiscard]] std::vector<StyleSpan> preparedStyles(LineIndex line) const;
+    // Whether something that can be folded starts in a line whose styles are prepared.
+    [[nodiscard]] bool startsFold(LineIndex line) const;
+    // Those that start in some lines, by line, with the outermost of each.
+    [[nodiscard]] std::vector<Fold> foldsIn(LineRange lines) const;
+    // Whether all that was edited has been parsed.
+    [[nodiscard]] bool hasCurrentTree() const;
 
     [[nodiscard]] ByteRange lineRange(LineIndex line) const { return {text_.lineStart(line), text_.lineEnd(line)}; }
     void replaceKeepingLines(const Rope& text);

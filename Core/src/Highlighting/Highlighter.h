@@ -7,7 +7,7 @@
 #include "TransomCore/Styles.h"
 
 #include <cstdint>
-#include <optional>
+#include <span>
 #include <vector>
 
 namespace transom {
@@ -22,10 +22,12 @@ public:
 
     void edit(const Rope& before, const Rope& after, const TextEdit& edit);
     // Reads the lines' styles, first parsing what was edited when that's quick. When it isn't, their old
-    // styles stay until a job has run.
-    void prepare(const Rope& text, LineIndex first, LineIndex end);
+    // styles stay until a job has run. The ranges are in order, with more than one when lines are folded.
+    void prepare(const Rope& text, std::span<const LineRange> shown);
     // The spans of a prepared line, in bytes from its start.
     [[nodiscard]] const LineStyles& line(LineIndex line) const;
+    // Whether something that can be folded starts in a prepared line.
+    [[nodiscard]] bool startsFold(LineIndex line) const;
 
     [[nodiscard]] bool needsJob() const { return needsJob_ && !isJobRunning_; }
     ParseJob* startJob(const Rope& text);
@@ -43,7 +45,12 @@ public:
 private:
     static std::uint64_t nextId();
     void forgetChanged(const Rope& text);
-    void forget(LineIndex first, LineIndex end);
+    struct KeptLine {
+        LineIndex line;
+        LineStyles styles;
+        bool startsFold = false;
+    };
+    [[nodiscard]] const KeptLine* kept(LineIndex line) const;
 
     // Tells its own jobs from those of a highlighter that's gone.
     std::uint64_t id_ = nextId();
@@ -59,8 +66,8 @@ private:
     // Since the running job took its copy.
     std::vector<Edited> editsDuringJob_;
 
-    LineIndex keptFirst_;
-    std::vector<std::optional<LineStyles>> kept_;
+    // By line, which needn't be next to each other.
+    std::vector<KeptLine> kept_;
 };
 
 } // namespace transom

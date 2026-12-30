@@ -21,7 +21,7 @@ DocumentView::LineBlock DocumentView::linesOf(const Selection& selection) const 
     const LineIndex last = rope().line(range.end);
     // Selecting whole lines ends at the start of the one below them.
     const bool endsAtStart = last > first && rope().lineStart(last) == range.end;
-    return {.first = first, .last = endsAtStart ? last - 1 : last};
+    return {.first = first, .last = folded_.lastHiddenAfter(endsAtStart ? last - 1 : last)};
 }
 
 std::vector<DocumentView::LineBlock> DocumentView::lineBlocks() const {
@@ -57,7 +57,7 @@ void DocumentView::duplicate() {
         ByteOffset place = range.end;
         Rope copy = rope().slice(range);
         if (range.isEmpty()) {
-            place = document_->visibleEnd(line);
+            place = document_->visibleEnd(folded_.lastHiddenAfter(line));
             copy = newline().replacing({.start = newline().endOffset(), .end = newline().endOffset()},
                                        rope().slice({.start = rope().lineStart(line), .end = place}));
         }

@@ -11,6 +11,7 @@ final class EditorPart: NSView {
     private(set) var tabs: [FileTab] = []
     private(set) var front: FileTab?
     let tabBar = FileTabBar()
+    let breadcrumbs = BreadcrumbBar()
     private let notice = EditorNotice()
     private let dropMark = EditorDropMark()
 
@@ -18,7 +19,9 @@ final class EditorPart: NSView {
         self.project = project
         super.init(frame: .zero)
         tabBar.part = self
+        breadcrumbs.part = self
         addSubview(notice)
+        addSubview(breadcrumbs)
         addSubview(tabBar)
         registerForDraggedTypes([.transomFileTab, .transomTreeFile])
         notice.onTryAgain = { [weak self] in
@@ -51,11 +54,25 @@ final class EditorPart: NSView {
     }
 
     private var contentFrame: NSRect {
-        let top = tabs.isEmpty ? 0 : FileTabBar.height
+        let top = tabs.isEmpty ? 0 : FileTabBar.height + (showsBreadcrumbs ? BreadcrumbBar.height : 0)
         return NSRect(x: 0, y: top, width: bounds.width, height: max(bounds.height - top, 0))
     }
 
+    private var showsBreadcrumbs: Bool {
+        !tabs.isEmpty && Settings.shared.display[.breadcrumbs]
+    }
+
+    /// Shows files as the settings have it now.
+    func displayChanged() {
+        layOutContent()
+        for tab in tabs {
+            tab.editor?.displayChanged()
+        }
+    }
+
     private func layOutContent() {
+        breadcrumbs.isHidden = !showsBreadcrumbs
+        breadcrumbs.frame = NSRect(x: 0, y: FileTabBar.height, width: bounds.width, height: BreadcrumbBar.height)
         tabBar.isHidden = tabs.isEmpty
         tabBar.frame = NSRect(x: 0, y: 0, width: bounds.width, height: FileTabBar.height)
         notice.frame = contentFrame
@@ -161,6 +178,7 @@ final class EditorPart: NSView {
                 tab.focus()
             }
             tabBar.showFront()
+            breadcrumbs.update()
             area?.frontChanged(in: self)
         }
         if let editor = tab.editor, editor.superview !== self {
@@ -191,6 +209,7 @@ final class EditorPart: NSView {
     func tabChanged(_ tab: FileTab) {
         tabBar.update()
         if tab === front {
+            breadcrumbs.update()
             showNotice()
         }
         area?.changed(tab)

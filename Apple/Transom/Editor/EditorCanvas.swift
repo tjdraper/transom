@@ -101,9 +101,9 @@ final class EditorCanvas: NSView {
     }
 
     /// Changes the text, and shows it, here and in every other editor that has the file.
-    func edit(_ change: (transom.DocumentView) -> Void) {
+    func edit(isStayingPut: Bool = false, _ change: (transom.DocumentView) -> Void) {
         file.edit { change(textView) }
-        didEdit()
+        didEdit(isStayingPut: isStayingPut)
         file.showText(except: editor)
     }
 
@@ -112,15 +112,16 @@ final class EditorCanvas: NSView {
         file.select { change(textView) }
     }
 
-    private func didEdit() {
-        editor?.refresh(revealing: textView.primarySelection().head)
+    private func didEdit(isStayingPut: Bool) {
+        editor?.refresh(revealing: isStayingPut ? nil : textView.primarySelection().head)
         inputContext?.invalidateCharacterCoordinates()
         NSAccessibility.post(element: self, notification: .valueChanged)
         NSAccessibility.post(element: self, notification: .selectedTextChanged)
     }
 
-    func didMoveSelection() {
-        editor?.refresh(revealing: textView.primarySelection().head)
+    /// `isFarAway` is for a jump, which shows what's around the place too.
+    func didMoveSelection(isFarAway: Bool = false) {
+        editor?.refresh(revealing: textView.primarySelection().head, isFarAway: isFarAway)
         NSAccessibility.post(element: self, notification: .selectedTextChanged)
     }
 
@@ -137,11 +138,27 @@ final class EditorCanvas: NSView {
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         trackingAreas.forEach(removeTrackingArea)
-        let options: NSTrackingArea.Options = [.mouseMoved, .activeInKeyWindow, .inVisibleRect]
+        let options: NSTrackingArea.Options = [
+            .mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect,
+        ]
         addTrackingArea(NSTrackingArea(rect: .zero, options: options, owner: self))
     }
 
-    override func mouseMoved(with _: NSEvent) { isPointerHidden = false }
+    override func mouseMoved(with event: NSEvent) {
+        isPointerHidden = false
+        pointAtGutter(convert(event.locationInWindow, from: nil).x < surface.gutterWidth)
+    }
+
+    override func mouseEntered(with event: NSEvent) { mouseMoved(with: event) }
+
+    override func mouseExited(with _: NSEvent) { pointAtGutter(false) }
+
+    private func pointAtGutter(_ isPointedAt: Bool) {
+        if surface.folds.isPointedAt != isPointedAt {
+            surface.folds.isPointedAt = isPointedAt
+            editor?.refresh()
+        }
+    }
 
     override func keyDown(with event: NSEvent) {
         hidePointer()
@@ -201,6 +218,10 @@ final class EditorCanvas: NSView {
         case #selector(insertTab): edit { $0.insertIndent() }
         case #selector(insertBacktab): edit { $0.outdentLines() }
         case #selector(cancelOperation):
+            guard textView.selectionCount() > 1 || editor?.finding.bar == nil else {
+                editor?.finding.close()
+                return
+            }
             select { $0.keepOnlyPrimary() }
             didMoveSelection()
         default: super.doCommand(by: selector)

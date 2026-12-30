@@ -142,6 +142,8 @@ int main(int count, char** values) {
         testDocuments();
         testEditing();
         testEditorConfig();
+        testFinding();
+        testFolding();
         testHighlighting();
     }
     const int failed = failureCount() + samples::check(argument) + samples::checkEdits(argument);

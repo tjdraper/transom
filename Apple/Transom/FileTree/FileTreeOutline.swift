@@ -75,19 +75,22 @@ final class FileTreeCell: NSTableCellView {
         showColor()
         textField?.stringValue = item.name
         textField?.isEditable = false
-        imageView?.image = NSImage(systemSymbolName: Self.symbol(for: item), accessibilityDescription: nil)
+        imageView?.image = NSImage(systemSymbolName: item.symbol, accessibilityDescription: nil)
         imageView?.alphaValue = isDimmed ? 0.5 : 1
         toolTip = item.isUsable
             ? (item.isLink ? String(localized: "A link") : nil) : String(localized: "Transom can’t open this.")
         let description = item.isIgnored ? String(localized: "\(item.name), ignored by Git") : item.name
         textField?.setAccessibilityLabel(description)
     }
+}
 
-    private static func symbol(for item: TreeItem) -> String {
-        if item.isFolder {
+extension TreeItem {
+    /// The system symbol for what it is.
+    var symbol: String {
+        if isFolder {
             return "folder"
         }
-        return switch (item.name as NSString).pathExtension.lowercased() {
+        return switch (name as NSString).pathExtension.lowercased() {
         case "png", "jpg", "jpeg", "gif", "svg", "webp", "heic", "icns", "ico": "photo"
         case "zip", "gz", "tar", "tgz", "xz": "doc.zipper"
         case "md", "txt", "log": "doc.text"

@@ -2,6 +2,8 @@
 
 #include "TransomCore/Characters.h"
 
+#include "Finding/MatchList.h"
+
 #include <algorithm>
 #include <utility>
 
@@ -104,6 +106,7 @@ void DocumentView::takePlaces(const std::vector<std::pair<Place, Place>>& places
     }
     isUnsettled_ = false;
     normalizeSelections();
+    matches_->settle(rope());
 }
 
 void DocumentView::setSelection(ByteOffset anchor, ByteOffset head) {
@@ -235,6 +238,9 @@ void DocumentView::move(Motion motion, bool isExtending) {
             selection.head = isForward ? range.end : range.start;
         } else {
             selection.head = moved(selection, motion);
+            if (motion != Motion::DocumentEnd) {
+                selection.head = pastFolded(selection.head, isForward);
+            }
         }
         selection.goalX.reset();
         if (!isExtending) {

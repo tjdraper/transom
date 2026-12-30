@@ -130,6 +130,51 @@ int main(int count, char** values) {
             scrolls.push_back(milliseconds([&] { view->layoutViewport(static_cast<double>(top), 60, 0, 1200); }));
         }
         print("a frame of scrolling", scrolls);
+
+        const auto search = [&](const char* what, const SearchQuery& query) {
+            view->search(query);
+            const double time = milliseconds([&] {
+                while (view->needsSearchJob()) {
+                    SearchJob* job = view->startSearchJob();
+                    job->run();
+                    view->finishSearchJob(job);
+                    transomReleaseSearchJob(job);
+                }
+            });
+            std::printf("  %-28s %lld matches in %.1f ms\n", what, static_cast<long long>(view->matchCount()), time);
+        };
+        search("finding a regex", {.text = R"(\w+\(.*\)$)", .isRegex = true});
+        search("finding text", {.text = "in"});
+        print("replacing all of it", {milliseconds([&] { view->replaceMatches("within"); })});
+        print("undoing that", {milliseconds([&] { view->undo(); })});
+        search("finding it again", {.text = "in"});
+
+        // Everything on at once.
+        LayoutMetrics metrics;
+        print("wrapping every line", {milliseconds([&] {
+                  metrics.wrapWidth = 600;
+                  view->setLayoutMetrics(metrics);
+                  view->layoutViewport(view->anchoredTopRow(), 60, 0, 1200);
+              })});
+        timed("a new line, wrapped", [&] { view->insertNewline(); });
+        timed("a key, wrapped", [&] { view->typeText("n"); });
+        print("folding everything", {milliseconds([&] {
+                  view->foldAll();
+                  view->layoutViewport(view->anchoredTopRow(), 60, 0, 1200);
+              })});
+        timed("a key, folded", [&] { view->typeText("n"); });
+        timed("a new line, folded", [&] { view->insertNewline(); });
+        std::vector<double> folded;
+        for (std::int64_t top = 0; top < std::min<std::int64_t>(view->rowCount(), 20000); top += 23) {
+            folded.push_back(milliseconds([&] { view->layoutViewport(static_cast<double>(top), 60, 0, 1200); }));
+        }
+        print("scrolling, folded", folded);
+        view->unfoldAll();
+        std::vector<double> wrapped;
+        for (std::int64_t top = 0; top < std::min<std::int64_t>(view->rowCount(), 20000); top += 23) {
+            wrapped.push_back(milliseconds([&] { view->layoutViewport(static_cast<double>(top), 60, 0, 1200); }));
+        }
+        print("scrolling, wrapped", wrapped);
         transomReleaseDocumentView(view);
         transomReleaseDocument(document);
     }

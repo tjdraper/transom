@@ -154,6 +154,12 @@ final class OpenFile {
         }
     }
 
+    /// Where the ruler goes, or nil when its `.editorconfig` files say that lines can be any length.
+    func rulerColumn(orElse column: Int) -> Int? {
+        let found = Int(editorConfig.maxLineLength(Int32(column)))
+        return found > 0 ? found : nil
+    }
+
     func setIndentation(_ indentation: transom.Indentation) {
         chosenIndentation = indentation
         applyEditorConfig()

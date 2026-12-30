@@ -83,6 +83,13 @@ final class ProjectWindows: NSObject {
         NSApp.orderedWindows.lazy.compactMap { $0.windowController as? ProjectWindowController }.first
     }
 
+    /// Shows every file as the settings have it now.
+    func displayChanged() {
+        for part in projects.flatMap(windows(of:)).flatMap(\.area.parts) {
+            part.displayChanged()
+        }
+    }
+
     // MARK: Opening projects
 
     /// The open project, or one opened now for a window that's about to show it.

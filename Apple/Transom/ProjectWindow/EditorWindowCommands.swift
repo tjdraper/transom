@@ -13,6 +13,7 @@ extension EditorWindowController: NSMenuItemValidation {
 
     private static let needingATab: Set<Selector> = [
         #selector(moveTabToFileWindow(_:)), #selector(copyPath(_:)), #selector(copyRelativePath(_:)),
+        #selector(goToBreadcrumbs(_:)),
     ]
 
     /// The tab a command is about: the one whose own menu it's in, or the one in front.
@@ -27,6 +28,9 @@ extension EditorWindowController: NSMenuItemValidation {
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         guard let action = item.action else {
             return true
+        }
+        if let isPossible = canFind(item) {
+            return isPossible
         }
         item.state = isChosen(action, item.representedObject as? String) ? .on : .off
         let tab = tab(for: item)
@@ -307,40 +311,6 @@ extension EditorWindowController: NSMenuItemValidation {
     }
 
     // MARK: The text
-
-    @objc func goToLine(_: Any?) {
-        guard let editor = area.front?.editor, let window else {
-            return
-        }
-        let current = editor.canvas.document.place(of: editor.canvas.textView.primarySelection().head)
-        let field = NSTextField(string: "\(current.line + 1):\(current.column + 1)")
-        field.frame = NSRect(x: 0, y: 0, width: 160, height: 24)
-        let alert = NSAlert()
-        alert.messageText = String(localized: "Go to Line")
-        alert.informativeText = String(localized: "A line, or a line and column such as 12:5.")
-        alert.accessoryView = field
-        alert.addButton(withTitle: String(localized: "Go"))
-        alert.addButton(withTitle: String(localized: "Cancel"))
-        alert.window.initialFirstResponder = field
-        alert.beginSheetModal(for: window) { [weak self] response in
-            let numbers = field.stringValue.split(separator: ":").map { Int64($0.trimmingCharacters(in: .whitespaces)) }
-            guard response == .alertFirstButtonReturn, let first = numbers.first, let line = first else {
-                return
-            }
-            let column = numbers.count > 1 ? numbers[1] ?? 1 : 1
-            self?.go(to: EditorPosition.Place(line: line - 1, column: column - 1))
-        }
-    }
-
-    private func go(to place: EditorPosition.Place) {
-        guard let canvas = area.front?.editor?.canvas else {
-            return
-        }
-        let offset = canvas.document.offset(of: place)
-        canvas.select { $0.setSelection(offset, offset) }
-        canvas.didMoveSelection()
-        area.front?.focus()
-    }
 
     @objc func setLanguage(_ sender: NSMenuItem) {
         guard let file, let value = sender.representedObject as? String else {

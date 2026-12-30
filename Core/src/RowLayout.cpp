@@ -62,6 +62,21 @@ template <typename Visit> void forEachCharacter(const Rope& text, ByteRange rang
     }
 }
 
+// Where the rows after a wrapped line's first one start: below its code, unless that leaves too little room.
+double wrappedIndent(const Rope& text, ByteRange line, const LayoutMetrics& metrics) {
+    double x = 0;
+    if (metrics.wrapWidth > 0) {
+        forEachCharacter(text, line, [&](char32_t character, ByteOffset /*offset*/, int /*bytes*/) {
+            if (character != ' ' && character != '\t') {
+                return false;
+            }
+            x += characterWidth(character, x, metrics);
+            return x <= metrics.wrapWidth / 2;
+        });
+    }
+    return x <= metrics.wrapWidth / 2 ? x : 0;
+}
+
 // Calls `emit(PieceStart)` for each piece after `from`, until it returns false.
 template <typename Emit>
 void layoutPieces(const Rope& text, ByteRange line, PieceStart from, const LayoutMetrics& metrics, Emit emit) {
@@ -84,6 +99,7 @@ void layoutPieces(const Rope& text, ByteRange line, PieceStart from, const Layou
         return;
     }
 
+    const double indent = wrappedIndent(text, line, metrics);
     std::int64_t breakByte = pieceStart;
     double breakX = 0;
     forEachCharacter(text, rest, [&](char32_t character, ByteOffset offset, int bytes) {
@@ -93,13 +109,13 @@ void layoutPieces(const Rope& text, ByteRange line, PieceStart from, const Layou
         while (x + width > metrics.wrapWidth && position > pieceStart && !hangs && width > 0) {
             if (breakByte > pieceStart) {
                 pieceStart = breakByte;
-                x -= breakX;
+                x += indent - breakX;
             } else {
                 pieceStart = position;
-                x = 0;
+                x = indent;
             }
             breakByte = pieceStart;
-            if (!emit(PieceStart{.byte = pieceStart, .x = 0})) {
+            if (!emit(PieceStart{.byte = pieceStart, .x = indent})) {
                 return false;
             }
             width = characterWidth(character, x, metrics);
@@ -141,6 +157,10 @@ bool extendLayout(std::vector<PieceStart>& pieces, const Rope& text, ByteRange l
 
 void updateLineLayout(std::vector<PieceStart>& pieces, const Rope& text, ByteRange line, const LineEdit& edit,
                       const LayoutMetrics& metrics) {
+    if (pieces.size() > 1 && metrics.wrapWidth > 0 && pieces[1].x != wrappedIndent(text, line, metrics)) {
+        pieces = layoutLine(text, line, metrics);
+        return;
+    }
     auto keep = std::distance(pieces.begin(), std::ranges::lower_bound(pieces, edit.start, {}, &PieceStart::byte));
     // The piece before the edited one can grow or shrink too, when a word moves between them.
     keep = std::max<std::ptrdiff_t>(keep - 1, 1);

@@ -361,6 +361,16 @@ std::optional<int> EditorConfigSettings::number(const std::string& name) const {
     return found && *found > 0 && *found <= kMost ? std::optional(static_cast<int>(*found)) : std::nullopt;
 }
 
+std::int32_t EditorConfigSettings::maxLineLength(std::int32_t found) const {
+    constexpr std::int64_t kMost = 1000;
+    const std::string value = word("max_line_length");
+    if (value == "off") {
+        return 0;
+    }
+    const std::optional<std::int64_t> length = numberIn(value);
+    return length && *length > 0 && *length <= kMost ? static_cast<std::int32_t>(*length) : found;
+}
+
 Indentation EditorConfigSettings::indentation(Indentation found) const {
     const std::string style = word("indent_style");
     const bool isTab = word("indent_size") == "tab" || (style == "tab" && !number("indent_size"));

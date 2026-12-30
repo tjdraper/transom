@@ -14,6 +14,7 @@ final class EditorView: NSView {
     /// Called when it gets the keyboard.
     var onFocus: (() -> Void)?
     private var isStale = false
+    private(set) lazy var finding = EditorFinding(of: self)
 
     override var isFlipped: Bool { true }
 
@@ -41,13 +42,25 @@ final class EditorView: NSView {
 
     override func layout() {
         super.layout()
-        scrollView.frame = bounds
-        canvas.frame = scrollView.contentView.frame
+        let top = finding.bar?.height ?? 0
+        finding.bar?.frame = NSRect(x: 0, y: 0, width: bounds.width, height: top)
+        scrollView.frame = NSRect(x: 0, y: top, width: bounds.width, height: max(bounds.height - top, 0))
+        canvas.frame = scrollView.convert(scrollView.contentView.frame, to: self)
         refresh()
+    }
+
+    /// Shows how files look now, after that was changed.
+    func displayChanged() {
+        canvas.surface.display = Settings.shared.display
+        window?.invalidateCursorRects(for: canvas)
+        textChanged()
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         let hit = super.hitTest(point)
+        if let bar = finding.bar, hit?.isDescendant(of: bar) == true {
+            return hit
+        }
         return hit is NSScroller ? hit : (hit == nil ? nil : canvas)
     }
 
@@ -58,10 +71,14 @@ final class EditorView: NSView {
     }
 
     /// Lays out again after a change, keeping the same text at the top.
-    func refresh(revealing offset: transom.ByteOffset? = nil) {
+    func refresh(revealing offset: transom.ByteOffset? = nil, isFarAway: Bool = false) {
         isStale = false
         let surface = canvas.surface
         surface.size = canvas.bounds.size
+        surface.rulerColumn = canvas.file.rulerColumn(orElse: surface.display.rulerColumn)
+        if let offset {
+            canvas.textView.unfoldAround(offset)
+        }
         surface.updateMetrics()
         surface.updateBrackets()
         updateContentSize()
@@ -71,7 +88,10 @@ final class EditorView: NSView {
             origin.y = canvas.textView.anchoredTopRow() * surface.font.rowHeight
         }
         if let offset {
-            origin = revealing(offset, from: origin)
+            origin = revealing(offset, from: origin, isFarAway: isFarAway)
+        }
+        if canvas.textView.isWrapped() {
+            origin.x = 0
         }
         draw(from: origin)
         onMove?()
@@ -111,10 +131,16 @@ final class EditorView: NSView {
         }
         canvas.file.parseIfNeeded()
         canvas.file.want(surface.firstMissingLine)
+        finding.startIfNeeded()
     }
 
     private func updateContentSize() {
         let surface = canvas.surface
+        if scrollView.hasHorizontalScroller == canvas.textView.isWrapped() {
+            scrollView.hasHorizontalScroller.toggle()
+            // Its room goes to the text, or comes from it.
+            needsLayout = true
+        }
         // The part beside the scrollers, which take up room when they're always shown.
         let visible = scrollView.contentView.bounds.size
         let size = NSSize(
@@ -127,14 +153,17 @@ final class EditorView: NSView {
         }
     }
 
-    private func revealing(_ offset: transom.ByteOffset, from origin: NSPoint) -> NSPoint {
+    private func revealing(_ offset: transom.ByteOffset, from origin: NSPoint, isFarAway: Bool) -> NSPoint {
         let surface = canvas.surface
         let position = canvas.textView.position(offset)
         let rowHeight = surface.font.rowHeight
         let top = CGFloat(position.row) * rowHeight
         var result = origin
         let margin = rowHeight * 2
-        if top < origin.y + margin {
+        let isOutside = top < origin.y + margin || top + rowHeight + margin > origin.y + canvas.bounds.height
+        if isFarAway, isOutside {
+            result.y = max(top - canvas.bounds.height / 3, 0)
+        } else if top < origin.y + margin {
             result.y = max(top - margin, 0)
         } else if top + rowHeight + margin > origin.y + canvas.bounds.height {
             result.y = top + rowHeight + margin - canvas.bounds.height

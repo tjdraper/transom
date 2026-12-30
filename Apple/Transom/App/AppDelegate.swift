@@ -10,6 +10,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillFinishLaunching(_: Notification) {
         MainMenu.install(recentProjects: recentProjects)
+        Settings.shared.onDisplayChange = {
+            ProjectWindows.shared.displayChanged()
+        }
     }
 
     func applicationDidFinishLaunching(_: Notification) {
@@ -105,6 +108,9 @@ extension AppDelegate: NSMenuItemValidation {
         switch item.action {
         case #selector(toggleFollowingOpenFile(_:)):
             item.state = ProjectWindows.shared.followsOpenFile ? .on : .off
+            return true
+        case #selector(toggleDisplay(_:)), #selector(showInvisibles(_:)):
+            item.state = isChosen(item) ? .on : .off
             return true
         case #selector(closeWindow(_:)):
             return NSApp.keyWindow != nil

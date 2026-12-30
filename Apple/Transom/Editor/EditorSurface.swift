@@ -23,23 +23,29 @@ final class EditorSurface {
     var scale: CGFloat = 2 { didSet { if scale != oldValue { invalidateDrawing() } } }
     var size = CGSize.zero
     var showsCarets = true
+    /// Whether what the search found is marked.
+    var showsMatches = false
+    var display = Settings.shared.display
+    /// Nil when there's nowhere to put it.
+    var rulerColumn: Int?
 
     private(set) var topRow: Double = 0
     private(set) var scrollX: CGFloat = 0
     private(set) var placed: [PlacedFragment] = []
     private(set) var gutterWidth: CGFloat = 60
+    private(set) var brackets = transom.BracketPair()
 
     private let textClip = CALayer()
-    private let selectionContainer = CALayer()
     private let textContainer = CALayer()
-    private let caretContainer = CALayer()
     private let gutter = CALayer()
+    private let gutterNumbers = CALayer()
     private var textPool = RowLayerPool()
     private var gutterPool = RowLayerPool()
-    private var selectionLayers: [CALayer] = []
-    private var caretLayers: [CALayer] = []
     private let missingText = MissingText()
-    private var brackets = transom.BracketPair()
+    private let backdrop = EditorBackdrop()
+    private let matches = MatchMarks()
+    private let selections = SelectionMarks()
+    let folds = FoldMarks()
 
     init(document: transom.Document, textView: transom.DocumentView, font: EditorFont) {
         self.document = document
@@ -47,28 +53,37 @@ final class EditorSurface {
         self.font = font
         root.addSublayer(textClip)
         textClip.masksToBounds = true
-        for container in [selectionContainer, textContainer, caretContainer] {
-            textClip.addSublayer(container)
+        for layer in [backdrop.layer, matches.layer, selections.layer, textContainer, folds.layer, selections.carets] {
+            textClip.addSublayer(layer)
         }
         root.addSublayer(gutter)
         gutter.masksToBounds = true
+        for layer in [backdrop.gutterLayer, gutterNumbers, folds.gutterLayer] {
+            gutter.addSublayer(layer)
+        }
     }
 
     var textLeft: CGFloat { gutterWidth + 6 }
     var contentHeight: CGFloat { CGFloat(textView.rowCount()) * font.rowHeight }
-    var contentWidth: CGFloat { textLeft + textView.contentWidth() + 40 }
+    /// Wrapped lines leave nothing to scroll to.
+    var contentWidth: CGFloat { textView.isWrapped() ? 0 : textLeft + textView.contentWidth() + 40 }
 
     func updateMetrics() {
         let tabColumns = Int(document.indentation().tabColumns)
         if font.tabColumns != tabColumns {
             font = EditorFont(size: font.size, tabColumns: tabColumns)
         }
-        let digits = max(String(document.lines()).count, 3)
-        gutterWidth = CGFloat(digits) * font.cellWidth + 26
+        let digits = display[.lineNumbers] ? CGFloat(max(String(document.lines()).count, 3)) : 0
+        gutterWidth = digits * font.cellWidth + (display[.lineNumbers] ? 12 : 0) + FoldMarks.gutterWidth
         var metrics = transom.LayoutMetrics()
         metrics.cellWidth = font.cellWidth
         metrics.wideWidth = font.wideWidth
         metrics.tabColumns = Int32(font.tabColumns)
+        if display[.wrapLines] {
+            // The scroller lies over the text while it shows.
+            let scroller = 16.0
+            metrics.wrapWidth = max(size.width - textLeft - scroller, font.cellWidth * 10)
+        }
         textView.setLayoutMetrics(metrics)
     }
 
@@ -100,11 +115,26 @@ final class EditorSurface {
         gutter.frame = CGRect(x: 0, y: 0, width: gutterWidth, height: size.height)
         textClip.frame = CGRect(x: gutterWidth, y: 0, width: max(size.width - gutterWidth, 0), height: size.height)
 
+        placeText()
+        missingText.show(in: placed, of: textContainer, left: gutterWidth, font: font, color: theme.missing)
+        layoutGutter()
+        backdrop.show(on: self)
+        folds.show(on: self)
+        matches.show(on: self)
+        selections.show(on: self)
+        return topRow
+    }
+
+    private func placeText() {
+        let invisibles = InvisibleMarks.Finder(textView, shown: display.invisibles, lastLine: document.lines() - 1)
         placed.removeAll(keepingCapacity: true)
         for index in 0..<textView.fragmentCount() {
             let fragment = textView.fragment(index)
-            let layer = textPool.layer(for: fragment.key, in: textContainer) { layer in
-                layer.show(shape(fragment), font: font, scale: scale)
+            let marked = invisibles.marked(in: fragment, at: index)
+            let layer = textPool.layer(for: marked.key(with: fragment.key), in: textContainer) { layer in
+                let line = shape(fragment)
+                let marks = InvisibleMarks(marked, in: fragment, shapedAs: line, font: font, color: theme.invisible)
+                layer.show(line, marks: marks, font: font, scale: scale)
             }
             let rowTop = pixelAligned((Double(fragment.row) - topRow) * font.rowHeight)
             let x = textLeft + fragment.x - scrollX
@@ -114,10 +144,6 @@ final class EditorSurface {
             }
         }
         textPool.removeUnused()
-        missingText.show(in: placed, of: textContainer, left: gutterWidth, font: font, color: theme.missing)
-        layoutGutter()
-        layoutSelections()
-        return topRow
     }
 
     func invalidateDrawing() {
@@ -147,8 +173,6 @@ final class EditorSurface {
         return CTLineCreateWithAttributedString(text)
     }
 
-    // MARK: Text that hasn't arrived
-
     /// The first line shown that isn't here yet.
     var firstMissingLine: transom.LineIndex? {
         placed.first { $0.info.isCut && $0.info.start == $0.info.end }?.info.line
@@ -158,103 +182,17 @@ final class EditorSurface {
 
     private func layoutGutter() {
         let currentLine = document.lineOf(textView.primarySelection().head)
-        for fragment in placed where fragment.info.startsLine {
+        for fragment in placed where fragment.info.startsLine && display[.lineNumbers] {
             let line = fragment.info.line
             let isCurrent = line == currentLine
             let key = UInt64(line.value) << 1 | (isCurrent ? 1 : 0)
-            let number = gutterPool.layer(for: key, in: gutter) { layer in
+            let number = gutterPool.layer(for: key, in: gutterNumbers) { layer in
                 let color = isCurrent ? theme.text : theme.gray
-                layer.show(label("\(line.value + 1)", color: color), font: font, scale: scale)
+                layer.show(font.shaped("\(line.value + 1)", color: color), font: font, scale: scale)
             }
-            number.place(x: gutterWidth - 14 - number.bounds.width, rowTop: fragment.rowTop)
+            number.place(x: gutterWidth - FoldMarks.gutterWidth + 4 - number.bounds.width, rowTop: fragment.rowTop)
         }
         gutterPool.removeUnused()
-    }
-
-    private func label(_ string: String, color: CGColor) -> CTLine {
-        let attributes = [kCTFontAttributeName: font.font, kCTForegroundColorAttributeName: color] as CFDictionary
-        return CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, string as CFString, attributes))
-    }
-
-    // MARK: Selections and carets
-
-    private func layoutSelections() {
-        var usedRects = 0
-        var usedCarets = 0
-        if brackets.isFound {
-            for place in [brackets.first, brackets.second] {
-                for rect in rects(from: place, to: transom.ByteOffset(value: place.value + 1)) {
-                    let layer = reuse(&selectionLayers, at: usedRects, in: selectionContainer)
-                    usedRects += 1
-                    layer.backgroundColor = theme.bracket
-                    layer.frame = rect.offsetBy(dx: -gutterWidth, dy: 0)
-                }
-            }
-        }
-        for index in 0..<textView.selectionCount() {
-            let selection = textView.selection(index)
-            for rect in rects(from: min(selection.anchor, selection.head), to: max(selection.anchor, selection.head)) {
-                let layer = reuse(&selectionLayers, at: usedRects, in: selectionContainer)
-                usedRects += 1
-                layer.backgroundColor = theme.selection
-                layer.frame = rect.offsetBy(dx: -gutterWidth, dy: 0)
-            }
-            if showsCarets, let caret = caretRect(at: selection.head) {
-                let layer = reuse(&caretLayers, at: usedCarets, in: caretContainer)
-                usedCarets += 1
-                layer.backgroundColor = theme.cursor
-                let frame = caret.offsetBy(dx: -gutterWidth, dy: 0)
-                if layer.frame != frame || layer.animation(forKey: "blink") == nil {
-                    layer.frame = frame
-                    layer.add(blink, forKey: "blink")
-                }
-            }
-        }
-        if textView.hasMarkedText() {
-            let marked = textView.markedRange()
-            // The clause that's being converted has a thicker line, as elsewhere in macOS.
-            let clause = textView.primarySelection()
-            let lines = [(marked.start, marked.end, 1.0), (clause.anchor, clause.head, 2.0)]
-            for (start, end, height) in lines {
-                for rect in rects(from: start, to: end) {
-                    let layer = reuse(&selectionLayers, at: usedRects, in: selectionContainer)
-                    usedRects += 1
-                    layer.backgroundColor = theme.text
-                    layer.frame = CGRect(
-                        x: rect.minX - gutterWidth, y: rect.maxY - 1 - height, width: rect.width, height: height
-                    )
-                }
-            }
-        }
-        hide(selectionLayers, from: usedRects)
-        hide(caretLayers, from: usedCarets)
-    }
-
-    /// Runs in the window server, so a blinking caret never wakes the app.
-    private let blink: CAAnimation = {
-        let animation = CAKeyframeAnimation(keyPath: "opacity")
-        animation.values = [1, 1, 0, 0]
-        animation.keyTimes = [0, 0.5, 0.6, 1]
-        animation.duration = 1.1
-        animation.repeatCount = .infinity
-        return animation
-    }()
-
-    private func reuse(_ layers: inout [CALayer], at index: Int, in parent: CALayer) -> CALayer {
-        if index == layers.count {
-            let layer = CALayer()
-            parent.addSublayer(layer)
-            layers.append(layer)
-        }
-        layers[index].isHidden = false
-        return layers[index]
-    }
-
-    private func hide(_ layers: [CALayer], from index: Int) {
-        for layer in layers[index...] where !layer.isHidden {
-            layer.isHidden = true
-            layer.removeAllAnimations()
-        }
     }
 
     // MARK: Geometry, in the viewport's coordinates
@@ -276,24 +214,34 @@ final class EditorSurface {
 
     func rects(from start: transom.ByteOffset, to end: transom.ByteOffset) -> [CGRect] {
         guard start < end else { return [] }
-        return placed.compactMap { fragment in
-            guard fragment.info.start < end, start <= fragment.info.end else { return nil }
-            let from = max(start, fragment.info.start)
-            let left = x(of: from, in: fragment)
-            // Past the line's end, the selection covers its newline too.
-            let coversNewline = end > fragment.info.end && fragment.info.endsLine
-            guard from < fragment.info.end || coversNewline else { return nil }
-            let right = x(of: min(end, fragment.info.end), in: fragment) + (coversNewline ? font.cellWidth : 0)
-            return CGRect(x: left, y: fragment.rowTop, width: right - left, height: font.rowHeight)
-        }
+        return placed.compactMap { rect(from: start, to: end, in: $0) }
+    }
+
+    /// The part of a range that a fragment has, or nil when it has none.
+    func rect(
+        from start: transom.ByteOffset, to end: transom.ByteOffset, in fragment: PlacedFragment
+    ) -> CGRect? {
+        guard fragment.info.start < end, start <= fragment.info.end else { return nil }
+        let from = max(start, fragment.info.start)
+        // Past the line's end, the selection covers its newline too.
+        let coversNewline = end > fragment.info.end && fragment.info.endsLine
+        guard from < fragment.info.end || coversNewline else { return nil }
+        let left = x(of: from, in: fragment)
+        let right = x(of: min(end, fragment.info.end), in: fragment) + (coversNewline ? font.cellWidth : 0)
+        return CGRect(x: left, y: fragment.rowTop, width: right - left, height: font.rowHeight)
+    }
+
+    /// The piece of text in the row a point is in.
+    func fragment(inRowAt point: CGPoint) -> PlacedFragment? {
+        let row = placed.filter { $0.rowTop <= point.y && point.y < $0.rowTop + font.rowHeight }
+        return row.last { $0.x <= point.x } ?? row.first
     }
 
     func offset(at point: CGPoint) -> transom.ByteOffset {
         guard let first = placed.first, let last = placed.last else { return transom.ByteOffset() }
         if point.y < first.rowTop { return first.info.start }
         if point.y >= last.rowTop + font.rowHeight { return last.info.end }
-        let row = placed.filter { $0.rowTop <= point.y && point.y < $0.rowTop + font.rowHeight }
-        guard let fragment = row.last(where: { $0.x <= point.x }) ?? row.first else { return last.info.end }
+        guard let fragment = fragment(inRowAt: point) else { return last.info.end }
         let position = CGPoint(x: point.x - fragment.x, y: 0)
         let unit = CTLineGetStringIndexForPosition(fragment.line, position)
         let offset = textView.offsetInFragment(fragment.index, Int32(max(unit, 0)))

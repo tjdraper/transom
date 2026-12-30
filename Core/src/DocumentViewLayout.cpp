@@ -2,6 +2,8 @@
 
 #include "TransomCore/Characters.h"
 
+#include "Finding/MatchList.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -15,6 +17,8 @@ namespace transom {
 namespace {
 
 constexpr std::int64_t kLongLineBytes = 4096;
+// Finding out how many rows a longer line takes would hold up typing.
+constexpr std::int64_t kLongestWrapped = std::int64_t{32} * 1024 * 1024;
 // More than fit on a tall screen, since laying out all of them again for every frame would be far too slow.
 constexpr std::size_t kLongLinesKept = 256;
 
@@ -24,7 +28,7 @@ DocumentView* DocumentView::create(Document* document) {
     return new DocumentView(document);
 }
 
-DocumentView::DocumentView(Document* document) : document_(document) {
+DocumentView::DocumentView(Document* document) : document_(document), matches_(std::make_unique<MatchList>()) {
     transomRetainDocument(document);
     if (document->views_.empty()) {
         readLines();
@@ -33,6 +37,8 @@ DocumentView::DocumentView(Document* document) : document_(document) {
         const DocumentView& other = *document->views_.front();
         metrics_ = other.metrics_;
         lines_ = other.lines_;
+        // It starts with nothing folded, whatever the other has.
+        hiddenChanged({.first = {0}, .end = {rope().lineCount()}});
     }
     document->views_.push_back(this);
 }
@@ -51,7 +57,8 @@ void DocumentView::readLines() {
     lines.reserve(static_cast<std::size_t>(rope().lineCount()));
     std::int64_t length = 0;
     const auto endLine = [&] {
-        lines.push_back({.length = length, .rows = estimatedRows(length)});
+        const LineIndex line{std::ssize(lines)};
+        lines.push_back(infoOf(line, length));
         length = 0;
     };
     MissingText gap = rope().nextMissing({0});
@@ -87,6 +94,10 @@ void DocumentView::startOver() {
     readLines();
     longLines_.clear();
     fragments_.clear();
+    folded_.clear();
+    foldsToRestore_.clear();
+    // The places to search in were the old text's.
+    matches_->limit(std::nullopt);
     anchor_ = {};
     selections_ = {Selection{}};
     primary_ = 0;
@@ -105,6 +116,7 @@ void DocumentView::textArrived(ByteRange range) {
         entry.isWhole = entry.isWhole && !isTouched;
         return isTouched && isWrapped();
     });
+    matches_->textArrived();
     if (rope().missingBytes() == 0) {
         // One made in a part that was missing can be inside a character.
         isUnsettled_ = true;
@@ -113,24 +125,31 @@ void DocumentView::textArrived(ByteRange range) {
 }
 
 std::int64_t DocumentView::firstRow(LineIndex line) const {
-    return isWrapped() ? lines_.firstRow(line) : line.value;
+    return isWrapped() ? lines_.firstRow(line) : line.value - folded_.hiddenBefore(line);
 }
 
 LineTable::Location DocumentView::locate(std::int64_t row) const {
     if (isWrapped()) {
         return lines_.locate(row);
     }
-    return {.line = {std::clamp<std::int64_t>(row, 0, rope().lineCount() - 1)}, .rowInLine = 0};
+    return {.line = folded_.lineAt(std::clamp<std::int64_t>(row, 0, rowCount() - 1)), .rowInLine = 0};
 }
 
-void DocumentView::linesChanged(LineIndex first, std::int64_t removedNewlines, std::int64_t insertedNewlines,
-                                const LineEdit& edit) {
+std::int64_t DocumentView::rowCount() const {
+    return isWrapped() ? lines_.rowCount() : rope().lineCount() - folded_.hiddenCount();
+}
+
+void DocumentView::linesChanged(const ChangedLines& lines, const LineEdit& edit) {
+    const bool isAnyOpened = folded_.textChanged(lines);
     if (isWrapped()) {
-        updateLines(first, removedNewlines, insertedNewlines);
+        updateLines(lines.first, lines.removedNewlines, lines.insertedNewlines);
+        if (isAnyOpened) {
+            hiddenChanged({.first = {0}, .end = {rope().lineCount()}});
+        }
     }
-    updateLongLines(first, removedNewlines, insertedNewlines, edit);
-    if (first < anchor_.line) {
-        anchor_.line = std::max(anchor_.line + (insertedNewlines - removedNewlines), first);
+    updateLongLines(lines.first, lines.removedNewlines, lines.insertedNewlines, edit);
+    if (lines.first < anchor_.line) {
+        anchor_.line = std::max(anchor_.line + (lines.insertedNewlines - lines.removedNewlines), lines.first);
     }
 }
 
@@ -139,7 +158,11 @@ std::int64_t DocumentView::estimatedRows(std::int64_t length) const {
     return static_cast<std::int64_t>(std::max(std::ceil(static_cast<double>(length) / columns), 1.0));
 }
 
-void DocumentView::setLayoutMetrics(const LayoutMetrics& metrics) {
+void DocumentView::setLayoutMetrics(const LayoutMetrics& requested) {
+    LayoutMetrics metrics = requested;
+    if (rope().longestLine() > kLongestWrapped) {
+        metrics.wrapWidth = 0;
+    }
     if (metrics == metrics_) {
         return;
     }
@@ -150,10 +173,15 @@ void DocumentView::setLayoutMetrics(const LayoutMetrics& metrics) {
         readLines();
         return;
     }
-    lines_.transform([&](LineInfo& line) {
-        line.rows = estimatedRows(line.length);
+    lines_.transform({0}, rope().lineCount(), [&](LineIndex /*index*/, LineInfo& line) {
+        line.rows = line.isHidden ? 0 : estimatedRows(line.length);
         line.isExact = false;
     });
+}
+
+LineInfo DocumentView::infoOf(LineIndex line, std::int64_t length) const {
+    const bool isHidden = folded_.isHidden(line);
+    return {.length = length, .rows = isHidden ? 0 : estimatedRows(length), .isExact = false, .isHidden = isHidden};
 }
 
 double DocumentView::contentWidth() const {
@@ -194,7 +222,7 @@ bool DocumentView::makeExact(LineIndex line) {
         return false;
     }
     LineInfo info = lines_.at(line);
-    if (info.isExact) {
+    if (info.isExact || info.isHidden) {
         return false;
     }
     const std::int64_t before = info.rows;
@@ -207,6 +235,7 @@ bool DocumentView::makeExact(LineIndex line) {
 }
 
 double DocumentView::layoutViewport(double topRow, double rowsShown, double left, double right) {
+    restoreFolds();
     const LineIndex oldAnchor = std::min(anchor_.line, LineIndex{rope().lineCount() - 1});
     std::int64_t anchorRow = firstRow(oldAnchor);
     // Negative while a view is pulled past its top.
@@ -242,7 +271,7 @@ void DocumentView::rebuildFragments(double topRow, double rowsShown, double left
     if (last < first) {
         return;
     }
-    document_->prepareStyles(locate(first).line, locate(last).line + 1);
+    prepareLines(first, last);
     for (std::int64_t row = first; row <= last;) {
         const LineTable::Location location = locate(row);
         const ArrivedLine arrived = arrivedLine(location.line);
@@ -267,7 +296,8 @@ void DocumentView::rebuildFragments(double topRow, double rowsShown, double left
                 continue;
             }
             for (; index < pieces.size() && row <= last; ++index, ++row) {
-                addFragment(location.line, piece(index), firstOfLine + static_cast<std::int64_t>(index), 0, line.start);
+                addFragment(location.line, piece(index), firstOfLine + static_cast<std::int64_t>(index),
+                            pieces[index].x, line.start);
             }
             markCut(index);
             continue;
@@ -285,6 +315,22 @@ void DocumentView::rebuildFragments(double topRow, double rowsShown, double left
         markCut(index);
         ++row;
     }
+}
+
+// Goes over the lines on screen, reading the styles and the guides of only those.
+void DocumentView::prepareLines(std::int64_t firstRow, std::int64_t lastRow) {
+    std::vector<LineRange> shown;
+    for (std::int64_t row = firstRow; row <= lastRow;) {
+        const LineTable::Location location = locate(row);
+        if (!shown.empty() && shown.back().end == location.line) {
+            shown.back().end = location.line + 1;
+        } else {
+            shown.push_back({.first = location.line, .end = location.line + 1});
+        }
+        row += (isWrapped() ? lines_.at(location.line).rows : 1) - location.rowInLine;
+    }
+    document_->prepareStyles(shown);
+    findGuides(shown);
 }
 
 bool DocumentView::isSelectionMissing() const {
@@ -367,6 +413,10 @@ void DocumentView::addFragment(LineIndex line, ByteRange bytes, std::int64_t row
         .key = key,
         .startsLine = bytes.start == lineStart && x == 0,
         .endsLine = bytes.end == rope().lineEnd(line),
+        .isCut = false,
+        .isFolded = folded_.isFolded(line),
+        .canFold = document_->startsFold(line),
+        .guides = guidesOf(line),
     };
     fragments_.push_back(std::move(storage));
 }
@@ -403,7 +453,11 @@ std::int32_t DocumentView::utf16InFragment(std::int32_t index, ByteOffset offset
 }
 
 RowPosition DocumentView::position(ByteOffset offset) {
-    const LineIndex line = rope().line(offset);
+    const LineIndex own = rope().line(offset);
+    const LineIndex line = folded_.shownAtOrBefore(own);
+    if (line != own) {
+        offset = document_->visibleEnd(line);
+    }
     makeExact(line);
     const ByteRange range = arrivedLine(line).range;
     offset = std::clamp(offset, range.start, range.end);
@@ -451,7 +505,7 @@ void DocumentView::updateLines(LineIndex first, std::int64_t removedNewlines, st
         const LineIndex line = first + index;
         const ByteOffset end = rope().lineEnd(line);
         const std::int64_t length = std::max<std::int64_t>(end - start, 0);
-        replacement.push_back({.length = length, .rows = estimatedRows(length)});
+        replacement.push_back(infoOf(line, length));
         start = end + 1;
     }
     lines_.replace(first, removedNewlines + 1, replacement);

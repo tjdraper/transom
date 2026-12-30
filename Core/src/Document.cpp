@@ -3,6 +3,7 @@
 #include "TransomCore/Characters.h"
 #include "TransomCore/DocumentView.h"
 
+#include "Finding/MatchList.h"
 #include "Highlighting/Highlighter.h"
 #include "Languages/LanguageTable.h"
 
@@ -289,8 +290,12 @@ void Document::finishParseJob(ParseJob* job) {
 }
 
 void Document::prepareStyles(LineIndex first, LineIndex end) {
+    prepareStyles(std::vector<LineRange>{{.first = first, .end = end}});
+}
+
+void Document::prepareStyles(const std::vector<LineRange>& shown) {
     if (highlighter_) {
-        highlighter_->prepare(text_, first, end);
+        highlighter_->prepare(text_, shown);
     }
 }
 
@@ -335,12 +340,21 @@ bool Document::isBetweenJsxTags(ByteOffset offset) {
     return highlighter_->tree().isBetweenJsxTags(offset);
 }
 
-std::optional<LineIndex> Document::foldEnd(LineIndex line) {
-    if (!highlighter_) {
-        return std::nullopt;
-    }
-    const std::vector<Fold> folds = highlighter_->folds(text_, line, line + 1);
+std::vector<Fold> Document::foldsIn(LineRange lines) const {
+    return highlighter_ ? highlighter_->folds(text_, lines.first, lines.end) : std::vector<Fold>();
+}
+
+std::optional<LineIndex> Document::foldEnd(LineIndex line) const {
+    const std::vector<Fold> folds = foldsIn({.first = line, .end = line + 1});
     return folds.empty() ? std::nullopt : std::optional(folds.front().lastHidden);
+}
+
+bool Document::hasCurrentTree() const {
+    return highlighter_ && highlighter_->currentTree() != nullptr;
+}
+
+bool Document::startsFold(LineIndex line) const {
+    return highlighter_ && highlighter_->startsFold(line);
 }
 
 std::string Document::firstLine() const {
@@ -360,14 +374,32 @@ void Document::applyChange(ByteRange removed, const Rope& inserted, const Docume
     const std::int64_t removedNewlines = before.line(removed.end).value - line.value;
     const LineEdit edit{
         .start = removed.start - before.lineStart(line), .removed = removed.length(), .inserted = inserted.byteCount()};
+    const auto isAtLineEnd = [&](ByteOffset offset) {
+        return offset == text_.endOffset() || offset == text_.lineEnd(text_.line(offset)) ||
+               offset == visibleEnd(text_.line(offset));
+    };
+    const ChangedLines lines{.first = line,
+                             .removedNewlines = removedNewlines,
+                             .insertedNewlines = inserted.metrics().newlines,
+                             .isBeforeCode = isBeforeCode(removed.start),
+                             .startsAtLineEnd = isAtLineEnd(removed.start),
+                             .endsAtLineEnd = isAtLineEnd(removed.end)};
     text_ = before.replacing(removed, inserted);
     highlightChange(before, removed, inserted.byteCount());
     for (DocumentView* view : views_) {
-        view->linesChanged(line, removedNewlines, inserted.metrics().newlines, edit);
+        view->linesChanged(lines, edit);
+        view->matches_->textChanged(removed, inserted.byteCount());
         if (view != editor) {
             view->moveSelections(removed, inserted.byteCount());
         }
     }
+}
+
+bool Document::isBeforeCode(ByteOffset offset) const {
+    constexpr std::int64_t kLongestIndent = 512;
+    const ByteOffset start = text_.lineStart(text_.line(offset));
+    return offset - start <= kLongestIndent &&
+           text_.string({.start = start, .end = offset}).find_first_not_of(" \t") == std::string::npos;
 }
 
 void Document::highlightChange(const Rope& before, ByteRange removed, std::int64_t inserted) {
@@ -391,18 +423,23 @@ void Document::edit(ByteRange removed, const Rope& inserted, const DocumentView*
 void Document::editKeepingLines(ByteRange removed, const Rope& inserted) {
     std::vector<std::vector<std::pair<DocumentView::Place, DocumentView::Place>>> places;
     places.reserve(views_.size());
+    std::vector<std::vector<Fold>> folds;
+    folds.reserve(views_.size());
     for (const DocumentView* view : views_) {
         places.push_back(view->places());
+        folds.push_back(view->folded_.folds());
     }
     edit(removed, inserted, nullptr);
     for (std::size_t index = 0; index < views_.size(); ++index) {
         views_[index]->takePlaces(places[index]);
+        views_[index]->hide(folds[index]);
     }
 }
 
 void Document::settleViews() {
     for (DocumentView* view : views_) {
         view->settleSelections();
+        view->matches_->settle(text_);
     }
 }
 

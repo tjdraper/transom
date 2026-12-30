@@ -14,14 +14,17 @@ struct EditorPosition: Codable, Equatable {
     var head = Place()
     var topLine: Int64 = 0
     var rowInTopLine: Double = 0
+    /// The lines others are folded into. Nil in a record from before there was folding.
+    var folded: [Int64]?
 }
 
 extension transom.DocumentView {
     func editorPosition(in document: transom.Document) -> EditorPosition {
         let selection = primarySelection()
+        let folded = foldedLines().map(\.value)
         return EditorPosition(
             anchor: document.place(of: selection.anchor), head: document.place(of: selection.head),
-            topLine: topLine().value, rowInTopLine: rowInTopLine()
+            topLine: topLine().value, rowInTopLine: rowInTopLine(), folded: folded.isEmpty ? nil : folded
         )
     }
 
@@ -32,6 +35,9 @@ extension transom.DocumentView {
 
     func restoreSelection(of position: EditorPosition, in document: transom.Document) {
         setSelection(document.offset(of: position.anchor), document.offset(of: position.head))
+        for line in position.folded ?? [] {
+            restoreFold(transom.LineIndex(value: line))
+        }
     }
 
     func showTop(of position: EditorPosition) {

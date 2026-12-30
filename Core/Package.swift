@@ -8,11 +8,13 @@ let package = Package(
     name: "Core",
     platforms: [.macOS(.v26), .iOS(.v26)],
     products: [.library(name: "TransomCore", targets: ["TransomCore"])],
-    dependencies: [.package(path: "../Grammars")],
+    dependencies: [.package(path: "../Grammars"), .package(path: "../RE2")],
     targets: [
         .target(
             name: "TransomCore",
-            dependencies: [.product(name: "Grammars", package: "Grammars")],
+            dependencies: [
+                .product(name: "Grammars", package: "Grammars"), .product(name: "RE2", package: "RE2"),
+            ],
             path: ".",
             exclude: ["CMakeLists.txt", "cmake", "tests", "SwiftTests"],
             sources: ["src"],
