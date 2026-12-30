@@ -66,6 +66,7 @@ final class EditorView: NSView {
 
     @objc private func didScroll() {
         guard !isAdjusting else { return }
+        canvas.oldLines?.close()
         draw(from: scrollView.contentView.bounds.origin)
         onMove?()
     }
@@ -73,6 +74,7 @@ final class EditorView: NSView {
     /// Lays out again after a change, keeping the same text at the top.
     func refresh(revealing offset: transom.ByteOffset? = nil, isFarAway: Bool = false) {
         isStale = false
+        canvas.closeOldLinesIfStale()
         let surface = canvas.surface
         surface.size = canvas.bounds.size
         surface.rulerColumn = canvas.file.rulerColumn(orElse: surface.display.rulerColumn)
@@ -130,6 +132,7 @@ final class EditorView: NSView {
             isAdjusting = false
         }
         canvas.file.parseIfNeeded()
+        canvas.file.compareIfNeeded()
         canvas.file.want(surface.firstMissingLine)
         finding.startIfNeeded()
     }

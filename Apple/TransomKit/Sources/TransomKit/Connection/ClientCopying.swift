@@ -32,15 +32,24 @@ extension RunnerClient {
     public nonisolated func readFile(
         _ path: String, from offset: Int, length: Int, revision: String
     ) async throws -> Data {
-        let answer: JSONValue = try await request("files/read", JSONValue.object([
+        try await readPiece(of: path, from: offset, length: length, revision: revision).data
+    }
+
+    /// The same, of whatever the file is now when no revision is given.
+    public nonisolated func readPiece(
+        of path: String, from offset: Int, length: Int, revision: String? = nil
+    ) async throws -> FilePiece {
+        var asked: [String: JSONValue] = [
             "path": .string(path), "offset": .integer(Int64(offset)), "length": .integer(Int64(length)),
-            "revision": .string(revision),
-        ]))
+        ]
+        asked["revision"] = revision.map { .string($0) }
+        let answer: JSONValue = try await request("files/read", JSONValue.object(asked))
         guard case let .object(members) = answer, case let .string(text) = members["data"],
+              case let .integer(size) = members["size"], case let .string(revision) = members["revision"],
               let data = Data(base64Encoded: text) else {
             throw MalformedMessage()
         }
-        return data
+        return FilePiece(data: data, size: Int(size), revision: revision)
     }
 
     /// Sends the next piece of a file. One at 0 starts it over.

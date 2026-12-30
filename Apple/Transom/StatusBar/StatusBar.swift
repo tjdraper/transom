@@ -12,7 +12,7 @@ final class StatusBar: NSView {
     private enum Item: Int, CaseIterable {
         case connection, unsaved, trouble
         case linting, indexing, problems
-        case position, language, indentation, encoding, lineEndings, runner
+        case picture, position, language, indentation, encoding, lineEndings, runner
 
         var isOnLeft: Bool {
             rawValue <= Self.trouble.rawValue
@@ -134,6 +134,7 @@ final class StatusBar: NSView {
 
     private func showFile() {
         set(.trouble, trouble, symbol: "exclamationmark.triangle")
+        set(.picture, picture)
         loading.show(file)
         guard let file, file.isReady, let textView = tab?.editor?.canvas.textView else {
             for item in [Item.position, .language, .indentation, .encoding, .lineEndings] {
@@ -156,6 +157,15 @@ final class StatusBar: NSView {
         let encoding = file.status.state.encoding
         set(.encoding, EncodingName(rawValue: encoding)?.title ?? encoding)
         set(.lineEndings, LineEndingName(document.lineEnding()).title)
+    }
+
+    /// An image's size in pixels and bytes, and how far it's zoomed.
+    private var picture: String? {
+        guard let shown = file?.picture?.shown, let view = tab?.pictureView else {
+            return nil
+        }
+        let size = "\(Int(shown.size.width)) × \(Int(shown.size.height))"
+        return "\(size), \(LargeFiles.text(for: shown.bytes)), \(view.percent)%"
     }
 
     private var trouble: String? {
@@ -191,6 +201,7 @@ final class StatusBar: NSView {
         case .indentation: pop(MainMenu.menu(of: .indentation), from: button)
         case .lineEndings: pop(MainMenu.menu(of: .lineEndings), from: button)
         case .encoding: pop(encodingMenu(), from: button)
+        case .picture: pop(MainMenu.menu(of: .picture), from: button)
         case .language: pop(MainMenu.menu(of: .language), from: button)
         case .trouble, .linting, .indexing, .problems: break
         }

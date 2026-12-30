@@ -3,6 +3,8 @@
 #include "TransomCore/Characters.h"
 #include "TransomCore/DocumentView.h"
 
+#include "Comparing/LineChanges.h"
+#include "Comparing/LineComparison.h"
 #include "Finding/MatchList.h"
 #include "Highlighting/Highlighter.h"
 #include "Languages/LanguageTable.h"
@@ -39,7 +41,7 @@ std::string Document::withLineEndings(std::string_view text, LineEnding ending) 
     return result;
 }
 
-Document::Document() = default;
+Document::Document() : lineChanges_(std::make_unique<LineChanges>()) {}
 Document::~Document() = default;
 
 Document* Document::create() {
@@ -54,6 +56,7 @@ void Document::showText(const Rope& text) {
     text_ = text;
     language_ = {};
     highlighter_.reset();
+    lineChanges_->stop();
     undo_.clear();
     redo_.clear();
     pendingChanges_.clear();
@@ -386,6 +389,7 @@ void Document::applyChange(ByteRange removed, const Rope& inserted, const Docume
                              .endsAtLineEnd = isAtLineEnd(removed.end)};
     text_ = before.replacing(removed, inserted);
     highlightChange(before, removed, inserted.byteCount());
+    lineChanges_->textChanged(before, text_, lines);
     for (DocumentView* view : views_) {
         view->linesChanged(lines, edit);
         view->matches_->textChanged(removed, inserted.byteCount());
@@ -437,10 +441,60 @@ void Document::editKeepingLines(ByteRange removed, const Rope& inserted) {
 }
 
 void Document::settleViews() {
+    lineChanges_->settle(text_);
     for (DocumentView* view : views_) {
         view->settleSelections();
         view->matches_->settle(text_);
     }
+}
+
+void Document::compareWith(const Rope& before) {
+    lineChanges_->compareWith(before);
+}
+
+void Document::stopComparing() {
+    lineChanges_->stop();
+}
+
+bool Document::isComparing() const {
+    return lineChanges_->isComparing();
+}
+
+Rope Document::comparedText() const {
+    return lineChanges_->before();
+}
+
+bool Document::needsCompareJob() const {
+    return lineChanges_->needsJob();
+}
+
+CompareJob* Document::startCompareJob() {
+    return lineChanges_->startJob(text_);
+}
+
+void Document::finishCompareJob(CompareJob* job) {
+    lineChanges_->finishJob(*job, text_);
+}
+
+std::int64_t Document::lineChangeCount() const {
+    return lineChanges_->count();
+}
+
+LineChange Document::lineChange(std::int64_t index) const {
+    return lineChanges_->at(index);
+}
+
+std::int64_t Document::firstLineChangeReaching(LineIndex line) const {
+    return lineChanges_->firstReaching(line);
+}
+
+ByteRange Document::bytesOf(const LineChange& change) const {
+    return transom::bytesOf(text_, change.lines);
+}
+
+Rope Document::textBefore(const LineChange& change) const {
+    const Rope before = comparedText();
+    return before.slice(transom::bytesOf(before, change.before));
 }
 
 TextChange Document::pendingChange(std::int32_t index) const {

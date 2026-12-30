@@ -70,7 +70,7 @@ final class LoadingProgress: StoppableProgress {
 
     /// Shows nothing for a file that's open, or that's about to be.
     func show(_ file: OpenFile?) {
-        guard let file, !file.isReady, file.refusal == nil, file.isSlow else {
+        guard let file, !file.isReady, file.refusal == nil, file.picture == nil, file.isSlow else {
             hide()
             return
         }

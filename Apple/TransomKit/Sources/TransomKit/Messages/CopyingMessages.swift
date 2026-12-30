@@ -140,3 +140,10 @@ public struct AddingUndo: Codable, Equatable, Sendable {
         self.permanently = permanently ? true : nil
     }
 }
+
+/// Part of a file's bytes, with the size of all of it.
+public struct FilePiece: Equatable, Sendable {
+    public let data: Data
+    public let size: Int
+    public let revision: String
+}

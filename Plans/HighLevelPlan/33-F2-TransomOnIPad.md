@@ -10,6 +10,7 @@ References like §3 point to [00-Info.md](00-Info.md).
 - **The pointer** works as on the Mac, ⌘-click included.
 - **Breadcrumbs** as on the Mac, in a wide window.
 - **Finding, folding, and how files look,** as in C7. The folding arrows always show, since a finger can't point at the gutter first.
+- **Git marks and images,** as in C8. A binary file that isn't an image is offered to other apps from the share sheet, as a copy.
 - **Dragging files in and out,** as in C6, to and from the Files app and others beside it. On iPhone, the same is in a file's menu.
 - **Several windows,** including beside another app.
 - **Coming back from the background** reconnects at once, with nothing typed lost. The app keeps unsent edits on the device (§5).

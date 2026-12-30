@@ -25,7 +25,7 @@ final class EditorPart: NSView {
         addSubview(tabBar)
         registerForDraggedTypes([.transomFileTab, .transomTreeFile])
         notice.onTryAgain = { [weak self] in
-            self?.front?.file?.openAgain()
+            self?.front?.file?.tryAgain()
         }
         showNotice()
     }
@@ -76,7 +76,7 @@ final class EditorPart: NSView {
         tabBar.isHidden = tabs.isEmpty
         tabBar.frame = NSRect(x: 0, y: 0, width: bounds.width, height: FileTabBar.height)
         notice.frame = contentFrame
-        front?.editor?.frame = contentFrame
+        front?.content?.frame = contentFrame
         dropMark.frame = dropMark.edge?.half(of: contentFrame) ?? contentFrame
     }
 
@@ -145,7 +145,7 @@ final class EditorPart: NSView {
         tabs.remove(at: index)
         tab.part = nil
         if front === tab {
-            tab.editor?.removeFromSuperview()
+            tab.content?.removeFromSuperview()
             front = nil
             if !tabs.isEmpty {
                 show(tabs[min(index, tabs.count - 1)])
@@ -170,10 +170,11 @@ final class EditorPart: NSView {
     /// Brings a tab forward.
     func show(_ tab: FileTab) {
         if front !== tab {
-            let hadFocus = front?.editor.map { window?.firstResponder === $0.canvas } ?? false
-            front?.editor?.removeFromSuperview()
+            let hadFocus = front?.keyView.map { window?.firstResponder === $0 } ?? false
+            front?.content?.removeFromSuperview()
             front = tab
             tab.open()
+            tab.file?.picture?.load()
             if hadFocus {
                 tab.focus()
             }
@@ -181,10 +182,10 @@ final class EditorPart: NSView {
             breadcrumbs.update()
             area?.frontChanged(in: self)
         }
-        if let editor = tab.editor, editor.superview !== self {
-            editor.frame = contentFrame
-            addSubview(editor, positioned: .above, relativeTo: notice)
-            editor.refresh()
+        if let content = tab.content, content.superview !== self {
+            content.frame = contentFrame
+            addSubview(content, positioned: .above, relativeTo: notice)
+            tab.editor?.refresh()
         }
         showNotice()
     }
@@ -224,6 +225,10 @@ final class EditorPart: NSView {
     private func showNotice() {
         guard let front else {
             notice.show(String(localized: "No file is open."), canTryAgain: false)
+            return
+        }
+        if let picture = front.file?.picture, front.content == nil {
+            notice.show(picture, of: front)
             return
         }
         // Once there's text to show, the status bar says what's wrong.
@@ -345,48 +350,6 @@ private final class EditorDropMark: NSView {
 
     override func hitTest(_: NSPoint) -> NSView? {
         nil
-    }
-}
-
-/// What a part says when it has no text to show.
-private final class EditorNotice: NSView {
-    var onTryAgain: (() -> Void)?
-    private let message = NSTextField(wrappingLabelWithString: "")
-    private let tryAgain = NSButton(title: String(localized: "Try Again"), target: nil, action: nil)
-
-    init() {
-        super.init(frame: .zero)
-        message.alignment = .center
-        message.textColor = .secondaryLabelColor
-        message.font = .preferredFont(forTextStyle: .title3)
-        tryAgain.target = self
-        tryAgain.action = #selector(tryAgainClicked)
-        let stack = NSStackView(views: [message, tryAgain])
-        stack.orientation = .vertical
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(stack)
-        let width = stack.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -40)
-        // A part can be made before it has any width.
-        width.priority = .defaultHigh
-        NSLayoutConstraint.activate([
-            stack.centerXAnchor.constraint(equalTo: centerXAnchor),
-            stack.centerYAnchor.constraint(equalTo: centerYAnchor),
-            width,
-        ])
-    }
-
-    @available(*, unavailable)
-    required init?(coder _: NSCoder) {
-        fatalError("Not used from a nib")
-    }
-
-    func show(_ text: String, canTryAgain: Bool) {
-        message.stringValue = text
-        tryAgain.isHidden = !canTryAgain
-    }
-
-    @objc private func tryAgainClicked() {
-        onTryAgain?()
     }
 }
 #endif

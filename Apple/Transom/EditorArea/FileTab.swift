@@ -11,6 +11,8 @@ final class FileTab {
     weak var part: EditorPart?
     private(set) var file: OpenFile?
     private(set) var editor: EditorView?
+    /// For a file that's an image.
+    private(set) var pictureView: PictureView?
     var isPinned: Bool
 
     // A tab opens its file the first time it's looked at, so a window that comes back with many is quick.
@@ -46,6 +48,16 @@ final class FileTab {
         file?.isUnsaved ?? project.unsaved.contains { $0.path.utf8.elementsEqual(waitingPath.utf8) }
     }
 
+    /// What it shows, once there's something to.
+    var content: NSView? {
+        editor ?? pictureView
+    }
+
+    /// What takes the keyboard.
+    var keyView: NSView? {
+        editor?.canvas ?? pictureView
+    }
+
     var window: NSWindow? {
         part?.window
     }
@@ -69,14 +81,17 @@ final class FileTab {
         self.file = file
         if file.hasText {
             makeEditor()
+        } else {
+            showPicture()
         }
     }
 
     func close() {
         waitingPosition = position
         waitingPath = path
-        editor?.removeFromSuperview()
+        content?.removeFromSuperview()
         editor = nil
+        pictureView = nil
         file?.leave(self)
         file = nil
     }
@@ -101,6 +116,16 @@ final class FileTab {
         if file == nil, let moved = waitingPath.moved(from: source, to: destination) {
             waitingPath = moved
             part?.tabChanged(self)
+        } else if let file, !file.hasText, file.refusal != nil || file.picture != nil,
+                  let moved = path.moved(from: source, to: destination) {
+            // The runner isn't following it, so nothing else says so.
+            close()
+            waitingPath = moved
+            if let part, part.front === self {
+                open()
+                part.show(self)
+            }
+            part?.tabChanged(self)
         }
     }
 
@@ -115,7 +140,15 @@ final class FileTab {
         part?.cursorMoved(in: self)
     }
 
+    /// Shows what changed while nobody was looking.
+    func cameBack() {
+        editor?.refreshIfStale()
+        // Nothing says when a file that isn't text changes, so it's looked at each time.
+        file?.picture?.load()
+    }
+
     func statusChanged() {
+        showPicture()
         part?.tabChanged(self)
     }
 
@@ -158,12 +191,44 @@ final class FileTab {
         restorePosition()
     }
 
+    // MARK: An image
+
+    private func showPicture() {
+        guard editor == nil, let shown = file?.picture?.shown else {
+            return
+        }
+        if let pictureView {
+            pictureView.show(shown)
+            return
+        }
+        guard part?.front === self else {
+            return
+        }
+        let view = PictureView(shown)
+        pictureView = view
+        view.onFocus = { [weak self] in
+            self?.part?.becomeActive()
+        }
+        view.onZoom = { [weak self] in
+            guard let self else {
+                return
+            }
+            part?.cursorMoved(in: self)
+        }
+        part?.show(self)
+        if wantsFocus {
+            focus()
+        }
+    }
+
     // MARK: The editor
 
     private func makeEditor() {
         guard let file else {
             return
         }
+        pictureView?.removeFromSuperview()
+        pictureView = nil
         let editor = EditorView(file: file)
         self.editor = editor
         editor.onMove = { [weak self] in
@@ -185,12 +250,12 @@ final class FileTab {
 
     /// Gives its editor the keyboard, once there is one.
     func focus() {
-        guard let editor, let window else {
+        guard let keyView, let window else {
             wantsFocus = true
             return
         }
         wantsFocus = false
-        window.makeFirstResponder(editor.canvas)
+        window.makeFirstResponder(keyView)
     }
 }
 #endif

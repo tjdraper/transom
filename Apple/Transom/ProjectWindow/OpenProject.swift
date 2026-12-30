@@ -44,6 +44,9 @@ final class OpenProject {
                 failure = nil
                 isComingBack = false
                 folders.connected()
+                for file in runner.files.all where file.path.isInside(project.path) {
+                    file.askAgain()
+                }
             } catch let refusal as RunnerError {
                 failure = refusal
                 if refusal.code == .notFound, isComingBack {

@@ -96,6 +96,11 @@ final class FakeRunner: Sendable {
         contents.withLock { $0.connection }?.close()
     }
 
+    /// Says something nobody asked for just then.
+    func tell(_ method: String, _ params: JSONValue) throws {
+        try contents.withLock { $0.connection }?.give(Envelope(method: method, params: params))
+    }
+
     func refuseToSave() {
         contents.withLock { $0.refusesToSave = true }
     }

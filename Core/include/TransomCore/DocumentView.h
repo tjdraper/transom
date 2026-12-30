@@ -1,5 +1,6 @@
 #pragma once
 
+#include "TransomCore/Comparing.h"
 #include "TransomCore/Document.h"
 #include "TransomCore/FoldedLines.h"
 #include "TransomCore/LineTable.h"
@@ -242,6 +243,16 @@ public:
     // Every one, as one undo step. Returns how many there were.
     std::int64_t replaceMatches(const std::string& replacement);
 
+    // The document's changes to its lines that have a cursor, or part of a selection, by index.
+    [[nodiscard]] std::vector<std::int64_t> lineChangesAtCursors() const;
+    // Goes to the next change, or the one before, starting over at the end.
+    SearchStep goToLineChange(bool isBackward);
+    // Makes a change's lines what they were. False when it's no longer one of the document's, and then nothing is
+    // done.
+    bool putBack(const LineChange& change);
+    // The same for all of those at the cursors, as one undo step. False when there are none.
+    bool putBackAtCursors();
+
     // The document's last step, whichever view it was made in.
     void undo() { document_->undo(*this); }
     void redo() { document_->redo(*this); }
@@ -331,6 +342,7 @@ private:
     [[nodiscard]] std::optional<Fold> foldAround(LineIndex line) const;
     // Out of the lines that are folded, the way it was going.
     [[nodiscard]] ByteOffset pastFolded(ByteOffset offset, bool isForward) const;
+    void putBack(const std::vector<std::int64_t>& indexes);
     SearchStep selectMatch(std::int64_t index, bool isStartingOver);
     [[nodiscard]] std::string replacementFor(ByteRange match, const std::string& with) const;
 

@@ -4,6 +4,8 @@ public enum RunnerEvent: Equatable, Sendable {
     case projects([Project])
     case foldersChanged([String])
     case editorConfigChanged(projectID: String)
+    /// The last commit of a repository in the project may be a different one.
+    case lastCommitChanged(projectID: String)
     case unsaved(UnsavedDocuments)
     /// Whether this computer's disk takes the edits the runner hasn't answered.
     case keepingEdits(Bool)

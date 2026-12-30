@@ -46,6 +46,7 @@ final class EditorSurface {
     private let matches = MatchMarks()
     private let selections = SelectionMarks()
     let folds = FoldMarks()
+    let changes = ChangeMarks()
 
     init(document: transom.Document, textView: transom.DocumentView, font: EditorFont) {
         self.document = document
@@ -58,11 +59,13 @@ final class EditorSurface {
         }
         root.addSublayer(gutter)
         gutter.masksToBounds = true
-        for layer in [backdrop.gutterLayer, gutterNumbers, folds.gutterLayer] {
+        for layer in [backdrop.gutterLayer, gutterNumbers, folds.gutterLayer, changes.layer] {
             gutter.addSublayer(layer)
         }
     }
 
+    /// Where the arrows' part of the gutter ends, and the marks for changes start.
+    var foldsRight: CGFloat { gutterWidth - ChangeMarks.gutterWidth }
     var textLeft: CGFloat { gutterWidth + 6 }
     var contentHeight: CGFloat { CGFloat(textView.rowCount()) * font.rowHeight }
     /// Wrapped lines leave nothing to scroll to.
@@ -75,6 +78,7 @@ final class EditorSurface {
         }
         let digits = display[.lineNumbers] ? CGFloat(max(String(document.lines()).count, 3)) : 0
         gutterWidth = digits * font.cellWidth + (display[.lineNumbers] ? 12 : 0) + FoldMarks.gutterWidth
+            + ChangeMarks.gutterWidth
         var metrics = transom.LayoutMetrics()
         metrics.cellWidth = font.cellWidth
         metrics.wideWidth = font.wideWidth
@@ -120,6 +124,7 @@ final class EditorSurface {
         layoutGutter()
         backdrop.show(on: self)
         folds.show(on: self)
+        changes.show(on: self)
         matches.show(on: self)
         selections.show(on: self)
         return topRow
@@ -190,7 +195,7 @@ final class EditorSurface {
                 let color = isCurrent ? theme.text : theme.gray
                 layer.show(font.shaped("\(line.value + 1)", color: color), font: font, scale: scale)
             }
-            number.place(x: gutterWidth - FoldMarks.gutterWidth + 4 - number.bounds.width, rowTop: fragment.rowTop)
+            number.place(x: foldsRight - FoldMarks.gutterWidth + 4 - number.bounds.width, rowTop: fragment.rowTop)
         }
         gutterPool.removeUnused()
     }

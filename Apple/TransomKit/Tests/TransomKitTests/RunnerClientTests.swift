@@ -296,6 +296,41 @@ struct RunnerClientTests {
         try FileManager.default.removeItem(at: folder)
     }
 
+    @Test func aNewCommitIsPassedOn() async throws {
+        // Arrange. The notification is the one every client's tests share.
+        let shared = try SharedFixtures.exchange("20-the-last-commits-text").steps.compactMap(\.runner)
+        let messages = try shared.map { try Envelope(body: JSONEncoder().encode($0)) }
+        let changed = try #require(messages.first { $0.method == "git/changed" })
+        let runner = FakeRunner(text: "#")
+        let client = await client(of: runner)
+        _ = try await openScreen(client)
+
+        // Act
+        try runner.tell("git/changed", changed.params ?? .null)
+
+        // Assert
+        for await event in client.events {
+            if case let .lastCommitChanged(projectID) = event {
+                #expect(projectID == "p_1")
+                break
+            }
+        }
+        await client.stop()
+    }
+
+    @Test func theLastCommitsTextIsRead() throws {
+        // Arrange
+        let answers = try SharedFixtures.exchange("20-the-last-commits-text").steps.compactMap(\.runner)
+            .map { try Envelope(body: JSONEncoder().encode($0)) }
+
+        // Act
+        let texts = answers.compactMap { try? $0.result?.decode(as: CommittedText.self) }
+
+        // Assert
+        #expect(texts.first?.text == "one\ntwo\nthree\n" && texts.last?.text == "one\n")
+        #expect(texts.dropFirst().dropLast().allSatisfy { $0.text == nil && $0.state != "committed" })
+    }
+
     @Test func itWaitsLongerEachTime() {
         let policy = RetryPolicy.doubling(from: .seconds(1), upTo: .seconds(300))
         let delays = (1 ... 10).map { policy.delay(afterFailures: $0) }

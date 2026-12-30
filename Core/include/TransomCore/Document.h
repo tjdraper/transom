@@ -1,5 +1,6 @@
 #pragma once
 
+#include "TransomCore/Comparing.h"
 #include "TransomCore/FoldedLines.h"
 #include "TransomCore/Language.h"
 #include "TransomCore/ParseJob.h"
@@ -21,6 +22,7 @@ namespace transom {
 class Document;
 class DocumentView;
 class Highlighter;
+class LineChanges;
 } // namespace transom
 
 // Swift only finds these outside a namespace.
@@ -147,6 +149,24 @@ public:
     // The last line hidden by folding what starts on this one.
     [[nodiscard]] std::optional<LineIndex> foldEnd(LineIndex line) const;
 
+    // The lines that differ from another text, such as the last commit's, kept as this one changes. When comparing
+    // takes too long to do between two frames, there's a job to run on another thread and hand back, and until then
+    // the changes there were stay with their text. Call it once all of the text is here.
+    void compareWith(const Rope& before);
+    void stopComparing();
+    [[nodiscard]] bool isComparing() const;
+    [[nodiscard]] Rope comparedText() const;
+    [[nodiscard]] bool needsCompareJob() const;
+    CompareJob* startCompareJob() TRANSOM_RETURNS_RETAINED;
+    void finishCompareJob(CompareJob* job);
+    [[nodiscard]] std::int64_t lineChangeCount() const;
+    [[nodiscard]] LineChange lineChange(std::int64_t index) const;
+    // The first one that ends after a line, or that removed what was in front of it, or `lineChangeCount`.
+    [[nodiscard]] std::int64_t firstLineChangeReaching(LineIndex line) const;
+    // The lines of a change as they are now, and as they were, with their newlines.
+    [[nodiscard]] ByteRange bytesOf(const LineChange& change) const;
+    [[nodiscard]] Rope textBefore(const LineChange& change) const;
+
     // The language of the character at `offset`, which can be another one inside the file's own.
     [[nodiscard]] Language languageAt(ByteOffset offset);
     // The bracket that belongs with the one at `offset`.
@@ -251,6 +271,7 @@ private:
     Language language_;
     // Nothing for plain text, or a file that's too large.
     std::unique_ptr<Highlighter> highlighter_;
+    std::unique_ptr<LineChanges> lineChanges_;
     std::vector<LoggedChange> pendingChanges_;
     std::vector<LoggedChange> arriving_;
     std::vector<Transaction> undo_;

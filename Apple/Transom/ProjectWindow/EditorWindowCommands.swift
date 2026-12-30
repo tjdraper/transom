@@ -13,7 +13,7 @@ extension EditorWindowController: NSMenuItemValidation {
 
     private static let needingATab: Set<Selector> = [
         #selector(moveTabToFileWindow(_:)), #selector(copyPath(_:)), #selector(copyRelativePath(_:)),
-        #selector(goToBreadcrumbs(_:)),
+        #selector(goToBreadcrumbs(_:)), #selector(openElsewhere(_:)),
     ]
 
     /// The tab a command is about: the one whose own menu it's in, or the one in front.
@@ -34,6 +34,9 @@ extension EditorWindowController: NSMenuItemValidation {
         }
         item.state = isChosen(action, item.representedObject as? String) ? .on : .off
         let tab = tab(for: item)
+        if Self.zooming.contains(action) {
+            return tab?.pictureView != nil
+        }
         if Self.needingAReadyFile.contains(action) {
             return file?.isReady == true
         }

@@ -335,7 +335,10 @@ extension FileCopier {
     }
 
     private func leaveOut(_ node: CopyNode, _ error: any Error) {
-        missing.insert(node.source)
+        // A listing can name a link the same as a folder, whose own contents are still to be copied.
+        if node.relative.isEmpty || node.details.kind == "folder" {
+            missing.insert(node.source)
+        }
         isLost = isLost || error is NotConnected
         if !(error is Skipped), !Task.isCancelled {
             fail(node.shown(in: tops.map(\.request)), error)

@@ -7,7 +7,7 @@ Transom is organized by what people do with it, such as opening a project or sea
 | Folder | What it is | Reached by |
 | --- | --- | --- |
 | `Runner/` | The `transom` binary, in Go: the runner, and the command that talks to it | Every client, only through the protocol |
-| `Core/` | The text editor's logic in C++20: text, undo, selections, editing, layout, highlighting, folding, finding, indentation, and EditorConfig. It draws nothing | Both apps, directly |
+| `Core/` | The text editor's logic in C++20: text, undo, selections, editing, layout, highlighting, folding, finding, comparing, indentation, and EditorConfig. It draws nothing | Both apps, directly |
 | `Apple/` | The app for Mac, iPad, and iPhone, and `TransomKit`, the protocol's client in Swift | |
 | `Linux/` | The app for Linux, in C++20 and Qt 6 Quick, with the protocol's client in `src/Protocol/` | |
 | `Protocol/` | The spec, and the fixtures every client tests against | All three clients' tests |
@@ -73,6 +73,17 @@ What's typed passes through these, and what other programs and devices change co
 2. **`SearchJob`** looks through a whole text. The app runs it on another thread, and hands it back.
 3. **`MatchList`** has what was found in one `DocumentView`, and keeps it with the text. Plain text that's typed is looked at again there and then, and anything more waits for another job.
 4. **`EditorFinding`,** in the Mac app, runs the jobs, and does what was asked for once there's an answer.
+
+## Changes since the last commit
+
+1. **The runner** gives the file's text in the last commit, and says when that may be a different one. It never runs anything of the repository's to do so.
+2. **`LastCommit`,** in the app, asks for it once all of a file is here, and hands it to the core.
+3. **`LineChanges`** has the lines that differ, and keeps them right as the text is edited. A `CompareJob` compares whole texts on another thread.
+4. **`ChangeMarks`** draws them in the gutter, and `OldLinesPopover` shows what was there.
+
+## Files that aren't text
+
+The runner refuses to open one as a document. `Picture` then reads its bytes, and `PictureView` shows them if they're an image. `OpeningElsewhere` decides whether another app may open anything else.
 
 ## Settings
 

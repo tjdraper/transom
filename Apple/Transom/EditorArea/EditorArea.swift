@@ -299,7 +299,7 @@ extension EditorArea {
 
     func refreshEditors() {
         for part in parts {
-            part.front?.editor?.refreshIfStale()
+            part.front?.cameBack()
         }
     }
 

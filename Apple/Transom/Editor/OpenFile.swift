@@ -27,9 +27,12 @@ final class OpenFile {
     private(set) var isSlow = false
     /// Why it isn't open, if the runner or this Mac refused it.
     var refusal: OpeningRefusal?
+    /// What it is instead, when it isn't text.
+    var picture: Picture?
 
     private(set) var link: DocumentLink?
     private let parsing: BackgroundParsing
+    private let lastCommit: LastCommit
     // What its language was set to by hand, which its name then has no say in.
     private var chosenLanguage: transom.Language?
     private var editorConfig = transom.EditorConfigSettings()
@@ -48,6 +51,7 @@ final class OpenFile {
         status = DocumentStatus(path: path)
         document = transom.Document.create()
         parsing = BackgroundParsing(of: document)
+        lastCommit = LastCommit(of: document)
         let most = LargeFiles.most(withOpen: runner.files.size)
         let largest = isAsked ? most : min(most, LargeFiles.askedOver)
         following = Task { [weak self, client = runner.client] in
@@ -234,6 +238,7 @@ final class OpenFile {
 
     private func close() {
         runner.files.closed(self)
+        picture?.close()
         following?.cancel()
         if let link {
             Task { [client = runner.client] in await client.close(link) }
@@ -280,7 +285,7 @@ final class OpenFile {
                 takeRefusal()
             }
             if isMoved {
-                readEditorConfig()
+                askAgain()
             }
             if isRenamed, isReady, chosenLanguage == nil {
                 highlight()
@@ -307,6 +312,31 @@ final class OpenFile {
 
 }
 
+// MARK: - The last commit
+
+extension OpenFile {
+    /// Marks what's changed since the last commit, once all of the text is here.
+    func readLastCommit() {
+        if isReady {
+            lastCommit.read(path, from: runner.client) { [weak self] in
+                self?.showText()
+            }
+        }
+    }
+
+    func compareIfNeeded() {
+        lastCommit.compareIfNeeded { [weak self] in
+            self?.showText()
+        }
+    }
+
+    /// Asks for all that the runner only goes on telling to a connection that asked.
+    func askAgain() {
+        readEditorConfig()
+        readLastCommit()
+    }
+}
+
 // MARK: - What arrives
 
 extension OpenFile {
@@ -317,6 +347,7 @@ extension OpenFile {
                 for tab in tabs {
                     tab.keepPosition()
                 }
+                lastCommit.stop()
                 document.showText(text.rope)
                 hasText = true
                 isReady = false
@@ -331,6 +362,7 @@ extension OpenFile {
                 highlight()
                 isReady = true
                 applyEditorConfig()
+                readLastCommit()
                 let milliseconds = Int((ContinuousClock.now - started) / .milliseconds(1))
                 Self.logger.info("opened a file in \(milliseconds, privacy: .public) ms")
                 for tab in tabs {

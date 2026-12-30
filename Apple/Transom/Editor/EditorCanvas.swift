@@ -11,6 +11,7 @@ final class EditorCanvas: NSView {
     let surface: EditorSurface
     weak var editor: EditorView?
     let selecting = MouseSelection()
+    var oldLines: OldLinesPopover?
     private var isPointerHidden = false
 
     // Code isn't prose, so the system corrects, completes, and restyles none of it.
@@ -156,6 +157,7 @@ final class EditorCanvas: NSView {
     private func pointAtGutter(_ isPointedAt: Bool) {
         if surface.folds.isPointedAt != isPointedAt {
             surface.folds.isPointedAt = isPointedAt
+            surface.changes.isPointedAt = isPointedAt
             editor?.refresh()
         }
     }

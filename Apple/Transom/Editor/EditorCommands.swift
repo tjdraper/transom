@@ -19,6 +19,9 @@ extension EditorCanvas: NSMenuItemValidation {
         guard let action = item.action else {
             return true
         }
+        if let isPossible = canChangeBack(action) {
+            return isPossible
+        }
         switch action {
         case #selector(toggleColumnSelection(_:)):
             item.state = textView.selectsColumns() ? .on : .off

@@ -139,6 +139,7 @@ int main(int count, char** values) {
         testAnEmptyText();
         testComparing();
         testArriving();
+        testLineChanges();
         testDocuments();
         testEditing();
         testEditorConfig();

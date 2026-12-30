@@ -71,6 +71,14 @@ struct OpeningRefusal: Equatable {
 
 /// Opening a file that may be large, or can't be opened.
 extension OpenFile {
+    func tryAgain() {
+        if let picture {
+            picture.load()
+        } else {
+            openAgain()
+        }
+    }
+
     func openAgain() {
         if let link {
             started = .now
@@ -99,10 +107,23 @@ extension OpenFile {
         }
     }
 
+    private func showPicture() {
+        if picture == nil {
+            picture = Picture(path: path, on: runner) { [weak self] in
+                self?.tellTabs()
+            }
+        }
+        picture?.load()
+    }
+
     /// Asks, or says why it can't be opened.
     func takeRefusal() {
         guard !hasText, let error = status.refusal else {
             refusal = nil
+            return
+        }
+        if error.code == .notText {
+            showPicture()
             return
         }
         let most = LargeFiles.most(withOpen: runner.files.size)

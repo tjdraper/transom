@@ -59,6 +59,22 @@ int main(int count, char** values) {
         print("open, the first time", {milliseconds(open)});
         print("open", {milliseconds(open)});
 
+        std::string before;
+        for (std::int64_t line = 0; line < document->lines(); ++line) {
+            before += line % 50 == 0 ? "changed" : "";
+            before += document->text().string({.start = document->startOf({line}), .end = document->endOf({line})});
+            before += '\n';
+        }
+        document->compareWith(Rope::fromText(before));
+        print("comparing", {milliseconds([&] {
+                  while (document->needsCompareJob()) {
+                      CompareJob* job = document->startCompareJob();
+                      job->run();
+                      document->finishCompareJob(job);
+                      transomReleaseCompareJob(job);
+                  }
+              })});
+
         jobs = 0;
         std::vector<double> keys;
         const std::string typed = "$name = strlen(\"x\"); /* a */ <b> ";

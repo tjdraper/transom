@@ -35,7 +35,7 @@ final class FoldMarks {
         let pillPath = CGMutablePath()
         let dotPath = CGMutablePath()
         placeholders.removeAll(keepingCapacity: true)
-        let x = surface.gutterWidth - 11
+        let x = surface.foldsRight - 9
         for fragment in surface.placed {
             let middle = fragment.rowTop + surface.font.rowHeight / 2
             if fragment.info.startsLine, fragment.info.isFolded {
@@ -80,7 +80,7 @@ final class FoldMarks {
         if let placeholder = placeholders.first(where: { $0.rect.insetBy(dx: -2, dy: -4).contains(point) }) {
             return placeholder.line
         }
-        guard point.x < surface.gutterWidth, point.x > surface.gutterWidth - Self.gutterWidth + 5,
+        guard point.x < surface.foldsRight, point.x > surface.foldsRight - Self.gutterWidth + 5,
               let row = surface.fragment(inRowAt: point), row.info.startsLine,
               row.info.isFolded || row.info.canFold else {
             return nil

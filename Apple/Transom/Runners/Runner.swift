@@ -97,25 +97,28 @@ final class Runner: Identifiable {
                 project.folders.changed(paths)
             }
         case let .editorConfigChanged(projectID):
-            readEditorConfigs(inProject: projectID)
+            files(inProject: projectID).forEach { $0.readEditorConfig() }
+        case let .lastCommitChanged(projectID):
+            files(inProject: projectID).forEach { $0.readLastCommit() }
         case let .unsaved(unsaved):
             for project in openProjects where project.project.id == unsaved.projectID {
                 project.unsaved = unsaved.documents
             }
         case let .keepingEdits(isKeeping):
-            isKeepingEdits = isKeeping
-            if !isKeeping {
-                Self.logger.error("edits waiting for a runner can't be kept on disk, or some couldn't be read")
-            }
+            setKeepingEdits(isKeeping)
         }
     }
 
-    private func readEditorConfigs(inProject projectID: String) {
-        for project in openProjects where project.project.id == projectID {
-            for file in files.all where file.path.isInside(project.project.path) {
-                file.readEditorConfig()
-            }
+    private func setKeepingEdits(_ isKeeping: Bool) {
+        isKeepingEdits = isKeeping
+        if !isKeeping {
+            Self.logger.error("edits waiting for a runner can't be kept on disk, or some couldn't be read")
         }
+    }
+
+    private func files(inProject projectID: String) -> [OpenFile] {
+        let folders = openProjects.filter { $0.project.id == projectID }.map(\.project.path)
+        return files.all.filter { file in folders.contains { file.path.isInside($0) } }
     }
 
     private func changed(to state: ConnectionState) async {
@@ -129,8 +132,9 @@ final class Runner: Identifiable {
         for project in open {
             project.connected()
         }
-        for file in files.all {
-            file.readEditorConfig()
+        // Those in a project ask once the runner has opened it, and hears of their changes only then.
+        for file in files.all where !open.contains(where: { file.path.isInside($0.project.path) }) {
+            file.askAgain()
         }
         do {
             let list: ProjectList = try await client.request("projects/list", Nothing())

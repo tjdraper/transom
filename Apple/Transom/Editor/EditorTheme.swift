@@ -19,6 +19,9 @@ struct EditorTheme: Equatable {
     var match: CGColor { hex(0xE0A53A, 0xE0A85C, alpha: isDark ? 0.3 : 0.38) }
     /// The part of the text that's searched, when it isn't all of it.
     var searched: CGColor { hex(0x3F7A6A, 0x86B5A6, alpha: 0.12) }
+    var added: CGColor { hex(0x5A7A3F, 0xA8B97F, alpha: 0.8) }
+    var modified: CGColor { hex(0xA66D1F, 0xE0A85C, alpha: 0.8) }
+    var removed: CGColor { hex(0xB05730, 0xF14746) }
     /// Stands in for text that's still to come.
     var missing: CGColor { hex(0x83827D, 0x6B6963, alpha: isDark ? 0.35 : 0.2) }
 
