@@ -115,7 +115,8 @@ func startKeeping(t *testing.T, folder string, small int64, change func(*Server)
 	}
 	server, err = NewServer(Options{
 		Runner: protocol.RunnerInfo{Name: "Desk", Version: "1.0", Platform: "linux"}, Home: "/home/sam",
-		Presence: madeUpPresence{}, Network: network, Devices: paired, Projects: kept, Folders: folders.NewLister(reached, rules), Files: files.New(reached),
+		Presence: madeUpPresence{}, Network: network, Devices: paired, Projects: kept, Folders: folders.NewLister(reached, rules),
+		Files:   files.New(files.Options{Access: reached, Log: log, DataFolder: folder, WithoutEdits: open.WithoutEdits}),
 		Commits: &lastcommit.Reader{Access: reached, User: user, Rules: rules}, Watcher: watcher, Log: log, Documents: open,
 		Names: finding.New(reached, rules, log), Texts: &textsearch.Searcher{Access: reached, Rules: rules, Documents: open},
 		EditorConfig: &editorconfig.Reader{Access: reached},

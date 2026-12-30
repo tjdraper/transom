@@ -1,6 +1,7 @@
 package files
 
 import (
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,15 +16,22 @@ import (
 // smallTrash stands in for the system's, so a test never fills a real one.
 type smallTrash struct{ refused string }
 
-func (s smallTrash) take(path string) error {
+func (s smallTrash) take(path string) (string, error) {
 	if filepath.Base(path) == s.refused {
-		return protocol.NoTrash()
+		return "", protocol.NoTrash()
 	}
-	return os.Remove(path)
+	return "", os.Remove(path)
+}
+
+func (s smallTrash) putBack(string, string) error {
+	return protocol.Failed()
 }
 
 func newFiles() *Files {
-	return &Files{access: access.New("/home/sam")}
+	return &Files{
+		access: access.New("/home/sam"), log: slog.New(slog.DiscardHandler),
+		withoutEdits: func(_ string, change func() *protocol.Error) *protocol.Error { return change() },
+	}
 }
 
 func write(t *testing.T, path, text string) {
@@ -105,9 +113,9 @@ func TestNothingThereIsEverReplaced(t *testing.T) {
 		"a file moved over a file":       files.Move(ctx, protocol.FromTo{From: in("from"), To: in("to")}),
 		"a file moved over a link":       files.Move(ctx, protocol.FromTo{From: in("from"), To: in("dangling")}),
 		"a folder moved over an empty":   files.Move(ctx, protocol.FromTo{From: in("folder"), To: in("empty")}),
-		"a file copied over a file":      files.Duplicate(ctx, protocol.FromTo{From: in("from"), To: in("to")}),
-		"a folder copied over an empty":  files.Duplicate(ctx, protocol.FromTo{From: in("folder"), To: in("empty")}),
-		"a file copied over itself":      files.Duplicate(ctx, protocol.FromTo{From: in("from"), To: in("from")}),
+		"a file copied over a file":      files.Duplicate(ctx, copying(in("from"), in("to"))),
+		"a folder copied over an empty":  files.Duplicate(ctx, copying(in("folder"), in("empty"))),
+		"a file copied over itself":      files.Duplicate(ctx, copying(in("from"), in("from"))),
 	}
 	for name, refusal := range tests {
 		t.Run(name, func(t *testing.T) { refused(t, refusal, protocol.CodeAlreadyExists, "") })
@@ -200,7 +208,7 @@ func TestDuplicateCopiesEverythingInAFolder(t *testing.T) {
 	must(t, os.Symlink("src/run.sh", in("from/link")))
 
 	// Act
-	refusal := newFiles().Duplicate(t.Context(), protocol.FromTo{From: in("from"), To: in("from copy")})
+	refusal := newFiles().Duplicate(t.Context(), copying(in("from"), in("from copy")))
 
 	// Assert
 	allowed(t, refusal)
@@ -238,7 +246,7 @@ func TestWhatCannotBeMovedIsRefused(t *testing.T) {
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
 			refused(t, newFiles().Move(t.Context(), test.asked), test.code, test.data)
-			refused(t, newFiles().Duplicate(t.Context(), test.asked), test.code, test.data)
+			refused(t, newFiles().Duplicate(t.Context(), protocol.DuplicateFile{FromTo: test.asked}), test.code, test.data)
 		})
 	}
 	expectOnly(t, folder, "from", "shut")
@@ -353,4 +361,8 @@ func TestReadRefusesWhatIsNotAFile(t *testing.T) {
 			refused(t, refusal, test.code, test.data)
 		})
 	}
+}
+
+func copying(from, to string) protocol.DuplicateFile {
+	return protocol.DuplicateFile{FromTo: protocol.FromTo{From: from, To: to}}
 }

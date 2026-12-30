@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/tjdraper/transom/Runner/internal/files"
 	"github.com/tjdraper/transom/Runner/internal/saving"
 )
 
@@ -15,7 +16,7 @@ func movedTo(path string, identity saving.Identity) (string, bool) {
 		return "", false
 	}
 	for _, entry := range entries {
-		if !entry.Type().IsRegular() || saving.IsPartial(entry.Name()) {
+		if !entry.Type().IsRegular() || files.IsPartial(entry.Name()) {
 			continue
 		}
 		moved := filepath.Join(filepath.Dir(path), entry.Name())

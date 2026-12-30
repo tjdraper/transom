@@ -270,7 +270,7 @@ func (s *Store) Resume(ctx context.Context) {
 // cleanUp deletes a file that a save had started. It needs the document's lock.
 func (s *Store) cleanUp(ctx context.Context, d *document) {
 	partial := d.image.Partial
-	if partial == "" || !saving.IsPartial(partial) {
+	if partial == "" || !files.IsPartial(partial) {
 		return
 	}
 	_, refusal := access.Read(ctx, s.access, partial, func() (bool, error) {

@@ -15,23 +15,18 @@ struct FileOperations {
     }
 
     func duplicate(_ path: String) async throws {
-        let name = path.lastPathComponent
-        let fileExtension = (name as NSString).pathExtension
-        let stem = fileExtension.isEmpty || name.hasPrefix(".") ? name : (name as NSString).deletingPathExtension
-        let suffix = stem == name ? "" : "." + fileExtension
-        let folder = path.parentPath
         // What's there can change at any time, so the runner says whether a name is taken.
-        for number in 1 ... 100 {
-            let copy = stem + (number == 1 ? " copy" : " copy \(number)") + suffix
+        for number in 1 ... CopyName.numbers {
+            let copy = CopyName.name(for: path.lastPathComponent, number: number)
             do {
-                let move = FileMove(from: path, to: folder.appendingPathComponent(copy))
-                let _: Nothing = try await client.request("files/duplicate", move)
+                let copying = FileDuplication(from: path, to: path.parentPath.appendingPathComponent(copy))
+                let _: Nothing = try await client.request("files/duplicate", copying)
                 return
             } catch let error as RunnerError where error.code == .alreadyExists {
                 continue
             }
         }
-        throw RunnerError(code: .alreadyExists, message: String(localized: "There are too many copies already."))
+        throw CopyName.allTaken
     }
 
     /// Moves or renames a file, which can be undone.

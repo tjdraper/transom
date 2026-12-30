@@ -175,6 +175,7 @@ final class ProjectWindows: NSObject {
         let entry = entries.remove(at: index)
         entry.fileWindows.forEach { $0.close() }
         entry.window?.close()
+        project.copies.stop()
         project.close()
     }
 

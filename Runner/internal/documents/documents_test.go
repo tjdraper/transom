@@ -523,7 +523,7 @@ func TestWhatASaveHadStartedIsDeletedByTheNextRunner(t *testing.T) {
 	mac := newDevice(t, desk.store, "Mac")
 	id := mac.open(path).DocumentID
 	mac.edit(id, 1, put(3, "!"))
-	partial := desk.write(".transom-LEFTOVER", "one!")
+	partial := desk.write(".transom-LEFTOVER22", "one!")
 	document := desk.store.byID[id]
 	document.mu.Lock()
 	next := document.image.draft()

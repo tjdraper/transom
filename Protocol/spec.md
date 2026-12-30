@@ -14,7 +14,7 @@ Version 1. The runner, TransomKit, the Linux app, and the `transom` command all 
 - **Paths are absolute,** and spelled as the file system spells them. Times are RFC 3339 in UTC. Keys, signatures, hashes, and a file's bytes are standard base64 with padding.
 - **IDs and revisions the runner makes are opaque.** A client only compares them. A document's `version` is the exception: it's an integer, and a later one is higher.
 - **A `result` is `{}`** unless this file says otherwise. In `params`, `true` or `false` that's left out means `false`. An `error` inside a result has the same shape as any other (§16).
-- **Order:** requests about one document are handled in the order they were sent, and everything about it arrives in the order it happened, answers included. An answer comes before the notifications its request causes on the same connection, except for search results (§12) and a refused save (§10). Nothing else is promised, so the runner can send a small answer ahead of a large one.
+- **Order:** requests about one document are handled in the order they were sent, and everything about it arrives in the order it happened, answers included. Requests with one `uploadId` are handled in order too (§8). An answer comes before the notifications its request causes on the same connection, except for search results (§12) and a refused save (§10). Nothing else is promised, so the runner can send a small answer ahead of a large one.
 
 ## 2. Framing
 
@@ -151,14 +151,63 @@ A connection watches only the projects it has opened, and the runner watches onl
 
 The folder picker for adding a project uses the same request, without `follow`.
 
-**Changing.** None of these ever replaces something that's there: they're refused with `alreadyExists`. That includes a path whose file is missing but still has unsaved edits. A rename that changes only a name's case is allowed.
+**Changing.** None of these ever replaces something that's there, unless it's told to with `replace` (below): they're refused with `alreadyExists`. That includes a path whose file is missing but still has unsaved edits. A rename that changes only a name's case is allowed.
 
-- **`files/create`,** with `path` and `kind`, `file` or `folder`, makes any folders missing above it.
+- **`files/create`,** with `path` and `kind`, `file`, `folder`, or `link`, makes any folders missing above it. A link has a `target`, which is kept exactly as it's given, wherever it leads.
 - **`files/move`,** with `from` and `to`, renames or moves. Open documents and unsaved edits follow it.
 - **`files/duplicate`,** with `from` and `to`, copies what's on disk.
 - **`files/delete`,** with `paths`, moves them to the trash. It answers with `files` in the same order, each with an `error` if it's still there. A runner with no trash refuses with `noTrash`, and the client asks the person before sending `"permanently": true`. A single file gets `noTrash` when only its disk has none. The user's home folder, and any folder it's in, get `invalidParams`. Unsaved edits to a deleted file are kept (§9).
 
 **Bytes,** for images and other files that aren't text: `files/read`, with `path`, `offset`, and `length` of at most 1 MiB, answers with `data`, the file's `size`, and its `revision`. Later requests give that `revision`, and get `outOfDate` if the file has changed since.
+
+### Copying files in and out
+
+A client copies on a connection of its own, so a large file never holds up what someone types or opens. Closing that connection is how it stops: nothing half-written is left, and what's already in place stays.
+
+**Looking.** `files/look`, with `path`, answers with what's there, and with a folder's `entries`, for a client to copy:
+
+```json
+{"kind": "folder", "revision": "r_91", "entries": [
+  {"name": "Cart.php", "kind": "file", "revision": "r_92", "size": 1204, "modifiedAt": "2026-03-01T09:30:00Z"},
+  {"name": "deploy", "kind": "file", "revision": "r_93", "size": 88, "modifiedAt": "2026-03-01T09:30:00Z", "executable": true},
+  {"name": "latest", "kind": "link", "revision": "r_94", "target": "../releases/7"}
+]}
+```
+
+- **`kind`** is `file`, `folder`, `link`, or `other`. Links aren't followed, unlike in `folders/list`.
+- **Everything in the folder is there,** ignored or not. A name or a link's target that isn't valid UTF-8 has replacement characters and `"unusable": true`, and can't be copied. An entry that can't be looked at has an `error`.
+- **`"unsaved": true`,** beside `kind`, says that the file, or one in the folder, has unsaved edits.
+- **A folder too large for one message** gets `unreadable`, with the reason `tooLarge`.
+- **The client never trusts a name.** One that's empty, `.`, or `..`, or that has a `/` or a zero byte, isn't copied, so nothing lands outside the folder the person chose.
+
+The bytes come from `files/read`, with the `revision` that `files/look` gave. On `outOfDate`, the client looks again and starts that file over, so a copy is never part one version and part another.
+
+**Sending.** `files/send` takes a piece of a file, and `files/put` puts the file in place once all of it is there:
+
+```json
+{"id": 7, "method": "files/send", "params": {"uploadId": "up_1", "folder": "/home/sam/shop", "offset": 0, "data": "iVBORw=="}}
+{"id": 7, "result": {}}
+{"id": 8, "method": "files/put", "params": {"uploadId": "up_1", "path": "/home/sam/shop/logo.png", "size": 4, "modifiedAt": "2026-03-01T09:30:00Z", "groupId": "g_4"}}
+{"id": 8, "result": {}}
+```
+
+- **`uploadId`** is random, chosen by the client, and means something only on its connection.
+- **`data`** is at most 1 MiB. Pieces go in order, and one at another `offset` than where the last ended gets `invalidParams`. One at 0 starts the file over, for when it changed while the client read it. An empty file is one empty piece.
+- **The runner writes them to a file of its own** in `folder`, which has to be there already. Its name starts with `.transom-`, and `folders/list`, `files/look`, and searches leave it out. It's deleted when the connection closes, or when the runner next starts.
+- **`files/put`** needs a `path` directly in that `folder`, and the `size` of the whole file, and gets `invalidParams` when that isn't what arrived. `executable` and `modifiedAt` can be left out. A refused one can be sent again, with another `path` or `replace`.
+
+**What the copying requests share.** `files/put`, `files/create`, and `files/duplicate` also take these:
+
+- **`replace`** is the `revision` of what's at the path, as `files/look` gave it when the person chose to replace it. It goes to the trash first. If something else is there by now, that's `outOfDate`, and nothing changes. A file with unsaved edits, or a folder with one in it, gets `hasUnsavedEdits`.
+- **`"permanently": true`** replaces a file or a link without the trash, after the client has asked. Otherwise a runner with no trash refuses with `noTrash`. A folder is never replaced that way.
+- **`groupId`** is random, chosen by the client, and the same for everything copied at once.
+
+**Undoing.** `files/undoAdding`, with `groupId`, moves what was added to the trash, and puts back what it replaced. It answers with `files`, as `files/delete` does, for each thing that was copied by itself, and not for what's in a copied folder.
+
+- **One that changed since** is left alone, with an `outOfDate` error, and so is a folder with anything in it added, changed, or gone. One with unsaved edits gets `hasUnsavedEdits`.
+- **When what was replaced is no longer in the trash,** that's `notFound`, and what's there stays.
+- **A runner with no trash** refuses with `noTrash`, and the client asks before sending `"permanently": true`.
+- **What replaced something permanently** isn't undone. The runner keeps the last 20 groups until it stops, and any other gets `notFound`.
 
 **EditorConfig.** `editorConfig/read`, with the `path` of a file, which needn't exist, answers with `files`: the `.editorconfig` in the file's folder and in each folder above it, up to the file system's root, nearest first. The client parses them.
 
@@ -559,6 +608,7 @@ Names, keys, and paths in fixtures are made up.
 | `projects/list`, `projects/add`, `projects/remove`, `projects/open`, `projects/close` | |
 | `folders/list`, `folders/unfollow` | |
 | `files/create`, `files/move`, `files/duplicate`, `files/delete`, `files/read` | |
+| `files/look`, `files/send`, `files/put`, `files/undoAdding` | |
 | `document/open`, `document/read`, `document/close`, `document/upload` | |
 | `document/edit`, `document/resolve`, `document/revert`, `document/setEncoding` | |
 | `documents/save`, `documents/listUnsaved`, `documents/changeTogether`, `documents/undoTogether` | |

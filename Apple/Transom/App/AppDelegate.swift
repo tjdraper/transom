@@ -36,10 +36,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ application: NSApplication) -> NSApplication.TerminateReply {
+        let copies = ProjectWindows.shared.projects.map(\.copies).filter(\.isCopying)
+        if !copies.isEmpty {
+            let alert = StopCopyingAlert.make(String(localized: "Quit Transom, and stop copying files?"))
+            guard alert.runModal() == .alertFirstButtonReturn else {
+                return .terminateCancel
+            }
+        }
         for file in runners.all.flatMap(\.files.all) {
             file.commitComposing()
         }
         Task {
+            for copying in copies {
+                await copying.stopped()
+            }
             await runners.settle()
             application.reply(toApplicationShouldTerminate: true)
         }

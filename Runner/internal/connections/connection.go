@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/tjdraper/transom/Runner/internal/documents"
+	"github.com/tjdraper/transom/Runner/internal/files"
 	"github.com/tjdraper/transom/Runner/internal/protocol"
 )
 
@@ -44,6 +45,7 @@ type connection struct {
 	asked map[int64]context.CancelFunc
 
 	documents *documents.Client
+	uploads   *files.Uploads
 	lanes     lanes
 	unsaved   unsavedTold
 	// leaveQuestions is nil for a connection that isn't asked any.
@@ -58,6 +60,7 @@ func newLocalConnection(server *Server, conn *net.UnixConn) *connection {
 
 func newConnection(server *Server, conn net.Conn, waitingAtMost int) *connection {
 	c := &connection{server: server, conn: conn, outbox: newOutbox(waitingAtMost), asked: map[int64]context.CancelFunc{}}
+	c.uploads = server.Files.NewUploads()
 	c.ctx, c.cancel = context.WithCancel(context.Background())
 	c.watching = newWatchingFor(c)
 	return c
@@ -89,6 +92,7 @@ func (c *connection) serve() {
 		c.leaveQuestions()
 	}
 	c.watching.stop()
+	c.uploads.Leave()
 	if c.documents != nil {
 		c.documents.Leave()
 	}

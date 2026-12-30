@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/tjdraper/transom/Runner/internal/access"
+	"github.com/tjdraper/transom/Runner/internal/files"
 	"github.com/tjdraper/transom/Runner/internal/ignoring"
 )
 
@@ -28,7 +29,7 @@ type Item struct {
 }
 
 // Read lists a folder, given the rules for what's in it. What has a name that isn't text is left out,
-// since no client could open it.
+// since no client could open it, and so is what's still being written.
 func Read(ctx context.Context, reached *access.Access, path string, rules *ignoring.Rules) (Folder, error) {
 	entries, err := readEntries(ctx, reached, path)
 	if err != nil {
@@ -37,7 +38,7 @@ func Read(ctx context.Context, reached *access.Access, path string, rules *ignor
 	var found Folder
 	for _, entry := range entries {
 		item := Item{Name: entry.Name(), IsLink: entry.Type()&fs.ModeSymlink != 0}
-		if item.Name == ".git" || !utf8.ValidString(item.Name) {
+		if item.Name == ".git" || files.IsPartial(item.Name) || !utf8.ValidString(item.Name) {
 			continue
 		}
 		item.IsIgnored = rules.Ignores(item.Name, entry.IsDir())

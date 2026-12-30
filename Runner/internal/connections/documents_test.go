@@ -16,11 +16,11 @@ func (a *asking) openedFile(path string) protocol.OpenDocumentResult {
 	return asked[protocol.OpenDocumentResult](a, "document/open", protocol.OpenDocument{Path: path})
 }
 
-func (a *asking) typed(id string, version protocol.Version, text string) {
+func (a *asking) typed(id string) {
 	a.t.Helper()
 	a.next++
 	asked[protocol.EditDocumentResult](a, "document/edit", protocol.EditDocument{
-		DocumentID: id, Version: version, EditID: fmt.Sprintf("e_%d", a.next), Changes: []protocol.Change{{Text: text}},
+		DocumentID: id, Version: 1, EditID: fmt.Sprintf("e_%d", a.next), Changes: []protocol.Change{{Text: "x"}},
 	})
 }
 
@@ -39,7 +39,7 @@ func TestNothingLosesAFilesUnsavedEdits(t *testing.T) {
 	write(t, path, "one\n")
 	project := client.opened(folder)
 	id := client.openedFile(path).DocumentID
-	client.typed(id, 1, "x")
+	client.typed(id)
 
 	// Act
 	must(t, os.Remove(path))
@@ -66,8 +66,8 @@ func TestEveryoneConcernedHearsWhichFilesHaveUnsavedEdits(t *testing.T) {
 
 	// Act
 	id := mac.openedFile(inside).DocumentID
-	mac.typed(id, 1, "x")
-	mac.typed(mac.openedFile(outside).DocumentID, 1, "x")
+	mac.typed(id)
+	mac.typed(mac.openedFile(outside).DocumentID)
 
 	// Assert
 	hear(mac, "documents/unsaved", func(u protocol.UnsavedDocuments) bool {

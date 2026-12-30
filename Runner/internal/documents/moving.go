@@ -18,20 +18,8 @@ func (c *Client) Move(ctx context.Context, asked protocol.FromTo, move func() *p
 		answer(protocol.Empty{}, protocol.AlreadyExists())
 		return
 	}
-	// A link is moved itself, and its document is the file's that it leads to.
-	from := whereMissing(filepath.Clean(asked.From))
-	if spelled := spelledFile(filepath.Clean(asked.From)); strings.EqualFold(spelled, from) {
-		from = spelled
-	}
-	s.mu.Lock()
-	var moved []*document
-	for path, document := range s.byPath {
-		if watching.IsWithin(from, path) {
-			moved = append(moved, document)
-		}
-	}
-	s.mu.Unlock()
-	locked := lockAll(moved)
+	from := itself(asked.From)
+	locked := lockAll(s.within(from))
 	defer s.tellOfList()
 	defer s.releaseAll(locked)
 	if refusal := move(); refusal != nil {
@@ -67,4 +55,47 @@ func (c *Client) Move(ctx context.Context, asked protocol.FromTo, move func() *p
 	for _, step := range steps {
 		step.document.tell(nil, step.document.image.Version, nil, c.device())
 	}
+}
+
+// itself is the real path of something that may be a link, whose document is the file's it leads to.
+func itself(path string) string {
+	path = filepath.Clean(path)
+	resolved := whereMissing(path)
+	if spelled := spelledFile(path); strings.EqualFold(spelled, resolved) {
+		return spelled
+	}
+	return resolved
+}
+
+// within gives the documents of a file, or of everything in a folder.
+func (s *Store) within(path string) []*document {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var found []*document
+	for at, document := range s.byPath {
+		if watching.IsWithin(path, at) {
+			found = append(found, document)
+		}
+	}
+	return found
+}
+
+// WithoutEdits runs change, which replaces or removes what's at path, unless that would lose unsaved
+// edits. Nobody can make any while it runs.
+func (s *Store) WithoutEdits(path string, change func() *protocol.Error) *protocol.Error {
+	path = itself(path)
+	locked := lockAll(s.within(path))
+	defer s.releaseAll(locked)
+	for _, d := range locked {
+		if !d.isForgotten && watching.IsWithin(path, d.image.Path) && d.image.hasSomethingToLose() {
+			return protocol.HasUnsavedEdits()
+		}
+	}
+	return change()
+}
+
+// HasEdits reports whether a file, or anything in a folder, has unsaved edits.
+func (s *Store) HasEdits(path string) bool {
+	path = itself(path)
+	return len(s.Unsaved(func(at string) bool { return watching.IsWithin(path, at) })) > 0
 }

@@ -16,7 +16,9 @@ extension FileTreePane: NSMenuItemValidation {
         case #selector(openChosen(_:)): chosen.contains(where: \.isUsable)
         case #selector(newFile(_:)), #selector(newFolder(_:)): isConnected
         case #selector(renameFile(_:)): isConnected && chosen.count == 1 && chosen[0].isUsable
-        case #selector(duplicateFile(_:)), #selector(moveToTrash(_:)):
+        case #selector(paste(_:)): isConnected && IncomingFiles.areOn(.general)
+        case #selector(copy(_:)): !chosen.isEmpty && chosen.allSatisfy(\.isUsable)
+        case #selector(duplicateFile(_:)), #selector(moveToTrash(_:)), #selector(saveCopy(_:)):
             isConnected && !chosen.isEmpty && chosen.allSatisfy(\.isUsable)
         case #selector(showInFinder(_:)): project.runner.isThisMac && !chosen.isEmpty
         case #selector(copyPath(_:)), #selector(copyRelativePath(_:)): !chosen.isEmpty
@@ -80,10 +82,7 @@ extension FileTreePane: NSMenuItemValidation {
     }
 
     @objc func moveToTrash(_: Any?) {
-        let items = chosen
-        // One inside another that's going too goes with it.
-        let paths = items.map(\.path).filter { path in !items.contains { path.isInside($0.path) } }
-        delete(paths, permanently: false)
+        delete(outermost(chosen).map(\.path), permanently: false)
     }
 
     private func delete(_ paths: [String], permanently: Bool) {
@@ -127,15 +126,28 @@ extension FileTreePane: NSMenuItemValidation {
         NSWorkspace.shared.activateFileViewerSelecting(chosen.map { URL(filePath: $0.path) })
     }
 
+    /// The files themselves. On this Mac, other apps can paste them too.
+    @objc func copy(_: Any?) {
+        let items = outermost(chosen)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.writeObjects(items.map { $0.pasteboardItem(on: project.runner) })
+    }
+
+    @objc func paste(_: Any?) {
+        if !take(.general, into: chosenFolder) {
+            NSSound.beep()
+        }
+    }
+
     @objc func copyPath(_: Any?) {
-        copy(chosen.map(\.path))
+        copyText(chosen.map(\.path))
     }
 
     @objc func copyRelativePath(_: Any?) {
-        copy(chosen.map { $0.path.relative(to: root.path) })
+        copyText(chosen.map { $0.path.relative(to: root.path) })
     }
 
-    private func copy(_ paths: [String]) {
+    private func copyText(_ paths: [String]) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(paths.joined(separator: "\n"), forType: .string)
     }
@@ -182,7 +194,7 @@ extension FileTreePane: NSTextFieldDelegate {
         guard renames, name != item.name else {
             return
         }
-        guard NamePrompt.isName(name) else {
+        guard FileName.isUsable(name) else {
             NSSound.beep()
             return
         }
@@ -191,6 +203,13 @@ extension FileTreePane: NSTextFieldDelegate {
             try await operations.move(item.path, to: destination)
             reveal(destination)
         }
+    }
+}
+
+nonisolated enum FileName {
+    /// Whether it's the name of one thing in a folder, and not a way out of it.
+    static func isUsable(_ name: String) -> Bool {
+        !name.isEmpty && !name.utf8.contains(UInt8(ascii: "/")) && !name.utf8.contains(0) && name != "." && name != ".."
     }
 }
 
@@ -214,7 +233,7 @@ enum NamePrompt {
                 return
             }
             let parts = name.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
-            guard parts.allSatisfy(isName) else {
+            guard parts.allSatisfy(FileName.isUsable) else {
                 FailureAlert.show(
                     String(localized: "That name can’t be used"),
                     String(localized: "Each part has to be a name, and not “.” or “..”."), over: window
@@ -223,10 +242,6 @@ enum NamePrompt {
             }
             use(name)
         }
-    }
-
-    static func isName(_ name: String) -> Bool {
-        !name.isEmpty && !name.contains("/") && !name.contains("\0") && name != "." && name != ".."
     }
 }
 #endif

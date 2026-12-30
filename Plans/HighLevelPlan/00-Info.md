@@ -31,7 +31,7 @@ Check off a slice here when its "done when" is true.
 - [x] [C3. Highlighting every language](13-C3-HighlightingEveryLanguage.md): Engine, 1–2 sessions
 - [ ] [C4. Editing](14-C4-Editing.md): UI, 3 sessions
 - [x] [C5. Very large files](15-C5-VeryLargeFiles.md): Engine, 2 sessions
-- [ ] [C6. Dragging files in and out](16-C6-DraggingFilesInAndOut.md): Mixed, 1–2 sessions
+- [x] [C6. Dragging files in and out](16-C6-DraggingFilesInAndOut.md): Mixed, 1–2 sessions
 - [ ] [C7. Find, folding, and display](17-C7-FindFoldingAndDisplay.md): UI, 2 sessions
 - [ ] [C8. Git marks and images](18-C8-GitMarksAndImages.md): UI, 1 session
 - [ ] [C9. Commands, menus, shortcuts, and the command palette](19-C9-CommandsMenusAndThePalette.md): UI, 1–2 sessions

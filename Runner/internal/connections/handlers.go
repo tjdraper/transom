@@ -29,6 +29,8 @@ var handlers = map[string]handler{
 	"folders/list":        handled(listFolders),
 	"folders/unfollow":    handled(unfollowFolders),
 	"files/create":        changing(createFile),
+	"files/look":          handled(lookAtFile),
+	"files/undoAdding":    changing(undoAdding),
 	"files/duplicate":     changing(duplicateFile),
 	"files/delete":        changing(deleteFiles),
 	"files/read":          handled(readFile),
@@ -139,16 +141,10 @@ func unfollowFolders(_ context.Context, client *connection, asked *protocol.Path
 }
 
 func createFile(ctx context.Context, client *connection, asked *protocol.CreateFile) (protocol.Empty, *protocol.Error) {
-	if client.server.Documents.IsTaken(ctx, asked.Path) {
-		return protocol.Empty{}, protocol.AlreadyExists()
-	}
 	return protocol.Empty{}, client.server.Files.Create(ctx, *asked)
 }
 
-func duplicateFile(ctx context.Context, client *connection, asked *protocol.FromTo) (protocol.Empty, *protocol.Error) {
-	if client.server.Documents.IsTaken(ctx, asked.To) {
-		return protocol.Empty{}, protocol.AlreadyExists()
-	}
+func duplicateFile(ctx context.Context, client *connection, asked *protocol.DuplicateFile) (protocol.Empty, *protocol.Error) {
 	return protocol.Empty{}, client.server.Files.Duplicate(ctx, *asked)
 }
 
@@ -158,6 +154,18 @@ func deleteFiles(ctx context.Context, client *connection, asked *protocol.Delete
 
 func readFile(ctx context.Context, client *connection, asked *protocol.ReadFile) (protocol.ReadFileResult, *protocol.Error) {
 	return client.server.Files.Read(ctx, *asked)
+}
+
+func lookAtFile(ctx context.Context, client *connection, asked *protocol.Path) (protocol.LookResult, *protocol.Error) {
+	result, refusal := client.server.Files.Look(ctx, asked.Path)
+	if refusal == nil {
+		result.Unsaved = client.server.Documents.HasEdits(asked.Path)
+	}
+	return result, refusal
+}
+
+func undoAdding(ctx context.Context, client *connection, asked *protocol.UndoAdding) (protocol.DeleteFilesResult, *protocol.Error) {
+	return client.server.Files.UndoAdding(ctx, *asked)
 }
 
 func readCommitted(ctx context.Context, client *connection, asked *protocol.Path) (protocol.CommittedText, *protocol.Error) {

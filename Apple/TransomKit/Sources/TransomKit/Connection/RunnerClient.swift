@@ -20,7 +20,9 @@ public actor RunnerClient {
     let edits: KeptEdits
     var isKeepingEdits = true
     var writingTexts: [UUID: Task<Void, Never>] = [:]
-    private let connect: @Sendable () async throws -> any MessageTransport
+    let client: ClientInfo
+    let identity: PairedIdentity?
+    let connect: @Sendable () async throws -> any MessageTransport
     private let retrying: RetryPolicy
 
     var transport: (any MessageTransport)?
@@ -35,15 +37,19 @@ public actor RunnerClient {
     private var watchdog: Task<Void, Never>?
 
     /// `keptEdits` is a folder for this runner alone. A text no larger than `smallText` is written there with
-    /// its first unanswered edit, and a larger one only when the connection is gone.
+    /// its first unanswered edit, and a larger one only when the connection is gone. An `interactive` one has
+    /// someone at it who can answer the runner's questions.
     public init(
         client: ClientInfo,
+        interactive: Bool = true,
         identity: PairedIdentity?,
         keptEdits: URL,
         retrying: RetryPolicy,
         smallText: ByteOffset = ByteOffset(1 << 20),
         connect: @escaping @Sendable () async throws -> any MessageTransport
     ) {
+        self.client = client
+        self.identity = identity
         self.connect = connect
         self.retrying = retrying
         edits = KeptEdits(folder: keptEdits, smallText: smallText)
@@ -51,7 +57,7 @@ public actor RunnerClient {
         session = RunnerSession(
             options: SessionOptions(
                 client: client,
-                interactive: true,
+                interactive: interactive,
                 identity: identity.map { DeviceIdentity(deviceID: $0.deviceID, keyHash: $0.keyHash, sign: $0.sign) },
                 newID: { UUID().uuidString }
             ),

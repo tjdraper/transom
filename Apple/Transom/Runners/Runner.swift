@@ -7,7 +7,7 @@ import TransomKit
 /// A runner the app stays connected to: this Mac's own, or one it's paired with.
 @Observable
 final class Runner: Identifiable {
-    static let thisMacID = "this-mac"
+    nonisolated static let thisMacID = "this-mac"
 
     private static let logger = Logger(subsystem: "transom.app", category: "connection")
 

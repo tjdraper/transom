@@ -15,6 +15,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/tjdraper/transom/Runner/internal/files"
 	"github.com/tjdraper/transom/Runner/internal/rope"
 )
 
@@ -48,7 +49,7 @@ func expect(t *testing.T, path, want string) {
 	entries, err := os.ReadDir(filepath.Dir(path))
 	must(t, err)
 	for _, entry := range entries {
-		if IsPartial(entry.Name()) {
+		if files.IsPartial(entry.Name()) {
 			t.Errorf("%s was left behind", entry.Name())
 		}
 	}

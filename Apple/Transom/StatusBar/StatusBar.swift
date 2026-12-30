@@ -30,6 +30,7 @@ final class StatusBar: NSView {
     private let project: OpenProject
     private var buttons: [Item: StatusBarButton] = [:]
     private let loading = LoadingProgress()
+    private let copying = CopyingProgress()
     private var isUpdateDue = false
 
     init(project: OpenProject) {
@@ -51,7 +52,10 @@ final class StatusBar: NSView {
         loading.onStop = { [weak self] in
             self?.file?.stopOpening()
         }
-        left.append(loading)
+        copying.onStop = { [project] in
+            project.copies.stop()
+        }
+        left += [loading, copying]
         let stack = NSStackView()
         stack.setViews(left, in: .leading)
         stack.setViews(right, in: .trailing)
@@ -119,6 +123,7 @@ final class StatusBar: NSView {
         set(.connection, connection, symbol: "bolt.horizontal.circle")
         set(.runner, runner.isThisMac ? nil : runner.name, symbol: "desktopcomputer")
 
+        copying.show(project.copies.progress)
         let count = unsaved.count
         set(.unsaved, count == 0 ? nil : String(localized: "\(count) unsaved"), symbol: StatusBarButton.unsavedSymbol)
     }

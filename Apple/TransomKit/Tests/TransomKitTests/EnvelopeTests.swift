@@ -42,3 +42,27 @@ struct EnvelopeTests {
         #expect(envelope.result == nil)
     }
 }
+
+struct FileTimeTests {
+    @Test(arguments: [
+        ("\"2026-03-01T09:30:00Z\"", 1_772_357_400, 0),
+        ("\"2026-03-01T09:30:00.000000007Z\"", 1_772_357_400, 7),
+        ("\"2026-03-01T09:30:00.120000000Z\"", 1_772_357_400, 120_000_000),
+        ("\"1969-12-31T23:59:59.500000000Z\"", -1, 500_000_000),
+    ])
+    func aTimeKeepsEveryNanosecond(text: String, seconds: Int, nanoseconds: Int) throws {
+        let time = try JSONDecoder().decode(FileTime.self, from: Data(text.utf8))
+        #expect(time == FileTime(seconds: seconds, nanoseconds: nanoseconds))
+        #expect(try String(data: JSONEncoder().encode(time), encoding: .utf8) == text)
+    }
+
+    @Test(arguments: ["\"2026-03-01T09:30:00+01:00\"", "\"soon\"", "\"\"", "\"2026-03-01T09:30:00.x1Z\""])
+    func whatIsntATimeIsRefused(text: String) {
+        #expect(throws: DecodingError.self) { try JSONDecoder().decode(FileTime.self, from: Data(text.utf8)) }
+    }
+
+    @Test func aTimeWithFewerDigitsIsRead() throws {
+        let time = try JSONDecoder().decode(FileTime.self, from: Data("\"2026-03-01T09:30:00.25Z\"".utf8))
+        #expect(time.nanoseconds == 250_000_000)
+    }
+}

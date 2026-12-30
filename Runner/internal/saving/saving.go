@@ -8,7 +8,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"golang.org/x/sys/unix"
 
@@ -26,8 +25,6 @@ var (
 	ErrInPlace = errors.New("the file has to be written in place")
 )
 
-const partialPrefix = ".transom-"
-
 // Identity tells a file from another, and from itself with other bytes. Renaming a file doesn't change
 // it.
 type Identity struct {
@@ -40,15 +37,6 @@ type Identity struct {
 func IdentityOf(info fs.FileInfo) Identity {
 	_, inode, _ := files.Numbers(info)
 	return Identity{Inode: inode, Modified: info.ModTime().UnixNano(), Size: info.Size()}
-}
-
-// IsPartial reports whether a path is one that Replace or Make writes to first.
-func IsPartial(path string) bool {
-	return strings.HasPrefix(filepath.Base(path), partialPrefix)
-}
-
-func partialFor(path string) string {
-	return filepath.Join(filepath.Dir(path), partialPrefix+rand.Text()[:10])
 }
 
 // IsWritable reports whether the runner's user can write to what's at path.
@@ -77,7 +65,7 @@ func Replace(path string, data rope.Rope, asRead Identity, claim func(partial st
 	case linksTo(info) > 1:
 		return Identity{}, nil, ErrInPlace
 	}
-	partial := partialFor(path)
+	partial := files.PartialIn(filepath.Dir(path))
 	claim(partial)
 	made, err = writePartial(partial, data, 0o600, func(made *os.File) error { return keepDetails(path, made, info) })
 	if err != nil {
@@ -104,7 +92,7 @@ func Make(path string, data rope.Rope, claim func(partial string)) (Identity, er
 	if err := os.MkdirAll(filepath.Dir(path), 0o777); err != nil {
 		return Identity{}, err //nolint:wrapcheck // WriteRefusal reads it.
 	}
-	partial := partialFor(path)
+	partial := files.PartialIn(filepath.Dir(path))
 	claim(partial)
 	made, err := writePartial(partial, data, 0o666, func(*os.File) error { return nil })
 	if errors.Is(err, ErrInPlace) {

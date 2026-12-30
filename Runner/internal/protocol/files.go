@@ -87,10 +87,79 @@ type ListFoldersResult struct {
 	Folders []Folder `json:"folders"`
 }
 
-// CreateFile makes a file or a folder.
+// Placing is what a request that adds something can say about what's there already, and about undoing it.
+type Placing struct {
+	// Replace is the revision of what may be replaced, or empty.
+	Replace     string `json:"replace,omitempty"`
+	Permanently bool   `json:"permanently,omitempty"`
+	GroupID     string `json:"groupId,omitempty"`
+}
+
+// CreateFile makes a file, a folder, or a link.
 type CreateFile struct {
-	Path string `json:"path"`
-	Kind string `json:"kind"`
+	Placing
+
+	Path   string `json:"path"`
+	Kind   string `json:"kind"`
+	Target string `json:"target,omitempty"`
+}
+
+// DuplicateFile copies a file or a folder.
+type DuplicateFile struct {
+	FromTo
+	Placing
+}
+
+// Details are what a client needs to copy one thing. Kind isn't that of what a link leads to.
+type Details struct {
+	Kind       string     `json:"kind"`
+	Revision   string     `json:"revision,omitempty"`
+	Size       *int64     `json:"size,omitempty"`
+	ModifiedAt *time.Time `json:"modifiedAt,omitempty"`
+	Executable bool       `json:"executable,omitempty"`
+	Target     string     `json:"target,omitempty"`
+}
+
+// NamedDetails are those of one thing in a folder.
+type NamedDetails struct {
+	Details
+
+	Name     string `json:"name"`
+	Unusable bool   `json:"unusable,omitempty"`
+	Error    *Error `json:"error,omitempty"`
+}
+
+// LookResult is what's at a path, with what's in it when it's a folder.
+type LookResult struct {
+	Details
+
+	Unsaved bool           `json:"unsaved,omitempty"`
+	Entries []NamedDetails `json:"entries,omitzero"`
+}
+
+// SendFile is one piece of a file that a client is copying in.
+type SendFile struct {
+	UploadID string `json:"uploadId"`
+	Folder   string `json:"folder"`
+	Offset   int64  `json:"offset"`
+	Data     []byte `json:"data"`
+}
+
+// PutFile puts a file in place whose pieces have all been sent.
+type PutFile struct {
+	Placing
+
+	UploadID   string     `json:"uploadId"`
+	Path       string     `json:"path"`
+	Size       int64      `json:"size"`
+	ModifiedAt *time.Time `json:"modifiedAt,omitempty"`
+	Executable bool       `json:"executable,omitempty"`
+}
+
+// UndoAdding takes back everything that was copied with one group ID.
+type UndoAdding struct {
+	GroupID     string `json:"groupId"`
+	Permanently bool   `json:"permanently,omitempty"`
 }
 
 // FromTo moves or copies a file.

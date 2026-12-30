@@ -23,6 +23,7 @@ import (
 	"strings"
 	"unsafe"
 
+	"github.com/tjdraper/transom/Runner/internal/files"
 	"github.com/tjdraper/transom/Runner/internal/saving"
 )
 
@@ -40,7 +41,7 @@ func movedTo(path string, identity saving.Identity) (string, bool) {
 	}
 	moved := C.GoString(&found[0])
 	info, err := os.Lstat(moved)
-	if err != nil || moved == path || !info.Mode().IsRegular() || saving.IdentityOf(info) != identity || isTrash(moved) || saving.IsPartial(moved) {
+	if err != nil || moved == path || !info.Mode().IsRegular() || saving.IdentityOf(info) != identity || isTrash(moved) || files.IsPartial(moved) {
 		return "", false
 	}
 	return moved, true

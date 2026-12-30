@@ -96,6 +96,20 @@ final class ProjectWindowController: EditorWindowController {
         }
     }
 
+    func windowShouldClose(_ window: NSWindow) -> Bool {
+        guard project.copies.isCopying else {
+            return true
+        }
+        let alert = StopCopyingAlert.make(String(localized: "Close the project, and stop copying files?"))
+        alert.beginSheetModal(for: window) { [project] response in
+            if response == .alertFirstButtonReturn {
+                project.copies.stop()
+                window.close()
+            }
+        }
+        return false
+    }
+
     override func windowWillClose(_ notification: Notification) {
         super.windowWillClose(notification)
         ProjectWindows.shared.closed(self)

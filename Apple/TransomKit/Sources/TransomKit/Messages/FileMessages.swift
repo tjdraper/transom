@@ -70,17 +70,55 @@ public struct FolderList: Codable, Equatable, Sendable {
     public let folders: [ListedFolder]
 }
 
-public struct FileCreation: Codable, Equatable, Sendable {
-    public let path: String
-    public let kind: String
+/// What a request that adds something says about what's there already, and about undoing it.
+public struct Placement: Equatable, Sendable {
+    /// The revision of what may be replaced.
+    public let replace: String?
+    /// Whether that's gone for good, and not in the trash.
+    public let permanently: Bool
+    /// The same for everything that's undone together.
+    public let groupID: String?
 
-    public init(path: String, isFolder: Bool) {
-        self.path = path
-        kind = isFolder ? "folder" : "file"
+    public init(replace: String? = nil, permanently: Bool = false, groupID: String? = nil) {
+        self.replace = replace
+        self.permanently = permanently
+        self.groupID = groupID
     }
 }
 
-/// Moves, renames, or copies a file.
+public struct FileCreation: Codable, Equatable, Sendable {
+    private enum CodingKeys: String, CodingKey {
+        case path, kind, target, replace, permanently
+        case groupID = "groupId"
+    }
+
+    public let path: String
+    public let kind: String
+    public let target: String?
+    public let replace: String?
+    public let permanently: Bool?
+    public let groupID: String?
+
+    public init(path: String, isFolder: Bool, placement: Placement = Placement()) {
+        self.init(path: path, kind: isFolder ? "folder" : "file", target: nil, placement: placement)
+    }
+
+    /// Makes a link, whose target is kept as it's given.
+    public init(path: String, linkTo target: String, placement: Placement) {
+        self.init(path: path, kind: "link", target: target, placement: placement)
+    }
+
+    private init(path: String, kind: String, target: String?, placement: Placement) {
+        self.path = path
+        self.kind = kind
+        self.target = target
+        replace = placement.replace
+        permanently = placement.permanently ? true : nil
+        groupID = placement.groupID
+    }
+}
+
+/// Moves or renames a file.
 public struct FileMove: Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case source = "from"

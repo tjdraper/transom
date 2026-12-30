@@ -122,6 +122,10 @@ extension Command {
             action: #selector(FileTreePane.showInFinder(_:)), startsGroup: true, contextMenus: [.fileTree]
         ),
         Command(
+            id: "saveCopy", title: String(localized: "Save a Copy…"), place: .file,
+            action: #selector(FileTreePane.saveCopy(_:)), contextMenus: [.fileTree]
+        ),
+        Command(
             id: "copyPath", title: String(localized: "Copy Path"), place: .file,
             action: #selector(FileTreePane.copyPath(_:)), shortcut: Shortcut("c", [.command, .shift]),
             contextMenus: [.fileTree, .fileTab]
@@ -185,11 +189,11 @@ extension Command {
         ),
         Command(
             id: "copy", title: String(localized: "Copy"), place: .edit,
-            action: #selector(NSText.copy(_:)), shortcut: Shortcut("c"), contextMenus: [.editor]
+            action: #selector(NSText.copy(_:)), shortcut: Shortcut("c"), contextMenus: [.editor, .fileTree]
         ),
         Command(
             id: "paste", title: String(localized: "Paste"), place: .edit,
-            action: #selector(NSText.paste(_:)), shortcut: Shortcut("v"), contextMenus: [.editor]
+            action: #selector(NSText.paste(_:)), shortcut: Shortcut("v"), contextMenus: [.editor, .fileTree]
         ),
         Command(
             id: "pasteAsIs", title: String(localized: "Paste Without Indenting"), place: .edit,

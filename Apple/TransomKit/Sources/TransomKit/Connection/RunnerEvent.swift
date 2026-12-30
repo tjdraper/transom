@@ -25,7 +25,9 @@ public enum ConnectionRefusal: Equatable, Sendable {
 }
 
 /// Returned for a request made while there's no connection, or whose connection was lost.
-public struct NotConnected: Error, Equatable, Sendable {}
+public struct NotConnected: Error, Equatable, Sendable {
+    public init() {}
+}
 
 extension ConnectionState {
     var isRefused: Bool {

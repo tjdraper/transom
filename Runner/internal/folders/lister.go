@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/tjdraper/transom/Runner/internal/access"
+	"github.com/tjdraper/transom/Runner/internal/files"
 	"github.com/tjdraper/transom/Runner/internal/ignoring"
 	"github.com/tjdraper/transom/Runner/internal/protocol"
 )
@@ -43,6 +44,9 @@ func (l *Lister) List(ctx context.Context, path string) ([]protocol.Entry, *prot
 func entriesOf(folder string, found []fs.DirEntry, rules *ignoring.Rules) []protocol.Entry {
 	entries := make([]protocol.Entry, 0, len(found))
 	for _, item := range found {
+		if files.IsPartial(item.Name()) {
+			continue
+		}
 		entry := protocol.Entry{Name: item.Name(), Kind: kindOf(item.Type())}
 		if item.Type()&fs.ModeSymlink != 0 {
 			entry.Link = true

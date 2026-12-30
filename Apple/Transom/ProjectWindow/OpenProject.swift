@@ -10,6 +10,8 @@ final class OpenProject {
     let runner: Runner
     private(set) var project: Project
     @ObservationIgnored let folders: ProjectFolders
+    /// The files being copied into it and out of it.
+    let copies = FileCopies()
     /// Its files with unsaved edits, from any device, open here or not.
     var unsaved: [UnsavedDocument] = [] {
         didSet { onUnsavedChange?() }

@@ -30,6 +30,11 @@ public enum JSONValue: Codable, Equatable, Sendable {
     }
 
     public init(encoding value: some Encodable) throws {
+        // A piece of a file is too much to encode more than once.
+        if let value = value as? JSONValue {
+            self = value
+            return
+        }
         self = try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(value))
     }
 
@@ -47,6 +52,9 @@ public enum JSONValue: Codable, Equatable, Sendable {
     }
 
     public func decode<Value: Decodable>(as type: Value.Type) throws -> Value {
-        try JSONDecoder().decode(type, from: JSONEncoder().encode(self))
+        if let value = self as? Value {
+            return value
+        }
+        return try JSONDecoder().decode(type, from: JSONEncoder().encode(self))
     }
 }

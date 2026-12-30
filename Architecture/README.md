@@ -64,6 +64,13 @@ What's typed passes through these, and what other programs and devices change co
 
 The runner finds the `.editorconfig` files that cover a file, and says when they change. The core's `EditorConfig` reads them, since every app needs the same answer. `OpenFile` asks for them, uses their indentation, and makes the text as they say before it's saved.
 
+## Copying files in and out
+
+1. **`FileCopier`** copies between two `CopyEnd`s: `MacFiles`, this Mac's disk, and `RunnerFiles`, a runner's. The same rules cover dragging in, dragging out, pasting, and Save a Copy….
+2. **`CopySurvey`** looks at everything first, and refuses any name that isn't one. What's in the way is asked about next, and only then is anything written.
+3. **`FileCopies`** has what a project is copying, over a connection that `RunnerClient.connectForCopying()` makes for it alone.
+4. **The runner's `files` package** writes beside the place a file is for, puts it there once it's whole, and remembers what was copied together, for undo.
+
 ## Shared code
 
 Move something into `Shared/` only when at least two separate features depend on it, and it still makes sense away from the first. Two pieces of code that happen to look alike aren't a reason.

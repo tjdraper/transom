@@ -1,11 +1,12 @@
 // Package files changes and reads the files on the runner's computer, for the file tree. None of its
-// changes ever replaces something that's there.
+// changes ever replaces something that's there, unless a person chose to replace exactly that.
 package files
 
 import (
 	"context"
 	"errors"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -21,11 +22,30 @@ import (
 type Files struct {
 	access *access.Access
 	trash  trash
+	log    *slog.Logger
+	groups groups
+	// claims is the folder with a note of each file that's being written, or empty to keep none.
+	claims string
+	// withoutEdits runs a change to what's at a path, unless that would lose unsaved edits.
+	withoutEdits func(path string, change func() *protocol.Error) *protocol.Error
 }
 
-// New makes one for the user that access is for.
-func New(reached *access.Access) *Files {
-	return &Files{access: reached, trash: findTrash(reached.Home)}
+// Options are what New needs.
+type Options struct {
+	Access *access.Access
+	Log    *slog.Logger
+	// DataFolder is the runner's own.
+	DataFolder string
+	// WithoutEdits runs a change to what's at a path, unless that would lose unsaved edits.
+	WithoutEdits func(path string, change func() *protocol.Error) *protocol.Error
+}
+
+// New makes one for the user that its access is for.
+func New(options Options) *Files {
+	return &Files{
+		access: options.Access, trash: findTrash(options.Access.Home), log: options.Log,
+		claims: filepath.Join(options.DataFolder, claimsFolder), withoutEdits: options.WithoutEdits,
+	}
 }
 
 // HasTrash reports whether deleting can move things to a trash.
@@ -33,9 +53,10 @@ func (f *Files) HasTrash() bool {
 	return f.trash != nil
 }
 
-// Create makes a file or a folder, and any folders missing above it.
+// Create makes a file, a folder, or a link, and any folders missing above it.
 func (f *Files) Create(ctx context.Context, asked protocol.CreateFile) *protocol.Error {
-	if !isUsable(asked.Path) || (asked.Kind != "file" && asked.Kind != "folder") {
+	write, isKnown := makers[asked.Kind]
+	if !isUsable(asked.Path) || !isKnown || (asked.Kind == "link") == (asked.Target == "") || strings.ContainsRune(asked.Target, 0) {
 		return protocol.InvalidParams()
 	}
 	path := filepath.Clean(asked.Path)
@@ -44,16 +65,27 @@ func (f *Files) Create(ctx context.Context, asked protocol.CreateFile) *protocol
 	}
 	//nolint:gosec // G301: a project's files get the modes the user's own programs would give them.
 	err := os.MkdirAll(filepath.Dir(path), 0o777)
-	if err == nil && asked.Kind == "folder" {
-		err = os.Mkdir(path, 0o777) //nolint:gosec // G301: the same.
-	} else if err == nil {
-		var made *os.File
-		//nolint:gosec // G302, G304: the same, and a client can name any path its user can write to.
-		if made, err = os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o666); err == nil {
-			err = made.Close()
-		}
+	if err == nil {
+		err = f.make(path, asked.Placing, func(partial string) error { return write(partial, asked.Target) })
 	}
 	return f.refusal(path, err)
+}
+
+var makers = map[string]func(path, target string) error{
+	"file": func(path, _ string) error {
+		//nolint:gosec // G302, G304: the same, and a client can name any path its user can write to.
+		made, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o666)
+		if err != nil {
+			return err //nolint:wrapcheck // WriteRefusal reads it.
+		}
+		return made.Close() //nolint:wrapcheck // The same.
+	},
+	"folder": func(path, _ string) error {
+		return os.Mkdir(path, 0o777) //nolint:gosec,wrapcheck // G301: the same.
+	},
+	"link": func(path, target string) error {
+		return os.Symlink(target, path) //nolint:wrapcheck // The same.
+	},
 }
 
 // Move renames or moves something. A link is moved, not what it leads to.
@@ -67,15 +99,6 @@ func (f *Files) Move(ctx context.Context, asked protocol.FromTo) *protocol.Error
 		err = unix.Rename(from, to)
 	}
 	return f.refusal(to, err)
-}
-
-// Duplicate copies what's on disk.
-func (f *Files) Duplicate(ctx context.Context, asked protocol.FromTo) *protocol.Error {
-	from, to, refusal := f.reachBoth(ctx, asked)
-	if refusal != nil {
-		return refusal
-	}
-	return f.refusal(to, duplicate(from, to))
 }
 
 func (f *Files) reachBoth(ctx context.Context, asked protocol.FromTo) (from, to string, refusal *protocol.Error) {
@@ -127,7 +150,8 @@ func (f *Files) delete(ctx context.Context, path string, permanently bool) *prot
 	if permanently {
 		return f.refusal(path, os.RemoveAll(path))
 	}
-	return f.refusal(path, f.trash.take(path))
+	_, err := f.trash.take(path)
+	return f.refusal(path, err)
 }
 
 func (f *Files) refusal(path string, err error) *protocol.Error {
@@ -139,7 +163,9 @@ func (f *Files) refusal(path string, err error) *protocol.Error {
 
 // trash is where the system keeps deleted files. One that a disk has none of gets NoTrash.
 type trash interface {
-	take(path string) error
+	// take gives where path is now.
+	take(path string) (trashed string, err error)
+	putBack(trashed, path string) error
 }
 
 func isUsable(path string) bool {

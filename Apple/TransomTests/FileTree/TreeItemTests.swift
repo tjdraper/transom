@@ -85,6 +85,6 @@ struct TreeItemTests {
 
     @Test(arguments: ["", ".", "..", "a/b", "a\0"])
     func aNameThatCantBeUsedIsRefused(_ name: String) {
-        #expect(!NamePrompt.isName(name))
+        #expect(!FileName.isUsable(name))
     }
 }

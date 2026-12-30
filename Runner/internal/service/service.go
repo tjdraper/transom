@@ -93,6 +93,8 @@ func Run(ctx context.Context, options Options) error {
 	defer func() { _ = open.Close() }()
 	var resuming sync.WaitGroup
 	resuming.Go(func() { open.Resume(ctx) })
+	written := files.New(files.Options{Access: reached, Log: options.Log, DataFolder: options.DataFolder, WithoutEdits: open.WithoutEdits})
+	resuming.Go(func() { written.Resume(ctx) })
 	defer resuming.Wait()
 	user := repositories.NewUser(reached)
 	rules := &ignoring.Finder{User: user, Projects: kept.Folders}
@@ -120,7 +122,7 @@ func Run(ctx context.Context, options Options) error {
 		Devices:  paired,
 		Projects: kept,
 		Folders:  folders.NewLister(reached, rules),
-		Files:    files.New(reached),
+		Files:    written,
 		Commits:  &lastcommit.Reader{Access: reached, User: user, Rules: rules},
 		Watcher:  watcher,
 		Log:      options.Log,

@@ -11,7 +11,7 @@ import (
 )
 
 // aboutDocuments is a request that answers for itself, so that its answer goes out in the order things
-// happened to the document.
+// happened to the document, or to a file that's being sent.
 type aboutDocuments struct {
 	// names are what tells that two requests are about the same document.
 	names  func(params any) []string
@@ -79,6 +79,14 @@ var documentHandlers = map[string]aboutDocuments{
 			c.documents.UndoTogether(context.WithoutCancel(ctx), p.GroupID, answer)
 		}),
 	"documents/listUnsaved": about(func(*protocol.ListUnsaved) []string { return nil }, listUnsaved),
+	"files/send": about(func(p *protocol.SendFile) []string { return []string{p.UploadID} },
+		func(ctx context.Context, c *connection, p *protocol.SendFile, answer func(protocol.Empty, *protocol.Error)) {
+			answer(protocol.Empty{}, c.uploads.Send(context.WithoutCancel(ctx), *p))
+		}),
+	"files/put": about(func(p *protocol.PutFile) []string { return []string{p.UploadID} },
+		func(ctx context.Context, c *connection, p *protocol.PutFile, answer func(protocol.Empty, *protocol.Error)) {
+			answer(protocol.Empty{}, c.uploads.Put(context.WithoutCancel(ctx), *p))
+		}),
 	"files/move": about(func(p *protocol.FromTo) []string { return []string{filepath.Clean(p.From), filepath.Clean(p.To)} },
 		func(ctx context.Context, c *connection, p *protocol.FromTo, answer func(protocol.Empty, *protocol.Error)) {
 			ctx = context.WithoutCancel(ctx)

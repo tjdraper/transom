@@ -103,6 +103,31 @@ struct RunnerClientTests {
         #expect(person.screen.text.contains(person.typed + "#"), "the edits kept on disk came back")
     }
 
+    @Test func copyingHasAConnectionOfItsOwn() async throws {
+        // Arrange
+        let runner = FakeRunner(text: "")
+        let client = await client(of: runner)
+        try await waitUntil("it connects") {
+            (try? await client.request("ping", Nothing(), as: Nothing.self)) != nil
+        }
+
+        // Act. The runner drops the last one it was reached on.
+        let copying = try await client.connectForCopying()
+        try await copying.sendFile(Data([0, 255]), as: "up_1", to: "/shop", at: 0)
+        runner.drop()
+
+        // Assert
+        await #expect(throws: NotConnected.self) {
+            for _ in 0 ..< 1000 {
+                try await copying.sendFile(Data(), as: "up_1", to: "/shop", at: 2)
+            }
+        }
+        let _: Nothing = try await client.request("ping", Nothing())
+        #expect(runner.methods.contains("files/send"))
+        await copying.stop()
+        await client.stop()
+    }
+
     // Every other one treats the text as a large one is, and gets it in pieces.
     @Test(arguments: 0 ..< 24)
     func nothingTypedIsLostWhateverHappens(seed: UInt64) async throws {

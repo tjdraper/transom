@@ -41,29 +41,39 @@ func findTrash(home string) trash {
 	return nil
 }
 
-func (t desktopTrash) take(path string) error {
-	err := takeInto(t.home, path, path)
+func (t desktopTrash) take(path string) (string, error) {
+	trashed, err := takeInto(t.home, path, path)
 	if !errors.Is(err, syscall.EXDEV) {
-		return err
+		return trashed, err
 	}
 	// Each disk has its own, so nothing has to be copied.
 	top, err := topOf(filepath.Dir(path))
 	if err != nil {
-		return err
+		return "", err
 	}
 	relative, err := filepath.Rel(top, path)
 	if err != nil {
-		return protocol.NoTrash()
+		return "", protocol.NoTrash()
 	}
 	for _, folder := range []string{t.shared(top), filepath.Join(top, fmt.Sprintf(".Trash-%d", t.user))} {
 		if folder == "" {
 			continue
 		}
-		if err := takeInto(folder, path, relative); err == nil {
-			return nil
+		if trashed, err := takeInto(folder, path, relative); err == nil {
+			return trashed, nil
 		}
 	}
-	return protocol.NoTrash()
+	return "", protocol.NoTrash()
+}
+
+func (t desktopTrash) putBack(trashed, path string) error {
+	if err := Rename(trashed, path); err != nil {
+		return err
+	}
+	folder := filepath.Dir(filepath.Dir(trashed))
+	// What's left would only be a record of nothing, which desktops leave out.
+	_ = os.Remove(filepath.Join(folder, "info", filepath.Base(trashed)+".trashinfo"))
+	return nil
 }
 
 // shared is a disk's own trash for every user, which the specification says to use only when it's
@@ -77,11 +87,11 @@ func (t desktopTrash) shared(top string) string {
 	return filepath.Join(folder, fmt.Sprint(t.user))
 }
 
-// takeInto moves path into a trash folder, and records where it was.
-func takeInto(folder, path, was string) error {
+// takeInto moves path into a trash folder, records where it was, and gives where it is now.
+func takeInto(folder, path, was string) (string, error) {
 	for _, name := range []string{"files", "info"} {
 		if err := os.MkdirAll(filepath.Join(folder, name), 0o700); err != nil {
-			return err //nolint:wrapcheck // WriteRefusal reads it.
+			return "", err //nolint:wrapcheck // WriteRefusal reads it.
 		}
 	}
 	base := filepath.Base(path)
@@ -94,15 +104,19 @@ func takeInto(folder, path, was string) error {
 	name := base
 	for i := 2; ; i++ {
 		info := filepath.Join(folder, "info", name+".trashinfo")
+		trashed := filepath.Join(folder, "files", name)
 		err := writeInfo(info, was)
 		if err == nil {
-			err = renameWithoutReplacing(path, filepath.Join(folder, "files", name))
+			err = renameWithoutReplacing(path, trashed)
 			if err != nil {
 				_ = os.Remove(info)
 			}
 		}
+		if err == nil {
+			return trashed, nil
+		}
 		if !errors.Is(err, fs.ErrExist) {
-			return err
+			return "", err
 		}
 		name = fmt.Sprintf("%s.%d%s", stem, i, extension)
 	}

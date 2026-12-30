@@ -1,35 +1,37 @@
 #if os(macOS)
 import AppKit
 
-extension NSPasteboard.PasteboardType {
+nonisolated extension NSPasteboard.PasteboardType {
     static let transomTreePath = NSPasteboard.PasteboardType("transom.tree-path")
     /// The same, only for a file, which an editor can open.
     static let transomTreeFile = NSPasteboard.PasteboardType("transom.tree-file")
+    /// The path with its runner, for the trees of other projects.
+    static let transomTreeItem = NSPasteboard.PasteboardType("transom.tree-item")
 }
 
-/// Dragging files from one folder to another, which moves them, or to an editor, which opens them.
+/// Dragging files from one folder to another, which moves them, or copies them with Option held, or to an
+/// editor, which opens them. Files from anywhere else are copied, and so are the tree's in another app.
 extension FileTreePane {
     func outlineView(_: NSOutlineView, pasteboardWriterForItem item: Any) -> (any NSPasteboardWriting)? {
         guard let item = item as? TreeItem, item.isUsable else {
             return nil
         }
-        let dragged = NSPasteboardItem()
-        dragged.setString(item.path, forType: .transomTreePath)
-        if !item.isFolder {
-            dragged.setString(item.path, forType: .transomTreeFile)
+        // Another app would get what's in a folder that's dragged too a second time. Every row that's selected
+        // is dragged when one of them is.
+        let isAlone = !outline.isRowSelected(outline.row(forItem: item))
+        let isOutermost = isAlone || outermost(chosenInOutline).contains { $0 === item }
+        if project.runner.isThisMac || !isOutermost || !FileName.isUsable(item.name) {
+            return item.pasteboardItem(on: project.runner, withFile: isOutermost)
         }
-        // Other apps on this Mac can take the file itself.
-        if project.runner.isThisMac {
-            dragged.setString(URL(filePath: item.path).absoluteString, forType: .fileURL)
-        }
-        return dragged
+        return TreeFilePromise.make(for: item, in: project, over: view.window)
     }
 
     func outlineView(
         _ outlineView: NSOutlineView, validateDrop info: any NSDraggingInfo, proposedItem item: Any?,
         proposedChildIndex _: Int
     ) -> NSDragOperation {
-        guard isOwnDrag(info), project.runner.isConnected else {
+        let isMoving = isMoving(info)
+        guard project.runner.isConnected, isMoving || canCopy(info) else {
             return []
         }
         var target = item as? TreeItem
@@ -38,13 +40,20 @@ extension FileTreePane {
             target = outlineView.parent(forItem: file) as? TreeItem
         }
         outlineView.setDropItem(target, dropChildIndex: NSOutlineViewDropOnItemIndex)
+        guard isMoving else {
+            return .copy
+        }
         return moves(info, into: target ?? root).isEmpty ? [] : .move
     }
 
     func outlineView(
         _: NSOutlineView, acceptDrop info: any NSDraggingInfo, item: Any?, childIndex _: Int
     ) -> Bool {
-        let moves = moves(info, into: (item as? TreeItem) ?? root)
+        let folder = (item as? TreeItem) ?? root
+        guard isMoving(info) else {
+            return take(info.draggingPasteboard, into: folder.path)
+        }
+        let moves = moves(info, into: folder)
         guard !moves.isEmpty else {
             return false
         }
@@ -63,6 +72,28 @@ extension FileTreePane {
             return []
         }
         return (info.draggingPasteboard.pasteboardItems ?? []).compactMap { $0.string(forType: .transomTreeFile) }
+    }
+
+    private func isMoving(_ info: any NSDraggingInfo) -> Bool {
+        isOwnDrag(info) && !info.draggingSourceOperationMask.isDisjoint(with: [.move, .generic])
+    }
+
+    private func canCopy(_ info: any NSDraggingInfo) -> Bool {
+        info.draggingSourceOperationMask.contains(.copy) && IncomingFiles.areOn(info.draggingPasteboard)
+    }
+
+    /// Copies what's on a pasteboard into a folder, and shows the first of it. False when there's nothing.
+    func take(_ pasteboard: NSPasteboard, into folder: String) -> Bool {
+        let runners = (NSApp.delegate as? AppDelegate)?.runners.all ?? [project.runner]
+        guard let files = IncomingFiles(on: pasteboard, runners: runners) else {
+            return false
+        }
+        Task {
+            if let first = await project.take(files, into: folder, over: view.window).first {
+                reveal(first)
+            }
+        }
+        return true
     }
 
     private func isOwnDrag(_ info: any NSDraggingInfo) -> Bool {

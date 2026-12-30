@@ -44,8 +44,8 @@ final class FileTreePane: NSViewController {
         outline.target = self
         outline.doubleAction = #selector(openClicked)
         outline.menu = MainMenu.contextMenu(of: .fileTree)
-        outline.registerForDraggedTypes([.transomTreePath])
-        outline.setDraggingSourceOperationMask([.move, .generic], forLocal: true)
+        outline.registerForDraggedTypes([.transomTreePath] + IncomingFiles.types)
+        outline.setDraggingSourceOperationMask([.move, .generic, .copy], forLocal: true)
         outline.setDraggingSourceOperationMask(.copy, forLocal: false)
         outline.setAccessibilityLabel(String(localized: "Files"))
 
@@ -91,7 +91,11 @@ final class FileTreePane: NSViewController {
         return rows.compactMap { outline.item(atRow: $0) as? TreeItem }
     }
 
-    /// Where a new file goes: the chosen folder, or the one the chosen file is in.
+    var chosenInOutline: [TreeItem] {
+        outline.selectedRowIndexes.compactMap { outline.item(atRow: $0) as? TreeItem }
+    }
+
+    /// Where a new file goes, or a pasted one: the chosen folder, or the one the chosen file is in.
     var chosenFolder: String {
         guard let item = chosen.first else {
             return root.path
