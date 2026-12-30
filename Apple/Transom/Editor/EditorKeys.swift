@@ -49,26 +49,4 @@ enum EditorKeys {
         #selector(NSResponder.deleteToEndOfParagraph(_:)): .RowEnd,
     ]
 }
-
-/// The shortcuts of the commands that act on the text.
-enum EditorShortcuts {
-    private static let commands = Command.all.filter { $0.shortcut != nil && belongsToEditor($0) }
-
-    /// Those whose shortcut does something else outside the editor, and what that is.
-    static let shared = Command.all.filter { command in
-        Command.all.contains { $0.id != command.id && $0.shortcut != nil && $0.shortcut == command.shortcut }
-    }
-
-    static func belongsToEditor(_ command: Command) -> Bool {
-        EditorCanvas.instancesRespond(to: command.action)
-    }
-
-    static func command(for event: NSEvent) -> Command? {
-        commands.first { $0.shortcut?.matches(event) == true }
-    }
-
-    static func isShared(_ event: NSEvent) -> Bool {
-        shared.contains { $0.shortcut?.matches(event) == true }
-    }
-}
 #endif

@@ -103,6 +103,7 @@ class EditorWindowController: NSWindowController, EditorAreaOwner, NSWindowDeleg
     // MARK: What the window says
 
     func windowDidBecomeKey(_: Notification) {
+        MainMenu.showShortcuts(in: .active)
         area.refreshEditors()
         statusBar.update()
     }

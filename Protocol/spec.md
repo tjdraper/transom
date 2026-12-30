@@ -146,7 +146,7 @@ A connection watches only the projects it has opened, and the runner watches onl
 - **A folder that hasn't changed** has `"unchanged": true` in place of `entries`. One that can't be listed has an `error` (§16), and the others are still answered.
 - **`kind`** is `file`, `folder`, or `other`, such as a socket. A symlink has the kind of what it leads to, and `"link": true`. One that leads nowhere, or back to a folder it's in, is `other`.
 - **A name that isn't valid UTF-8** can't be sent exactly, so it has replacement characters and `"unusable": true`. It's shown, and can't be opened.
-- **With `"follow": true`,** the client gets **`folders/changed`** with the `paths` of followed folders whose entries change, and lists again the ones it's showing. A followed folder that can no longer be listed is named once, and then no longer followed. When thousands change at once, that's still one notification. `folders/unfollow`, with `paths`, stops. Followed folders are watched even when they're ignored (§7 of the plan).
+- **With `"follow": true`,** the client gets **`folders/changed`** with the `paths` of followed folders whose entries change, and lists again the ones it's showing. A followed folder that can no longer be listed is named once, and then no longer followed. When thousands change at once, that's still one notification. `folders/unfollow`, with `paths`, stops. Another listing of the same folder that is cancelled, or that came without `follow`, changes nothing about that. Followed folders are watched even when they're ignored (§7 of the plan).
 - **When a folder can't be watched,** such as past Linux's limit, the answer has `"notWatched"` with a `reason`, `tooMany` or `unavailable`, and for `tooMany` the name of the `setting` to raise.
 
 The folder picker for adding a project uses the same request, without `follow`.
@@ -399,6 +399,11 @@ For each document it has open or has unanswered edits in, the client keeps the l
 - **Text the file's encoding can't hold** gets `cannotEncode`, with the `offset` of the first such code point.
 - **A save is answered once it's flushed to disk.** One that fails leaves the file and the unsaved edits as they were.
 
+**`document/saveAs`** takes a `documentId`, the `version` to save, and a `path`. It writes the text there, in the document's encoding, making any folders missing above it. The document is then the new file's, as if it had been renamed: it keeps its `documentId` and `version`, and everyone who has it open, this connection included, gets `document/changed` with the new `state.path`. The file it had stays as it was last saved, and gets a document of its own when it's next opened.
+
+- **It replaces a file only when given its `revision`** (§8) as `replace`, which is for a person to choose. Otherwise it's refused with `alreadyExists`, and with `outOfDate` when the file has changed since. A file that's open somewhere, or has unsaved edits, is never replaced, and gets `isOpen`. The document's own path always gets `alreadyExists`.
+- **When it's refused,** nothing has changed. `hasConflicts` and `cannotEncode` mean the same as for a save.
+
 **`document/revert`,** with `documentId` and `version`, throws away the unsaved edits and conflicts. It answers like an edit: the same `version`, and `merged` to the file's text. Only a person asks for it.
 
 **Files with unsaved edits,** or with a conflict, open or not, are `{"path", "documentId", "version", "conflicts", "changedAt"}`, with `conflicts` as a count.
@@ -407,7 +412,7 @@ For each document it has open or has unanswered edits in, the client keeps the l
 - **`documents/unsaved`** sends a project's connections the whole list, with its `projectId`, when a file joins it, leaves it, or gets or loses a conflict.
 - **Files in no project** have a list of their own, with `projectId` as `null`, which goes to every signed-in connection.
 
-**Nothing else writes to a project's files,** apart from §8's file operations, and `documents/changeTogether` and `documents/undoTogether` with `save`.
+**Nothing else writes to a project's files,** apart from §8's file operations, `document/saveAs`, and `documents/changeTogether` and `documents/undoTogether` with `save`.
 
 ## 11. Changing many files at once
 
@@ -542,6 +547,7 @@ An error has a `code`, a `message`, and sometimes `data`. Clients act on the `co
 | 1022 | `alreadyExists` | Something is already at that path |
 | 1023 | `noTrash` | There's no trash, so deleting would be permanent |
 | 1024 | `writeFailed` | `data.reason` is `denied`, `readOnly`, `full`, or `other` |
+| 1025 | `isOpen` | The file to replace is open, or has unsaved edits |
 | 1030 | `outOfDate` | It changed since the version or revision given |
 | 1031 | `versionGone` | The runner no longer has that version |
 | 1032 | `hasConflicts` | A conflict has to be settled first |
@@ -611,7 +617,7 @@ Names, keys, and paths in fixtures are made up.
 | `files/look`, `files/send`, `files/put`, `files/undoAdding` | |
 | `document/open`, `document/read`, `document/close`, `document/upload` | |
 | `document/edit`, `document/resolve`, `document/revert`, `document/setEncoding` | |
-| `documents/save`, `documents/listUnsaved`, `documents/changeTogether`, `documents/undoTogether` | |
+| `document/saveAs`, `documents/save`, `documents/listUnsaved`, `documents/changeTogether`, `documents/undoTogether` | |
 | `search/files`, `search/text` | |
 | `git/committed` | |
 | `editorConfig/read` | |

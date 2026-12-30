@@ -51,6 +51,20 @@ public struct DocumentVersion: Codable, Equatable, Sendable {
     public let version: Version
 }
 
+/// Saves a document as another file, which is its own from then on. `replace` is the revision of the file
+/// there, when a person chose to replace it.
+public struct DocumentSaveAs: Codable, Equatable, Sendable {
+    private enum CodingKeys: String, CodingKey {
+        case documentID = "documentId"
+        case version, path, replace
+    }
+
+    public let documentID: String
+    public let version: Version
+    public let path: String
+    public let replace: String?
+}
+
 /// Changes the encoding a file is saved in, or read as.
 public struct EncodingChange: Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {

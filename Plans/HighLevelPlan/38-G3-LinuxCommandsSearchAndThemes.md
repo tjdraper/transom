@@ -5,7 +5,7 @@
 References like §3 point to [00-Info.md](00-Info.md).
 
 - **C10 to C13 on Linux:** commands, shortcuts, the palette, files changed by other programs, quick open, search, and themes.
-- **Commands** from C10's list, with PHPStorm's Linux shortcuts. Check them against Omarchy's own, and list any that clash.
+- **Commands** from C10's list, in `Commands/commands.json`, with PHPStorm's Linux shortcuts, the settings to change them, and Save As, whose dialog for another computer lists files to save over and makes new folders. Check them against Omarchy's own, and list any that clash.
 - **The settings folder** from C14, including one on a mounted cloud drive. Some mounts never say that a file changed, so it's also read when the app comes to the front. Its `Fonts` folder is loaded as on the Mac.
 - **The application menu,** since Omarchy has no menu bar.
 

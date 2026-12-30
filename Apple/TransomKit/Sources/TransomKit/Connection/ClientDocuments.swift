@@ -129,7 +129,7 @@ extension RunnerClient {
         }
     }
 
-    private func document(of link: DocumentLink) -> OpenDocument? {
+    func document(of link: DocumentLink) -> OpenDocument? {
         followers.first { $0.link === link }?.document
     }
 

@@ -6,15 +6,6 @@ enum PreviewMode: String, Codable, CaseIterable {
     case code, both, preview
 }
 
-extension Command {
-    static let previews = PreviewMode.allCases.map { mode in
-        Command(
-            id: "show.\(mode.rawValue)", title: mode.title, place: .view,
-            action: #selector(EditorWindowController.showPreview(_:)), submenu: .preview, value: mode.rawValue
-        )
-    }
-}
-
 private extension PreviewMode {
     var title: String {
         switch self {

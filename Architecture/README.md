@@ -7,10 +7,11 @@ Transom is organized by what people do with it, such as opening a project or sea
 | Folder | What it is | Reached by |
 | --- | --- | --- |
 | `Runner/` | The `transom` binary, in Go: the runner, and the command that talks to it | Every client, only through the protocol |
-| `Core/` | The text editor's logic in C++20: text, undo, selections, editing, layout, highlighting, folding, finding, comparing, indentation, and EditorConfig. It draws nothing | Both apps, directly |
+| `Core/` | The text editor's logic in C++20: text, undo, selections, editing, layout, highlighting, folding, finding, matching names, comparing, indentation, and EditorConfig. It draws nothing | Both apps, directly |
 | `Apple/` | The app for Mac, iPad, and iPhone, and `TransomKit`, the protocol's client in Swift | |
 | `Linux/` | The app for Linux, in C++20 and Qt 6 Quick, with the protocol's client in `src/Protocol/` | |
 | `Protocol/` | The spec, and the fixtures every client tests against | All three clients' tests |
+| `Commands/` | The one list of commands, with their menus and shortcuts | Both apps |
 | `Languages/` | A module for each language | The runner, and the core, which has a copy built in |
 | `Grammars/` | Tree-sitter and its parsers, exactly as their authors released them | The core |
 | `RE2/` | Google's regular expressions, exactly as released | The core |
@@ -89,9 +90,20 @@ The runner refuses to open one as a document. `FileReading` then reads its begin
 
 An SVG opens as text. `SVGPreview` shows what it draws, beside the editor or in place of it, from the same `Document`. `SVGDrawing` has macOS draw it, away from the main thread.
 
+## Commands
+
+1. **`Commands/commands.json`** has every command, with its menu, its shortcuts, and where it works. `CommandActions`, in the app, has what each one does.
+2. **`MainMenu`** makes the menu bar from it. macOS asks whatever has the keyboard whether each command can run, and the palette goes by the same answers.
+3. **`ShortcutSettings`** has every command's shortcuts as they are now, and says which command one runs when two in different places share it.
+4. **`CommandPalette`** lists them all, found with the core's `NameQuery`.
+
+## Saving as another file
+
+The runner writes the text to the new path, and moves the document there, in `documents/savingas.go`. The app only hears that its file has another path, as after a rename.
+
 ## Settings
 
-`Settings` has how the app looks and behaves, from the JSON files in one folder. Changing one tells every window. A project's own settings are its runner's, and never go there.
+`Settings` has how the app looks and behaves, and the shortcuts that were changed, from the JSON files in one folder. Changing one tells every window. A project's own settings are its runner's, and never go there.
 
 ## EditorConfig
 

@@ -238,8 +238,9 @@ final class StatusBar: NSView {
     private func encodingMenu() -> NSMenu {
         let menu = NSMenu()
         for submenu in [Command.Submenu.encoding, .rereadAs] {
-            let item = NSMenuItem(title: submenu.title, action: nil, keyEquivalent: "")
-            item.submenu = MainMenu.menu(of: submenu)
+            let choices = MainMenu.menu(of: submenu)
+            let item = NSMenuItem(title: choices.title, action: nil, keyEquivalent: "")
+            item.submenu = choices
             menu.addItem(item)
         }
         return menu

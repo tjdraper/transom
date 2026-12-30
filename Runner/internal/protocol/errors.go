@@ -28,6 +28,7 @@ const (
 	CodeAlreadyExists   Code = 1022
 	CodeNoTrash         Code = 1023
 	CodeWriteFailed     Code = 1024
+	CodeIsOpen          Code = 1025
 	CodeOutOfDate       Code = 1030
 	CodeVersionGone     Code = 1031
 	CodeHasConflicts    Code = 1032
@@ -58,6 +59,7 @@ var codeNames = map[Code]string{
 	CodeAlreadyExists:   "alreadyExists",
 	CodeNoTrash:         "noTrash",
 	CodeWriteFailed:     "writeFailed",
+	CodeIsOpen:          "isOpen",
 	CodeOutOfDate:       "outOfDate",
 	CodeVersionGone:     "versionGone",
 	CodeHasConflicts:    "hasConflicts",

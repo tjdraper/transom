@@ -124,6 +124,11 @@ func WriteFailed(reason string) *Error {
 	return withData(CodeWriteFailed, "The change couldn't be written.", map[string]string{"reason": reason})
 }
 
+// IsOpen is for a file that can't be replaced while its own document may be needed.
+func IsOpen() *Error {
+	return &Error{Code: CodeIsOpen, Message: "That file is open, or has unsaved edits."}
+}
+
 // OutOfDate is for something that has changed since the version or revision given.
 func OutOfDate() *Error {
 	return &Error{Code: CodeOutOfDate, Message: "It has changed since."}

@@ -220,7 +220,7 @@ The project uses Swift 6. The app sets `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActo
 
 ## Commands
 
-Every command is defined once, in the shared list, with its name, menu, shortcut, and when it's available (§9). The menus, the palette, and the shortcut settings are built from it. Never add a menu item, shortcut, or button that does something the list doesn't have.
+Every command is defined once, in the shared list, `Commands/commands.json`, with its name, menu, shortcut, and when it's available (§9). The menus, the palette, and the shortcut settings are built from it. Never add a menu item, shortcut, or button that does something the list doesn't have.
 
 The Mac app is a proper Mac app, with the system's own controls, menus, window tabs, Settings window, and text behavior. The apps on iPad, iPhone, and Linux follow their own platforms the same way. When a standard behavior and a custom one would both work, use the standard one.
 

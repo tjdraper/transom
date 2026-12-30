@@ -26,6 +26,7 @@ final class FakeRunner: Sendable {
         var edits: [String: Int] = [:]
         var connection: Connection?
         var refusesToSave = false
+        var refusals = ["refused": ErrorCode.notFound]
         var saves = 0
         var methods: [String] = []
 
@@ -105,6 +106,11 @@ final class FakeRunner: Sendable {
         contents.withLock { $0.refusesToSave = true }
     }
 
+    /// As when what's in the way isn't what it was.
+    func refuseSavingAs() {
+        contents.withLock { $0.refusals["document/saveAs"] = .outOfDate }
+    }
+
     func addAtStart(_ added: String) throws {
         try change(.atStart(added))
     }
@@ -136,6 +142,9 @@ final class FakeRunner: Sendable {
             contents.methods.append(request.method ?? "")
             let params = request.params ?? .null
             switch request.method {
+            case let method? where contents.refusals[method] != nil:
+                let error = contents.refusals[method].map { RunnerError(code: $0, message: "No.") }
+                return Envelope(id: request.id, error: error)
             case "hello":
                 return Envelope(id: request.id, result: .object([
                     "protocol": .object(["version": .integer(1), "oldest": .integer(1)]),
@@ -168,8 +177,6 @@ final class FakeRunner: Sendable {
                 return nil
             case "echo":
                 return Envelope(id: request.id, result: params)
-            case "refused":
-                return Envelope(id: request.id, error: RunnerError(code: .notFound, message: "No."))
             default:
                 return Envelope(id: request.id, result: .object([:]))
             }

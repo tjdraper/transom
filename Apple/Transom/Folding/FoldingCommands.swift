@@ -2,39 +2,6 @@
 import AppKit
 import TransomCore
 
-/// Folding, with PHPStorm's shortcuts.
-extension Command {
-    static let folding = [
-        fold("fold", String(localized: "Fold"), #selector(EditorCanvas.fold(_:)), Shortcut("-")),
-        fold("unfold", String(localized: "Unfold"), #selector(EditorCanvas.unfold(_:)), Shortcut("=")),
-        fold(
-            "foldNested", String(localized: "Fold with Everything Inside"),
-            #selector(EditorCanvas.foldNested(_:)), Shortcut("-", [.command, .option])
-        ),
-        fold(
-            "unfoldNested", String(localized: "Unfold with Everything Inside"),
-            #selector(EditorCanvas.unfoldNested(_:)), Shortcut("=", [.command, .option])
-        ),
-        fold(
-            "foldAll", String(localized: "Fold All"), #selector(EditorCanvas.foldAll(_:)),
-            Shortcut("-", [.command, .shift]), startsGroup: true
-        ),
-        fold(
-            "unfoldAll", String(localized: "Unfold All"), #selector(EditorCanvas.unfoldAll(_:)),
-            Shortcut("=", [.command, .shift])
-        ),
-    ]
-
-    private static func fold(
-        _ id: String, _ title: String, _ action: Selector, _ shortcut: Shortcut, startsGroup: Bool = false
-    ) -> Command {
-        Command(
-            id: id, title: title, place: .code, action: action, shortcut: shortcut, submenu: .folding,
-            startsGroup: startsGroup || id == "fold"
-        )
-    }
-}
-
 extension EditorCanvas {
     static let foldingCommands: Set<Selector> = [
         #selector(fold(_:)), #selector(unfold(_:)), #selector(foldNested(_:)), #selector(unfoldNested(_:)),

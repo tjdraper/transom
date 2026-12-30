@@ -13,14 +13,27 @@ protocol FolderDisplay: AnyObject {
 /// changes, and nothing is asked about the others.
 final class ProjectFolders {
     let root: TreeItem
-    private let runner: Runner
+    private let ask: (FolderListRequest) async throws -> FolderList
+    private let letGo: (PathList) async throws -> Void
     private var followed: [String: TreeItem] = [:]
     private var listing: [String: Task<Void, Never>] = [:]
     private let displays = NSHashTable<AnyObject>.weakObjects()
 
-    init(root: TreeItem, runner: Runner) {
+    init(
+        root: TreeItem, asking ask: @escaping (FolderListRequest) async throws -> FolderList,
+        lettingGo letGo: @escaping (PathList) async throws -> Void
+    ) {
         self.root = root
-        self.runner = runner
+        self.ask = ask
+        self.letGo = letGo
+    }
+
+    convenience init(root: TreeItem, runner: Runner) {
+        self.init(root: root) { [client = runner.client] in
+            try await client.request("folders/list", $0)
+        } lettingGo: { [client = runner.client] in
+            let _: Nothing = try await client.request("folders/unfollow", $0)
+        }
     }
 
     func add(_ display: any FolderDisplay) {
@@ -42,12 +55,19 @@ final class ProjectFolders {
         }
         Task {
             // Without a connection there's nothing to stop, since a new one starts with nothing followed.
-            let _: Nothing? = try? await runner.client.request("folders/unfollow", PathList(paths: [folder.path]))
+            try? await letGo(PathList(paths: [folder.path]))
         }
     }
 
     func changed(_ paths: [String]) {
         list(paths.compactMap { followed[$0] })
+    }
+
+    /// Lists the folder that something was in, once a runner has said it's gone.
+    func gone(_ path: String) async {
+        if path != root.path, let folder = known(at: path.parentPath) {
+            await list(folder)
+        }
     }
 
     func connected() {
@@ -95,7 +115,7 @@ final class ProjectFolders {
             await listing.value
             return
         }
-        let task = Task { await ask(for: [folder]) }
+        let task = Task { await list(all: [folder]) }
         listing[folder.path] = task
         await task.value
         listing[folder.path] = nil
@@ -105,16 +125,16 @@ final class ProjectFolders {
         guard !folders.isEmpty else {
             return
         }
-        Task { await ask(for: folders) }
+        Task { await list(all: folders) }
     }
 
-    private func ask(for folders: [TreeItem]) async {
+    private func list(all folders: [TreeItem]) async {
         let request = FolderListRequest(
             folders: folders.map { .init(path: $0.path, revision: $0.children == nil ? nil : $0.revision) },
             follow: true
         )
         // One that's refused, or lost with the connection, is asked for again on the next one.
-        guard let list: FolderList = try? await runner.client.request("folders/list", request) else {
+        guard let list = try? await ask(request) else {
             return
         }
         for (folder, listed) in zip(folders, list.folders) {
@@ -125,6 +145,9 @@ final class ProjectFolders {
             forgetFolders(goneFrom: folder, before: before)
             for display in displays.allObjects {
                 (display as? any FolderDisplay)?.folderChanged(folder, from: before)
+            }
+            if listed.error?.code == .notFound {
+                await gone(folder.path)
             }
         }
     }

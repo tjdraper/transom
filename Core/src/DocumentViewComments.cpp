@@ -14,14 +14,14 @@ namespace transom {
 
 namespace {
 
+constexpr std::string_view kSpace = " ";
+
 // How one line is commented out. Without anything to end it, it ends with the line.
 struct Marks {
     std::string open;
     std::string close;
 
     [[nodiscard]] bool isEmpty() const { return open.empty(); }
-    // PHPStorm leaves no room inside marks that come from HTML.
-    [[nodiscard]] std::string_view space() const { return close.empty() || open == "/*" ? " " : ""; }
 };
 
 Marks marksFor(Document& document, Surroundings& around, const SurroundingLine& line) {
@@ -125,9 +125,9 @@ void DocumentView::toggleLineComment() {
         }
         // The marks line up, and a line that's further in keeps the rest of its indentation after them.
         const std::string rest = columns > least ? std::string(static_cast<std::size_t>(columns - least), ' ') : "";
-        replace(line, 0, indent, around.indentText(least) + marks.open + std::string(marks.space()) + rest);
+        replace(line, 0, indent, around.indentText(least) + marks.open + std::string(kSpace) + rest);
         if (!marks.close.empty()) {
-            replace(line, end, end, std::string(marks.space()) + marks.close);
+            replace(line, end, end, std::string(kSpace) + marks.close);
         }
     }
     const bool isCaret = copiesWholeLines();
@@ -144,7 +144,7 @@ void DocumentView::toggleLineComment() {
         if (isBlank && isOneLine && !areAllCommented) {
             const Marks marks = marksFor(*document_, around, around.line(index));
             caret = moved(edits, around.line(index).start, false) + around.indentText(least).size() +
-                    static_cast<std::int64_t>(marks.open.size() + marks.space().size());
+                    static_cast<std::int64_t>(marks.open.size() + kSpace.size());
         } else if (index + 1 < LineIndex{rope().lineCount()}) {
             // Straight below where it is once the marks have moved it.
             const ByteOffset start = rope().lineStart(index);
@@ -165,8 +165,9 @@ void DocumentView::toggleBlockComment() {
     std::int64_t shift = 0;
     for (const Selection& selection : selections_) {
         const ByteRange range = selection.range();
-        const LanguageInfo* info = around.language(range.start);
-        const bool isJsx = document_->isBetweenJsxTags(range.start);
+        const ByteRange commented = blockToComment(range);
+        const LanguageInfo* info = around.language(commented.start);
+        const bool isJsx = document_->isBetweenJsxTags(commented.start);
         const std::string open = isJsx ? "{/*" : std::string(info == nullptr ? "" : info->blockComment.open);
         const std::string close = isJsx ? "*/}" : std::string(info == nullptr ? "" : info->blockComment.close);
         if (open.empty() || (!edits.empty() && edits.back().range.end > range.start)) {
@@ -185,14 +186,13 @@ void DocumentView::toggleBlockComment() {
             }
             const auto openLength = static_cast<std::int64_t>(open.size());
             const auto closeLength = static_cast<std::int64_t>(close.size());
-            const bool isSpaced =
-                comment->length() >= openLength + closeLength + 2 &&
-                rope().string({.start = comment->start + openLength, .end = comment->start + openLength + 1}) == " " &&
-                rope().string({.start = comment->end - closeLength - 1, .end = comment->end - closeLength}) == " ";
-            const std::int64_t space = isSpaced ? 1 : 0;
+            const std::string inside =
+                rope().string({.start = comment->start + openLength, .end = comment->end - closeLength});
+            const std::int64_t before = inside.starts_with(kSpace) ? 1 : 0;
+            const std::int64_t after = inside.size() > 1 && inside.ends_with(kSpace) ? 1 : 0;
             const std::vector<Edit> removed = {
-                {.range = {.start = comment->start, .end = comment->start + openLength + space}, .text = {}},
-                {.range = {.start = comment->end - closeLength - space, .end = comment->end}, .text = {}}};
+                {.range = {.start = comment->start, .end = comment->start + openLength + before}, .text = {}},
+                {.range = {.start = comment->end - closeLength - after, .end = comment->end}, .text = {}}};
             selections.push_back({.anchor = moved(removed, selection.anchor, true) + shift,
                                   .head = moved(removed, selection.head, true) + shift,
                                   .goalX = {}});
@@ -202,25 +202,53 @@ void DocumentView::toggleBlockComment() {
             }
             continue;
         }
-        // Selecting whole lines ends at the start of the one below them.
-        ByteOffset end = range.end;
-        if (!range.isEmpty() && rope().lineStart(rope().line(end)) == end) {
-            end = std::max(document_->visibleEnd(rope().line(end) - 1), range.start);
+        if (!edits.empty() && edits.back().range.end > commented.start) {
+            selections.push_back({.anchor = moved(edits, selection.anchor, true),
+                                  .head = moved(edits, selection.head, true),
+                                  .goalX = {}});
+            continue;
         }
-        const Rope opening = Rope::fromText(open);
-        const Rope closing = Rope::fromText(close);
-        edits.push_back({.range = {.start = range.start, .end = range.start}, .text = opening});
-        edits.push_back({.range = {.start = end, .end = end}, .text = closing});
+        const Rope opening = Rope::fromText(open + std::string(kSpace));
+        const Rope closing = Rope::fromText(std::string(kSpace) + close);
+        edits.push_back({.range = {.start = commented.start, .end = commented.start}, .text = opening});
+        edits.push_back({.range = {.start = commented.end, .end = commented.end}, .text = closing});
         // A cursor goes inside, to write in it. A selection takes the marks in, so they can be taken off again.
         const std::int64_t both = opening.byteCount() + closing.byteCount();
-        const ByteOffset start = range.start + shift + (range.isEmpty() ? opening.byteCount() : 0);
-        const ByteOffset last = range.isEmpty() ? start : range.end + shift + both;
+        const ByteOffset start =
+            std::min(range.start, commented.start) + shift + (range.isEmpty() ? opening.byteCount() : 0);
+        const ByteOffset last = range.isEmpty() ? start : std::max(range.end, commented.end) + shift + both;
         const bool isForward = selection.anchor <= selection.head;
         selections.push_back(isForward ? Selection{.anchor = start, .head = last, .goalX = {}}
                                        : Selection{.anchor = last, .head = start, .goalX = {}});
         shift += both;
     }
     applyEdits(edits, std::move(selections), Document::EditKind::Other);
+}
+
+// What a block comment goes around. Within a line it's what's selected, and over several it's all of their code.
+ByteRange DocumentView::blockToComment(ByteRange range) const {
+    LineIndex first = rope().line(range.start);
+    LineIndex last = rope().line(range.end);
+    if (first == last) {
+        return range;
+    }
+    // Selecting whole lines ends at the start of the one below them.
+    if (rope().lineStart(last) == range.end) {
+        last = last - 1;
+    }
+    Surroundings around(*document_);
+    while (first < last && around.line(first).isBlank()) {
+        first = first + 1;
+    }
+    while (first < last && around.line(last).isBlank()) {
+        last = last - 1;
+    }
+    const SurroundingLine& opened = around.line(first);
+    const std::size_t indent = opened.isBlank() ? 0 : opened.indent();
+    const ByteOffset start = opened.start + static_cast<std::int64_t>(indent);
+    const SurroundingLine& closed = around.line(last);
+    const std::size_t code = closed.isBlank() ? closed.text.size() : closed.indent() + closed.trimmed().size();
+    return {.start = start, .end = closed.start + static_cast<std::int64_t>(code)};
 }
 
 // The comment that's selected, or that the cursor is in.

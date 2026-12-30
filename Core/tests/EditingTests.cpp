@@ -354,20 +354,42 @@ void testComments() {
            "<?php\n«if ($a) {\n\n    b();\n}\n»c();\n");
     expect("css", "a¦ {\n}\n", line, "/* a { */\n}¦\n");
     expect("css", "«/* a { */»\n", line, "«a {»\n");
-    expect("html", "<p>¦</p>\n<b></b>\n", line, "<!--<p></p>-->\n<b></b>¦\n");
+    expect("html", "<p>¦</p>\n<b></b>\n", line, "<!-- <p></p> -->\n<b></b>¦\n");
     expect("html", "<script>\nlet¦ a;\n</script>\n", line, "<script>\n// let a;\n</scri¦pt>\n");
-    expect("twig", "<p>¦</p>\n", line, "{#<p></p>#}\n¦");
+    expect("twig", "<p>¦</p>\n", line, "{# <p></p> #}\n¦");
     expect("tsx", "const a = (\n    <div>\n        <b¦ />\n    </div>\n);\n", line,
-           "const a = (\n    <div>\n        {/*<b />*/}\n    </div>¦\n);\n");
+           "const a = (\n    <div>\n        {/* <b /> */}\n    </div>¦\n);\n");
     expect("tsx", "const a = (\n    <div>\n        {/* <b¦ /> */}\n    </div>\n);\n", line,
            "const a = (\n    <div>\n        <b />\n    </div>¦\n);\n");
     expect("", "o¦ne\n", line, "o¦ne\n");
-    expect("php", "<?php\nfoo(«$a»);\n", block, "<?php\nfoo(«/*$a*/»);\n");
+    expect("php", "<?php\nfoo(«$a»);\n", block, "<?php\nfoo(«/* $a */»);\n");
     expect("php", "<?php\nfoo(/* «$a» */);\n", block, "<?php\nfoo(«$a»);\n");
     expect("php", "<?php\nfoo(«/* $a */»);\n", block, "<?php\nfoo(«$a»);\n");
     expect("php", "<?php\nfoo(/* $¦a */);\n", block, "<?php\nfoo($¦a);\n");
-    expect("php", "<?php\nfoo(¦);\n", block, "<?php\nfoo(/*¦*/);\n");
-    expect("php", "<?php\n«foo();\n»", block, "<?php\n«/*foo();*/\n»");
+    expect("php", "<?php\nfoo(¦);\n", block, "<?php\nfoo(/* ¦ */);\n");
+    expect("php", "<?php\n«foo();\n»", block, "<?php\n«/* foo(); */\n»");
+    expect("html", "<div>\n    ¦\n</div>\n", line, "<div>\n    <!-- ¦ -->\n</div>\n");
+    expect("html", "<!--<p>¦</p>-->\n", line, "<p></p>\n¦");
+    // A selection over several lines takes in all of their code.
+    const std::string function = "    public function asdf(): string\n    {\n        return 'asdf';\n    }";
+    expect("php", "<?php\n    public fun«ction asdf(): string\n    {\n        return 'asdf';\n  »  }\n", block,
+           "<?php\n    «/* public function asdf(): string\n    {\n        return 'asdf';\n    } */»\n");
+    expect("php", "<?php\n«" + function + "\n»", block,
+           "<?php\n«    /* public function asdf(): string\n    {\n        return 'asdf';\n    } */\n»");
+    expect("php", "<?php\n«    /* public function asdf(): string\n    {\n        return 'asdf';\n    } */\n»", block,
+           "<?php\n«" + function + "\n»");
+    expect("php", "<?php\n«\n    a();  \n    b();  \n\n»c();\n", block,
+           "<?php\n«\n    /* a();  \n    b(); */  \n\n»c();\n");
+    expect("php", "<?php\n«    foo();\n»", block, "<?php\n«    /* foo(); */\n»");
+    expect("php", "<?php\nfoo(/* ¦ */);\n", block, "<?php\nfoo(¦);\n");
+    expect("php", "<?php\nfoo(/* ¦*/);\n", block, "<?php\nfoo(¦);\n");
+    expect("php", "<?php\nfoo(/*$¦a*/);\n", block, "<?php\nfoo($¦a);\n");
+    expect("html", "  <p>«a\n  </p»>\n", block, "  «<!-- <p>a\n  </p> -->»\n");
+    expect("twig", "{{ ¦ }}\n", block, "{{ {# ¦ #} }}\n");
+    expect("css", "«a {\n}\n»", block, "«/* a {\n} */\n»");
+    expect("tsx", "const a = (\n    <div>\n        «<b />\n        <i />»\n    </div>\n);\n", block,
+           "const a = (\n    <div>\n        «{/* <b />\n        <i /> */}»\n    </div>\n);\n");
+    expect("tsx", "const a = <p>o«ne\n    two»</p>;\n", block, "«/* const a = <p>one\n    two</p>; */»\n");
 }
 
 void testCase() {

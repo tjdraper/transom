@@ -17,6 +17,7 @@ public actor RunnerClient {
 
     let session: RunnerSession
     var followers: [Follower] = []
+    var settling: [Settling] = []
     let edits: KeptEdits
     var isKeepingEdits = true
     var writingTexts: [UUID: Task<Void, Never>] = [:]
@@ -95,6 +96,7 @@ public actor RunnerClient {
         transport = nil
         retrySignal?.resume()
         retrySignal = nil
+        stopSettling()
         report.finish()
     }
 
@@ -190,6 +192,7 @@ public actor RunnerClient {
         for answer in lost.values {
             answer.resume(throwing: NotConnected())
         }
+        stopSettling()
         failures += 1
         if let newState {
             set(newState)
@@ -248,6 +251,7 @@ extension RunnerClient {
             transport?.close()
         }
         updateLinks()
+        resumeSettled()
         watchForSilence()
     }
 

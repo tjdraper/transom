@@ -2,31 +2,6 @@
 import AppKit
 import TransomCore
 
-/// The commands about what's changed since the last commit, with PHPStorm's shortcuts.
-extension Command {
-    static let changes = [
-        Command(
-            id: "nextChange", title: String(localized: "Go to Next Change"), place: .navigate,
-            action: #selector(EditorCanvas.goToNextChange(_:)),
-            shortcut: Shortcut("\u{F701}", [.control, .option, .shift]), startsGroup: true
-        ),
-        Command(
-            id: "previousChange", title: String(localized: "Go to Previous Change"), place: .navigate,
-            action: #selector(EditorCanvas.goToPreviousChange(_:)),
-            shortcut: Shortcut("\u{F700}", [.control, .option, .shift])
-        ),
-        Command(
-            id: "showOldLines", title: String(localized: "Show Lines from Last Commit"), place: .navigate,
-            action: #selector(EditorCanvas.showOldLines(_:))
-        ),
-        Command(
-            id: "putBackLines", title: String(localized: "Put Back Lines from Last Commit"), place: .code,
-            action: #selector(EditorCanvas.putBackLines(_:)), shortcut: Shortcut("z", [.command, .option]),
-            startsGroup: true
-        ),
-    ]
-}
-
 extension EditorCanvas {
     /// Whether a command about changes can run, or nil when it's about something else.
     func canChangeBack(_ action: Selector) -> Bool? {

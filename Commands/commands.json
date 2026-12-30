@@ -1,0 +1,289 @@
+{
+  "menus": [
+    {"id": "app", "title": "Transom", "groups": [
+      [
+        {"id": "about", "title": "About Transom"}
+      ],
+      [
+        {"id": "showSettings", "title": "Settings…", "apple": ["cmd+,"]}
+      ],
+      [
+        {"submenu": "services", "title": "Services"}
+      ],
+      [
+        {"id": "hide", "title": "Hide Transom", "apple": ["cmd+h"]},
+        {"id": "hideOthers", "title": "Hide Others", "apple": ["alt+cmd+h"]},
+        {"id": "showAll", "title": "Show All"}
+      ],
+      [
+        {"id": "quit", "title": "Quit Transom", "apple": ["cmd+q"]}
+      ]
+    ]},
+    {"id": "file", "title": "File", "groups": [
+      [
+        {"id": "newFile", "title": "New File…", "apple": ["cmd+n"], "in": ["fileTree"]},
+        {"id": "newFolder", "title": "New Folder…", "apple": ["shift+cmd+n"], "in": ["fileTree"]}
+      ],
+      [
+        {"id": "openFolder", "title": "Open…", "apple": ["cmd+o"]},
+        {"submenu": "openRecent", "title": "Open Recent"},
+        {"id": "showProjects", "title": "Recent Projects", "apple": ["alt+shift+cmd+o"]},
+        {"id": "openProjectInTab", "title": "Open Project in New Tab…"},
+        {"id": "openProjectInWindow", "title": "Open Project in New Window…"},
+        {"id": "openChosen", "title": "Open Selected Files", "where": "tree", "apple": ["cmd+down"], "in": ["fileTree"]}
+      ],
+      [
+        {"id": "save", "title": "Save", "apple": ["cmd+s"]},
+        {"id": "saveAs", "title": "Save As…", "apple": ["shift+cmd+s"], "in": ["fileTab"]},
+        {"id": "saveAll", "title": "Save All", "apple": ["alt+cmd+s"]}
+      ],
+      [
+        {"id": "closeTab", "title": "Close File Tab", "apple": ["cmd+w"], "in": ["fileTab"]},
+        {"id": "closeOtherTabs", "title": "Close Other File Tabs", "apple": ["alt+cmd+w"], "in": ["fileTab"]},
+        {"id": "closeTabsToRight", "title": "Close File Tabs to the Right", "in": ["fileTab"]},
+        {"id": "reopenClosedTab", "title": "Reopen Closed File Tab", "apple": ["shift+cmd+t"]},
+        {"id": "closeWindow", "title": "Close Window", "apple": ["shift+cmd+w"]},
+        {"id": "closeProject", "title": "Close Project"}
+      ],
+      [
+        {"id": "renameFile", "title": "Rename", "where": "tree", "apple": ["alt+r", "shift+f6"], "in": ["fileTree"]},
+        {"id": "duplicateFile", "title": "Duplicate", "where": "tree", "apple": ["f5"], "in": ["fileTree"]},
+        {"id": "moveToTrash", "title": "Move to Trash", "where": "tree", "apple": ["cmd+delete"], "in": ["fileTree"]}
+      ],
+      [
+        {"id": "showInFinder", "title": "Show in Finder", "where": "tree", "in": ["fileTree"]},
+        {"id": "openElsewhere", "title": "Open in Its Own App", "in": ["fileTab"]},
+        {"id": "saveCopy", "title": "Save a Copy…", "where": "tree", "in": ["fileTree"]},
+        {"id": "copyPath", "title": "Copy Path", "apple": ["shift+cmd+c"], "in": ["fileTree", "fileTab"]},
+        {"id": "copyRelativePath", "title": "Copy Path in Project", "apple": ["alt+shift+cmd+c"], "in": ["fileTree", "fileTab"]}
+      ],
+      [
+        {"submenu": "language", "title": "Language", "groups": [
+          [
+            {"id": "language", "each": "language"}
+          ]
+        ]},
+        {"submenu": "indentation", "title": "Indentation", "groups": [
+          [
+            {"id": "indentation.spaces2", "title": "2 Spaces", "value": "2"},
+            {"id": "indentation.spaces4", "title": "4 Spaces", "value": "4"},
+            {"id": "indentation.spaces8", "title": "8 Spaces", "value": "8"},
+            {"id": "indentation.tabs", "title": "Tabs", "value": "tabs"}
+          ]
+        ]},
+        {"submenu": "lineEndings", "title": "Line Endings", "groups": [
+          [
+            {"id": "lineEndings", "each": "lineEnding"}
+          ]
+        ]},
+        {"submenu": "encoding", "title": "Save with Encoding", "groups": [
+          [
+            {"id": "encoding", "each": "encoding"}
+          ]
+        ]},
+        {"submenu": "rereadAs", "title": "Read Again with Encoding", "groups": [
+          [
+            {"id": "rereadAs", "each": "encoding"}
+          ]
+        ]}
+      ]
+    ]},
+    {"id": "edit", "title": "Edit", "groups": [
+      [
+        {"id": "undo", "title": "Undo", "apple": ["cmd+z"]},
+        {"id": "redo", "title": "Redo", "apple": ["shift+cmd+z"]}
+      ],
+      [
+        {"id": "cut", "title": "Cut", "apple": ["cmd+x"], "in": ["editor"]},
+        {"id": "copy", "title": "Copy", "apple": ["cmd+c"], "in": ["editor", "fileTree"]},
+        {"id": "paste", "title": "Paste", "apple": ["cmd+v"], "in": ["editor", "fileTree"]},
+        {"id": "pasteAsIs", "title": "Paste Without Indenting", "where": "editor", "apple": ["alt+shift+cmd+v"]},
+        {"id": "selectAll", "title": "Select All", "apple": ["cmd+a"], "in": ["editor"]}
+      ],
+      [
+        {"submenu": "find", "title": "Find", "groups": [
+          [
+            {"id": "find", "title": "Find…", "apple": ["cmd+f"]},
+            {"id": "replace", "title": "Replace…", "apple": ["cmd+r"]}
+          ],
+          [
+            {"id": "findNext", "title": "Find Next", "apple": ["cmd+g"]},
+            {"id": "findPrevious", "title": "Find Previous", "apple": ["shift+cmd+g"]},
+            {"id": "useSelectionForFind", "title": "Use Selection for Find"},
+            {"id": "selectMatches", "title": "Select All Found"}
+          ],
+          [
+            {"id": "replaceNext", "title": "Replace and Find Next"},
+            {"id": "replaceAll", "title": "Replace All"}
+          ],
+          [
+            {"id": "searchOption.matchCase", "title": "Match Case", "value": "matchCase"},
+            {"id": "searchOption.wholeWords", "title": "Whole Words", "value": "wholeWords"},
+            {"id": "searchOption.regex", "title": "Regular Expression", "value": "regex"},
+            {"id": "searchOption.selection", "title": "In Selection Only", "value": "selection"}
+          ]
+        ]}
+      ],
+      [
+        {"id": "duplicateLines", "title": "Duplicate Line or Selection", "where": "editor", "apple": ["cmd+d"]},
+        {"id": "removeLines", "title": "Delete Line", "where": "editor", "apple": ["cmd+delete"]},
+        {"id": "moveLinesUp", "title": "Move Line Up", "where": "editor", "apple": ["alt+shift+up"]},
+        {"id": "moveLinesDown", "title": "Move Line Down", "where": "editor", "apple": ["alt+shift+down"]},
+        {"id": "joinLines", "title": "Join Lines", "where": "editor", "apple": ["ctrl+shift+j"]},
+        {"id": "splitLine", "title": "Split Line", "where": "editor", "apple": ["cmd+return"]},
+        {"id": "startNewLine", "title": "Start New Line", "where": "editor", "apple": ["shift+return"]},
+        {"id": "startNewLineAbove", "title": "Start New Line Above", "where": "editor", "apple": ["alt+cmd+return"]},
+        {"id": "toggleCase", "title": "Change Case", "where": "editor", "apple": ["shift+cmd+u"]}
+      ]
+    ]},
+    {"id": "selection", "title": "Selection", "groups": [
+      [
+        {"id": "addNextOccurrence", "title": "Select Next Occurrence", "where": "editor", "apple": ["ctrl+g"]},
+        {"id": "removeLastOccurrence", "title": "Unselect Last Occurrence", "where": "editor", "apple": ["ctrl+shift+g"]},
+        {"id": "selectAllOccurrences", "title": "Select All Occurrences", "where": "editor", "apple": ["ctrl+cmd+g"]}
+      ],
+      [
+        {"id": "addCursorAbove", "title": "Add Cursor Above", "where": "editor", "apple": ["alt+shift+cmd+up"]},
+        {"id": "addCursorBelow", "title": "Add Cursor Below", "where": "editor", "apple": ["alt+shift+cmd+down"]},
+        {"id": "addCursorsToLineEnds", "title": "Add Cursors to Line Ends", "where": "editor", "apple": ["alt+shift+g"]}
+      ],
+      [
+        {"id": "toggleColumnSelection", "title": "Column Selection", "where": "editor", "apple": ["shift+cmd+8"]}
+      ]
+    ]},
+    {"id": "view", "title": "View", "groups": [
+      [
+        {"id": "showPalette", "title": "Command Palette…", "apple": ["shift+cmd+p", "cmd+p"]}
+      ],
+      [
+        {"id": "toggleFileTree", "title": "Hide File Tree", "apple": ["ctrl+cmd+s"]},
+        {"id": "focusFileTree", "title": "Go to File Tree", "apple": ["cmd+1"]}
+      ],
+      [
+        {"id": "revealOpenFile", "title": "Select File in Tree", "apple": ["alt+f1"], "in": ["fileTab"]},
+        {"id": "followOpenFile", "title": "Always Select Open File"}
+      ],
+      [
+        {"id": "toggleProjectTabBar", "title": "Show Project Tab Bar"},
+        {"id": "showAllProjectTabs", "title": "Show All Project Tabs", "apple": ["shift+cmd+\\"]}
+      ],
+      [
+        {"id": "display.wrapLines", "title": "Wrap Lines", "value": "wrapLines"},
+        {"id": "display.lineNumbers", "title": "Line Numbers", "value": "lineNumbers"},
+        {"id": "display.currentLine", "title": "Highlight Current Line", "value": "currentLine"},
+        {"id": "display.indentGuides", "title": "Indent Guides", "value": "indentGuides"},
+        {"id": "display.ruler", "title": "Ruler", "value": "ruler"},
+        {"id": "display.breadcrumbs", "title": "Breadcrumbs", "value": "breadcrumbs"},
+        {"submenu": "invisibles", "title": "Tabs, Spaces, and Returns", "groups": [
+          [
+            {"id": "invisibles.always", "title": "Always", "value": "always"},
+            {"id": "invisibles.selection", "title": "In Selections", "value": "selection"},
+            {"id": "invisibles.never", "title": "Never", "value": "never"}
+          ]
+        ]},
+        {"submenu": "preview", "title": "Preview", "groups": [
+          [
+            {"id": "show.code", "title": "Show Code", "value": "code"},
+            {"id": "show.both", "title": "Show Code and Preview", "value": "both"},
+            {"id": "show.preview", "title": "Show Preview", "value": "preview"}
+          ]
+        ]},
+        {"submenu": "picture", "title": "Zoom", "groups": [
+          [
+            {"id": "zoomIn", "title": "Zoom In", "where": "viewer", "apple": ["cmd+="]},
+            {"id": "zoomOut", "title": "Zoom Out", "where": "viewer", "apple": ["cmd+-"]}
+          ],
+          [
+            {"id": "actualSize", "title": "Actual Size", "where": "viewer", "apple": ["cmd+0"]},
+            {"id": "zoomToFit", "title": "Zoom to Fit", "where": "viewer"}
+          ]
+        ]}
+      ]
+    ]},
+    {"id": "navigate", "title": "Go", "groups": [
+      [
+        {"id": "goToLine", "title": "Go to Line…", "apple": ["cmd+l"]},
+        {"id": "goToMatchingBracket", "title": "Go to Matching Bracket", "where": "editor", "apple": ["ctrl+m"]},
+        {"id": "goToBreadcrumbs", "title": "Go to Breadcrumbs", "apple": ["ctrl+cmd+up"]}
+      ],
+      [
+        {"id": "nextChange", "title": "Go to Next Change", "where": "editor", "apple": ["ctrl+alt+shift+down"]},
+        {"id": "previousChange", "title": "Go to Previous Change", "where": "editor", "apple": ["ctrl+alt+shift+up"]},
+        {"id": "showOldLines", "title": "Show Lines from Last Commit", "where": "editor"}
+      ]
+    ]},
+    {"id": "code", "title": "Code", "groups": [
+      [
+        {"id": "toggleLineComment", "title": "Comment with Line Comment", "where": "editor", "apple": ["cmd+/"], "in": ["editor"]},
+        {"id": "toggleBlockComment", "title": "Comment with Block Comment", "where": "editor", "apple": ["alt+cmd+/", "ctrl+shift+/"]}
+      ],
+      [
+        {"id": "indentLines", "title": "Indent Lines", "where": "editor"},
+        {"id": "outdentLines", "title": "Unindent Lines", "where": "editor", "apple": ["shift+tab"]},
+        {"id": "autoIndentLines", "title": "Auto-Indent Lines", "where": "editor", "apple": ["ctrl+alt+i"]}
+      ],
+      [
+        {"id": "putBackLines", "title": "Put Back Lines from Last Commit", "where": "editor", "apple": ["alt+cmd+z"]}
+      ],
+      [
+        {"submenu": "folding", "title": "Folding", "groups": [
+          [
+            {"id": "fold", "title": "Fold", "where": "editor", "apple": ["cmd+-"]},
+            {"id": "unfold", "title": "Unfold", "where": "editor", "apple": ["cmd+="]},
+            {"id": "foldNested", "title": "Fold with Everything Inside", "where": "editor", "apple": ["alt+cmd+-"]},
+            {"id": "unfoldNested", "title": "Unfold with Everything Inside", "where": "editor", "apple": ["alt+cmd+="]}
+          ],
+          [
+            {"id": "foldAll", "title": "Fold All", "where": "editor", "apple": ["shift+cmd+-"]},
+            {"id": "unfoldAll", "title": "Unfold All", "where": "editor", "apple": ["shift+cmd+="]}
+          ]
+        ]}
+      ]
+    ]},
+    {"id": "window", "title": "Window", "groups": [
+      [
+        {"id": "minimize", "title": "Minimize", "apple": ["cmd+m"]},
+        {"id": "zoom", "title": "Zoom", "apple": ["ctrl+cmd+="]}
+      ],
+      [
+        {"id": "nextFileTab", "title": "Show Next File Tab", "apple": ["shift+cmd+]"]},
+        {"id": "previousFileTab", "title": "Show Previous File Tab", "apple": ["shift+cmd+["]},
+        {"submenu": "showFileTab", "title": "Show File Tab", "groups": [
+          [
+            {"id": "fileTab.1", "title": "File Tab 1", "value": "1", "apple": ["alt+cmd+1"]},
+            {"id": "fileTab.2", "title": "File Tab 2", "value": "2", "apple": ["alt+cmd+2"]},
+            {"id": "fileTab.3", "title": "File Tab 3", "value": "3", "apple": ["alt+cmd+3"]},
+            {"id": "fileTab.4", "title": "File Tab 4", "value": "4", "apple": ["alt+cmd+4"]},
+            {"id": "fileTab.5", "title": "File Tab 5", "value": "5", "apple": ["alt+cmd+5"]},
+            {"id": "fileTab.6", "title": "File Tab 6", "value": "6", "apple": ["alt+cmd+6"]},
+            {"id": "fileTab.7", "title": "File Tab 7", "value": "7", "apple": ["alt+cmd+7"]},
+            {"id": "fileTab.8", "title": "File Tab 8", "value": "8", "apple": ["alt+cmd+8"]},
+            {"id": "fileTab.last", "title": "Last File Tab", "value": "last", "apple": ["alt+cmd+9"]}
+          ]
+        ]}
+      ],
+      [
+        {"id": "pinTab", "title": "Pin File Tab", "in": ["fileTab"]},
+        {"id": "splitRight", "title": "Split Right", "in": ["fileTab"]},
+        {"id": "splitDown", "title": "Split Down", "in": ["fileTab"]},
+        {"id": "moveTabToNewWindow", "title": "Move File Tab to New Window", "apple": ["shift+f4"], "in": ["fileTab"]},
+        {"id": "nextEditor", "title": "Go to Next Editor", "apple": ["alt+tab"]},
+        {"id": "previousEditor", "title": "Go to Previous Editor", "apple": ["alt+shift+tab"]}
+      ],
+      [
+        {"id": "nextProjectTab", "title": "Show Next Project Tab", "apple": ["ctrl+tab"]},
+        {"id": "previousProjectTab", "title": "Show Previous Project Tab", "apple": ["ctrl+shift+tab"]},
+        {"id": "moveProjectToNewWindow", "title": "Move Project to New Window"},
+        {"id": "mergeProjectWindows", "title": "Merge All Project Windows"},
+        {"id": "showProjectWindow", "title": "Show Project’s Window"}
+      ],
+      [
+        {"id": "showRunners", "title": "Runners"}
+      ],
+      [
+        {"id": "bringAllToFront", "title": "Bring All to Front"}
+      ]
+    ]},
+    {"id": "help", "title": "Help", "groups": []}
+  ]
+}

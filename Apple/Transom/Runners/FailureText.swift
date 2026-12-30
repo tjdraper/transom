@@ -4,6 +4,15 @@ import TransomKit
 
 /// Says what went wrong in words for a person. A runner's own message is one plain sentence.
 enum FailureText {
+    /// Whether a runner was asked for something it has never heard of.
+    static func isRunnerTooOld(_ error: any Error) -> Bool {
+        (error as? RunnerError)?.code == .methodNotFound
+    }
+
+    static func text(for error: any Error, on runner: Runner?) -> String {
+        isRunnerTooOld(error) ? tooOld(runner) : text(for: error)
+    }
+
     static func text(for error: any Error) -> String {
         switch error {
         case let error as RunnerError: text(for: error)
@@ -26,7 +35,26 @@ enum FailureText {
         }
     }
 
+    private static func tooOld(_ runner: Runner?) -> String {
+        guard let runner else {
+            return String(localized: "The runner is older than this copy of Transom, and doesn’t know how to do this.")
+        }
+        if runner.isThisMac {
+            return String(localized: """
+            This Mac’s runner is older than this copy of Transom, and doesn’t know how to do this. Quit the older \
+            runner, and start the one in this copy.
+            """)
+        }
+        return String(localized: """
+        The runner on \(runner.name) is older than this copy of Transom, and doesn’t know how to do this. Update \
+        Transom on that computer.
+        """)
+    }
+
     private static func text(for error: RunnerError) -> String {
+        if isRunnerTooOld(error) {
+            return tooOld(nil)
+        }
         if error.code == .unreadable, let data = error.data, data["reason"] == "needsAccess" {
             let folder = data["folder"] ?? ""
             let setting = data["setting"] ?? ""

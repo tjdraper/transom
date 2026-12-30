@@ -57,7 +57,7 @@ final class ProjectsWindow {
                 window?.close()
             } catch {
                 let title = String(localized: "“\(path.lastPathComponent)” couldn’t be opened")
-                FailureAlert.show(title, error, over: window?.isVisible == true ? window : nil)
+                FailureAlert.show(title, error, on: runner, over: window?.isVisible == true ? window : nil)
             }
         }
     }
@@ -188,7 +188,9 @@ private struct ProjectsView: View {
                 do {
                     try await entry.runner.forgetProject(entry.project)
                 } catch {
-                    FailureAlert.show(String(localized: "“\(entry.project.name)” couldn’t be removed"), error)
+                    FailureAlert.show(
+                        String(localized: "“\(entry.project.name)” couldn’t be removed"), error, on: entry.runner
+                    )
                 }
             }
         }

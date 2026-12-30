@@ -67,7 +67,7 @@ extension OpenProject {
             let paths = try await PromisedFiles.receive(files.promises, in: arriving)
             return await take(paths, on: .thisMac, into: folder, over: window)
         } catch {
-            FailureAlert.show(String(localized: "The files weren’t copied"), error, over: window)
+            FailureAlert.show(String(localized: "The files weren’t copied"), error, on: runner, over: window)
             return []
         }
     }
@@ -100,7 +100,7 @@ extension OpenProject {
         } catch let error as RunnerError where error.code == .noTrash {
             await askToDelete(groupID, over: window)
         } catch {
-            FailureAlert.show(String(localized: "Copying couldn’t be undone"), error, over: window)
+            FailureAlert.show(String(localized: "Copying couldn’t be undone"), error, on: runner, over: window)
         }
     }
 

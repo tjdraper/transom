@@ -212,6 +212,15 @@ type SaveDocuments struct {
 	Documents []DocumentVersion `json:"documents"`
 }
 
+// SaveDocumentAs writes a document to another path, which is its own from then on. Replace is the revision
+// of the file there, when a person chose to replace exactly that.
+type SaveDocumentAs struct {
+	DocumentID string  `json:"documentId"`
+	Version    Version `json:"version"`
+	Path       string  `json:"path"`
+	Replace    string  `json:"replace,omitempty"`
+}
+
 // SavedDocument is how saving one document went.
 type SavedDocument struct {
 	State *DocumentState `json:"state,omitempty"`

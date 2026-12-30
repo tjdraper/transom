@@ -10,6 +10,7 @@
 		7A0000000000000000000001 /* TransomCore in Frameworks */ = {isa = PBXBuildFile; productRef = 7A0000000000000000000002 /* TransomCore */; };
 		7A0000000000000000000020 /* TransomKit in Frameworks */ = {isa = PBXBuildFile; productRef = 7A0000000000000000000021 /* TransomKit */; };
 		7A0000000000000000000022 /* Transom.icon in Resources */ = {isa = PBXBuildFile; fileRef = 7A0000000000000000000023 /* Transom.icon */; };
+		7A0000000000000000000040 /* commands.json in Resources */ = {isa = PBXBuildFile; fileRef = 7A0000000000000000000041 /* commands.json */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -25,6 +26,7 @@
 /* Begin PBXFileReference section */
 		7A0000000000000000000003 /* Transom.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Transom.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7A0000000000000000000023 /* Transom.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; name = Transom.icon; path = ../Icons/Transom.icon; sourceTree = "<group>"; };
+		7A0000000000000000000041 /* commands.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = commands.json; path = ../Commands/commands.json; sourceTree = "<group>"; };
 		7A0000000000000000000030 /* TransomTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TransomTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -73,6 +75,7 @@
 				7A0000000000000000000031 /* TransomTests */,
 				7A0000000000000000000005 /* Configuration */,
 				7A0000000000000000000023 /* Transom.icon */,
+				7A0000000000000000000041 /* commands.json */,
 				7A0000000000000000000008 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -177,6 +180,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				7A0000000000000000000022 /* Transom.icon in Resources */,
+				7A0000000000000000000040 /* commands.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

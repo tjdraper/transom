@@ -22,9 +22,10 @@ struct SettingsFile {
         return values
     }
 
-    /// Changes some of the values. A file that can't be read is never replaced, since its owner can still mend it.
-    func change(_ changes: [String: Any]) throws {
-        let values = try read().merging(changes) { $1 }
+    /// Changes some of the values, and takes others out. A file that can't be read is never replaced, since its
+    /// owner can still mend it.
+    func change(_ changes: [String: Any], removing removed: Set<String> = []) throws {
+        let values = try read().merging(changes) { $1 }.filter { !removed.contains($0.key) }
         let data = try JSONSerialization.data(
             withJSONObject: values, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         )

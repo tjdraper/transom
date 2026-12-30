@@ -34,6 +34,7 @@ add_library(TransomCore STATIC
     src/Editing/Indenter.cpp
     src/Editing/Surroundings.cpp
     src/Finding/MatchList.cpp
+    src/Finding/NameQuery.cpp
     src/Finding/SearchPattern.cpp
     src/Folding/FoldedLines.cpp
     src/Highlighting/Grammar.cpp
@@ -55,7 +56,7 @@ target_include_directories(TransomCore PRIVATE src)
 transom_strict(TransomCore)
 
 enable_testing()
-add_executable(CoreTests tests/ArrivingTests.cpp tests/Checks.cpp tests/ComparingTests.cpp tests/CoreTests.cpp tests/DocumentTests.cpp tests/EditingTests.cpp tests/EditorConfigTests.cpp tests/FindingTests.cpp tests/FoldingTests.cpp tests/HighlightingTests.cpp tests/Samples/SampleChecks.cpp)
+add_executable(CoreTests tests/ArrivingTests.cpp tests/Checks.cpp tests/ComparingTests.cpp tests/CoreTests.cpp tests/DocumentTests.cpp tests/EditingTests.cpp tests/EditorConfigTests.cpp tests/FindingTests.cpp tests/FoldingTests.cpp tests/HighlightingTests.cpp tests/NameQueryTests.cpp tests/Samples/SampleChecks.cpp)
 target_include_directories(CoreTests PRIVATE tests/Samples/include)
 target_link_libraries(CoreTests PRIVATE TransomCore TransomGrammars)
 transom_strict(CoreTests)

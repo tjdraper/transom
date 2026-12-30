@@ -405,6 +405,7 @@ private:
     [[nodiscard]] ByteRange wordAt(ByteOffset offset) const;
     void extendColumns(Motion motion, std::int64_t rows);
     void applyIndents(const std::vector<Edit>& edits, Document::EditKind kind);
+    [[nodiscard]] ByteRange blockToComment(ByteRange range) const;
     [[nodiscard]] std::optional<ByteRange> blockCommentAt(ByteRange range, const std::string& open,
                                                           const std::string& close) const;
     void normalizeSelections();

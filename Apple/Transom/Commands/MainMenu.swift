@@ -3,48 +3,99 @@ import AppKit
 
 /// Makes menus from the list of commands.
 enum MainMenu {
+    /// Each command's items in the menu bar. The first is seen, and there's a hidden one for every other
+    /// shortcut, since an item can only have one.
+    private static var items: [String: [NSMenuItem]] = [:]
+
     static func install(recentProjects: any NSMenuDelegate) {
         let main = NSMenu()
-        for place in Command.Place.allCases {
-            let menu = NSMenu(title: place.title)
-            fill(menu, with: Command.all.filter { $0.place == place })
-            let item = NSMenuItem(title: place.title, action: nil, keyEquivalent: "")
-            item.submenu = menu
+        for listed in Command.menus {
+            let item = NSMenuItem(title: listed.title, action: nil, keyEquivalent: "")
+            item.submenu = menu(from: listed, withShortcuts: false)
             main.addItem(item)
-            switch place {
-            case .app: addServices(to: menu)
-            case .file: addRecentProjects(to: menu, delegate: recentProjects)
-            case .window: NSApp.windowsMenu = menu
-            case .help: NSApp.helpMenu = menu
-            case .edit, .selection, .view, .navigate, .code: break
-            }
+        }
+        NSApp.servicesMenu = submenu(.services, in: main)
+        NSApp.registerServicesMenuSendTypes([.string], returnTypes: [.string])
+        submenu(.openRecent, in: main)?.delegate = recentProjects
+        NSApp.windowsMenu = main.items.first { $0.submenu?.identifier?.rawValue == "window" }?.submenu
+        NSApp.helpMenu = main.items.first { $0.submenu?.identifier?.rawValue == "help" }?.submenu
+        items = Dictionary(grouping: allItems(in: main).filter { $0.identifier != nil }) {
+            $0.identifier?.rawValue ?? ""
         }
         NSApp.mainMenu = main
-        showSharedShortcuts(inEditor: false)
+        shortcutsChanged()
+    }
+
+    // MARK: Shortcuts
+
+    /// Makes room for as many shortcuts as each command has now, and shows them.
+    static func shortcutsChanged() {
+        for command in Command.all {
+            guard let shown = items[command.id]?.first, let menu = shown.menu else {
+                continue
+            }
+            for extra in items[command.id]?.dropFirst() ?? [] {
+                menu.removeItem(extra)
+            }
+            let extras = command.shortcuts.dropFirst().map { _ in
+                let item = NSMenuItem(title: command.title, action: command.action, keyEquivalent: "")
+                item.representedObject = command.value
+                item.isHidden = true
+                item.allowsKeyEquivalentWhenHidden = true
+                return item
+            }
+            for extra in extras {
+                menu.insertItem(extra, at: menu.index(of: shown) + 1)
+            }
+            items[command.id] = [shown] + extras
+        }
+        showShortcuts(in: .active)
     }
 
     /// A menu drops a shortcut that two of its items have, so only the one that would work now has it.
-    static func showSharedShortcuts(inEditor isEditing: Bool) {
-        for command in EditorShortcuts.shared {
-            let isShown = EditorShortcuts.belongsToEditor(command) == isEditing
-            if let item = item(for: command, in: NSApp.mainMenu), let shortcut = command.shortcut {
-                item.keyEquivalent = isShown ? shortcut.key : ""
-                item.keyEquivalentModifierMask = shortcut.modifiers
+    static func showShortcuts(in place: Command.Place?) {
+        let settings = Settings.shared.shortcuts
+        // Those that lose theirs come first, so no two ever have the same.
+        var given: [(item: NSMenuItem, shortcut: Shortcut)] = []
+        for command in Command.all {
+            let shortcuts = settings.of(command)
+            for (index, item) in (items[command.id] ?? []).enumerated() {
+                if shortcuts.indices.contains(index),
+                   settings.command(with: shortcuts[index], in: place)?.id == command.id {
+                    given.append((item, shortcuts[index]))
+                } else {
+                    item.show(nil)
+                }
             }
+        }
+        for (item, shortcut) in given {
+            item.show(shortcut)
         }
     }
 
-    private static func item(for command: Command, in menu: NSMenu?) -> NSMenuItem? {
-        for item in menu?.items ?? [] {
-            if item.identifier?.rawValue == command.id {
-                return item
-            }
-            if let found = self.item(for: command, in: item.submenu) {
-                return found
+    /// For a view that's losing the keyboard, before anyone knows what gets it.
+    static func focusLeft() {
+        showShortcuts(in: nil)
+        Task { showShortcuts(in: .active) }
+    }
+
+    /// The item for a command as it is now: its name, whether it can run, and whether it's on.
+    static func currentItem(for command: Command) -> NSMenuItem? {
+        items[command.id]?.first
+    }
+
+    /// Has every item brought up to date, as opening its menu would.
+    static func update() {
+        func update(_ menu: NSMenu) {
+            menu.update()
+            for item in menu.items where item.submenu != nil && item.submenu !== NSApp.servicesMenu {
+                item.submenu.map(update)
             }
         }
-        return nil
+        NSApp.mainMenu.map(update)
     }
+
+    // MARK: Making menus
 
     static func contextMenu(of kind: Command.ContextMenu) -> NSMenu {
         let menu = NSMenu()
@@ -53,90 +104,64 @@ enum MainMenu {
     }
 
     static func fill(_ menu: NSMenu, withContextMenu kind: Command.ContextMenu) {
-        // Groups stay apart here when the command that starts one isn't in this menu.
-        var isGroupStarting = false
-        for command in Command.all {
-            isGroupStarting = isGroupStarting || command.startsGroup
-            guard command.contextMenus.contains(kind) else {
-                continue
-            }
-            if isGroupStarting, !menu.items.isEmpty {
+        var group: Int?
+        for command in Command.all where command.contextMenus.contains(kind) {
+            if let group, group != command.group {
                 menu.addItem(.separator())
             }
-            isGroupStarting = false
+            group = command.group
             menu.addItem(command.menuItem(withShortcut: false))
         }
     }
 
     static func menu(of submenu: Command.Submenu) -> NSMenu {
-        let menu = NSMenu(title: submenu.title)
-        for command in Command.all where command.submenu == submenu {
-            if command.startsGroup, !menu.items.isEmpty {
+        let found = Command.menus.lazy.compactMap { $0.submenu(submenu.rawValue) }.first
+        return found.map { menu(from: $0) } ?? NSMenu()
+    }
+
+    private static func menu(from listed: CommandMenu, withShortcuts: Bool = true) -> NSMenu {
+        let menu = NSMenu(title: listed.title)
+        menu.identifier = NSUserInterfaceItemIdentifier(listed.id)
+        for group in listed.groups {
+            if !menu.items.isEmpty {
                 menu.addItem(.separator())
             }
-            menu.addItem(command.menuItem())
+            for entry in group {
+                switch entry {
+                case let .command(command):
+                    menu.addItem(command.menuItem(withShortcut: withShortcuts))
+                case let .submenu(inner):
+                    let item = NSMenuItem(title: inner.title, action: nil, keyEquivalent: "")
+                    item.submenu = Self.menu(from: inner, withShortcuts: withShortcuts)
+                    menu.addItem(item)
+                }
+            }
         }
         return menu
     }
 
-    private static func fill(_ menu: NSMenu, with commands: [Command]) {
-        var submenus: Set<Command.Submenu> = []
-        for command in commands {
-            if let submenu = command.submenu {
-                if submenus.insert(submenu).inserted {
-                    if command.startsGroup {
-                        menu.addItem(.separator())
-                    }
-                    add(submenu, to: menu, at: menu.items.count)
-                }
-                continue
-            }
-            if command.startsGroup {
-                menu.addItem(.separator())
-            }
-            menu.addItem(command.menuItem())
-        }
+    private static func allItems(in menu: NSMenu) -> [NSMenuItem] {
+        menu.items.flatMap { [$0] + ($0.submenu.map(allItems(in:)) ?? []) }
     }
 
-    private static func add(_ submenu: Command.Submenu, to menu: NSMenu, at index: Int) {
-        let item = NSMenuItem(title: submenu.title, action: nil, keyEquivalent: "")
-        item.submenu = Self.menu(of: submenu)
-        menu.insertItem(item, at: index)
-    }
-
-    private static func addServices(to menu: NSMenu) {
-        let services = NSMenu(title: String(localized: "Services"))
-        let item = NSMenuItem(title: services.title, action: nil, keyEquivalent: "")
-        item.submenu = services
-        menu.insertItem(.separator(), at: 1)
-        menu.insertItem(item, at: 2)
-        NSApp.servicesMenu = services
-        NSApp.registerServicesMenuSendTypes([.string], returnTypes: [.string])
-    }
-
-    private static func addRecentProjects(to menu: NSMenu, delegate: any NSMenuDelegate) {
-        let open = #selector(AppDelegate.openFolder(_:))
-        guard let index = menu.items.firstIndex(where: { $0.action == open }) else {
-            return
-        }
-        add(.openRecent, to: menu, at: index + 1)
-        menu.items[index + 1].submenu?.delegate = delegate
+    private static func submenu(_ submenu: Command.Submenu, in menu: NSMenu) -> NSMenu? {
+        allItems(in: menu).lazy.compactMap(\.submenu).first { $0.identifier?.rawValue == submenu.rawValue }
     }
 }
 
-private extension Command.Place {
-    var title: String {
-        switch self {
-        case .app: "Transom"
-        case .file: String(localized: "File")
-        case .edit: String(localized: "Edit")
-        case .selection: String(localized: "Selection")
-        case .view: String(localized: "View")
-        case .navigate: String(localized: "Go")
-        case .code: String(localized: "Code")
-        case .window: String(localized: "Window")
-        case .help: String(localized: "Help")
+extension Command.Place? {
+    /// Where the keyboard is.
+    static var active: Command.Place? {
+        guard let window = NSApp.keyWindow else {
+            return nil
         }
+        if window.firstResponder is EditorCanvas {
+            return .editor
+        }
+        if window.firstResponder is FileTreeOutline {
+            return .tree
+        }
+        return (window.windowController as? EditorWindowController)?.area.front?.zoomable == nil ? nil : .viewer
     }
 }
 #endif

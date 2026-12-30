@@ -21,6 +21,7 @@ public struct ErrorCode: RawRepresentable, Hashable, Codable, Sendable {
     public static let alreadyExists = ErrorCode(rawValue: 1022)
     public static let noTrash = ErrorCode(rawValue: 1023)
     public static let writeFailed = ErrorCode(rawValue: 1024)
+    public static let isOpen = ErrorCode(rawValue: 1025)
     public static let outOfDate = ErrorCode(rawValue: 1030)
     public static let versionGone = ErrorCode(rawValue: 1031)
     public static let hasConflicts = ErrorCode(rawValue: 1032)

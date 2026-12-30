@@ -71,6 +71,7 @@ var Messages = []Message{
 	request[ResolveConflicts, EditDocumentResult]("document/resolve"),
 	request[DocumentVersion, EditDocumentResult]("document/revert"),
 	request[SetEncoding, EditDocumentResult]("document/setEncoding"),
+	request[SaveDocumentAs, Empty]("document/saveAs"),
 	request[SaveDocuments, SaveDocumentsResult]("documents/save"),
 	request[ListUnsaved, ListUnsavedResult]("documents/listUnsaved"),
 	request[ChangeTogether, ChangeTogetherResult]("documents/changeTogether"),

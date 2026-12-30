@@ -84,6 +84,13 @@ final class Runner: Identifiable {
         let _: Nothing = try await client.request("projects/remove", ProjectReference(id: project.id))
     }
 
+    /// Has the trees list the folder that something was in, once it's found to be gone.
+    func isGone(_ path: String) {
+        for project in openProjects {
+            Task { await project.folders.gone(path) }
+        }
+    }
+
     private var openProjects: [OpenProject] {
         followers.compactMap(\.project)
     }

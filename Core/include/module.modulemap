@@ -9,6 +9,7 @@ module TransomCore {
     header "TransomCore/FoldedLines.h"
     header "TransomCore/Language.h"
     header "TransomCore/LineTable.h"
+    header "TransomCore/NameQuery.h"
     header "TransomCore/ParseJob.h"
     header "TransomCore/Positions.h"
     header "TransomCore/Rope.h"

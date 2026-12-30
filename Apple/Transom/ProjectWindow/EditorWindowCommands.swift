@@ -9,6 +9,7 @@ extension EditorWindowController: NSMenuItemValidation {
     private static let needingAReadyFile: Set<Selector> = [
         #selector(goToLine(_:)), #selector(setIndentation(_:)), #selector(convertLineEndings(_:)),
         #selector(setEncoding(_:)), #selector(readAgain(_:)), #selector(save(_:)), #selector(setLanguage(_:)),
+        #selector(saveAs(_:)),
     ]
 
     private static let needingATab: Set<Selector> = [
@@ -17,7 +18,7 @@ extension EditorWindowController: NSMenuItemValidation {
     ]
 
     /// The tab a command is about: the one whose own menu it's in, or the one in front.
-    private func tab(for sender: Any?) -> FileTab? {
+    func tab(for sender: Any?) -> FileTab? {
         ((sender as? NSMenuItem)?.menu as? FileTabMenu)?.tab ?? area.front
     }
 
@@ -38,7 +39,7 @@ extension EditorWindowController: NSMenuItemValidation {
             return isPossible
         }
         if Self.needingAReadyFile.contains(action) {
-            return file?.isReady == true
+            return tab?.file?.isReady == true
         }
         if Self.needingATab.contains(action) {
             return tab != nil
@@ -143,15 +144,17 @@ extension EditorWindowController: NSMenuItemValidation {
                 let refused = try await client.saveOthers(inProject: id, except: files.compactMap(\.link))
                 if let first = refused.first {
                     let title = String(localized: "“\(first.path.lastPathComponent)” couldn’t be saved")
-                    FailureAlert.show(title, first.error, over: window)
+                    FailureAlert.show(title, first.error, on: project.runner, over: window)
                 }
             } catch {
-                FailureAlert.show(String(localized: "Not everything could be saved"), error, over: window)
+                FailureAlert.show(
+                    String(localized: "Not everything could be saved"), error, on: project.runner, over: window
+                )
             }
         }
     }
 
-    private func canSave() -> Bool {
+    func canSave() -> Bool {
         guard !project.runner.isConnected else {
             return true
         }
@@ -365,7 +368,9 @@ extension EditorWindowController: NSMenuItemValidation {
                     over: window
                 )
             } catch {
-                FailureAlert.show(String(localized: "The encoding couldn’t be changed"), error, over: window)
+                FailureAlert.show(
+                    String(localized: "The encoding couldn’t be changed"), error, on: project.runner, over: window
+                )
             }
         }
     }

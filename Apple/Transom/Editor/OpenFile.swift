@@ -305,7 +305,7 @@ final class OpenFile {
     private func showSaveRefusal() {
         if let refusal = status.saveRefusal, refusal != shownRefusal {
             let title = String(localized: "“\(path.lastPathComponent)” couldn’t be saved")
-            FailureAlert.show(title, refusal, over: tabs.first(where: \.isInFront)?.window)
+            FailureAlert.show(title, refusal, on: runner, over: tabs.first(where: \.isInFront)?.window)
         }
         shownRefusal = status.saveRefusal
     }

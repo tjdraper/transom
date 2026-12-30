@@ -31,6 +31,7 @@ var playable = map[string]string{
 	"15-deleted-while-away":                        "one\ntwo\nthree\n",
 	"17-saving":                                    "one\ntwo\nthree\n",
 	"18-many-files-at-once":                        "",
+	"32-saving-as-another-file":                    "one\ntwo\nthree\n",
 	"25-one-file-under-two-paths":                  "one\ntwo\nthree\n",
 }
 

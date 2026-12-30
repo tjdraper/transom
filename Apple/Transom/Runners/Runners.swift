@@ -63,6 +63,15 @@ final class Runners {
         watchForReturning()
     }
 
+    /// Whether launchd starts this Mac's runner again, from this copy of the app.
+    var canRestartThisMac: Bool {
+        outdated.canRestart
+    }
+
+    func restartThisMac() {
+        outdated.restart()
+    }
+
     func runner(withID id: String) -> Runner? {
         all.first { $0.id == id }
     }

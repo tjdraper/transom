@@ -1,63 +1,56 @@
 #if os(macOS)
 import AppKit
 
-/// One thing the app can do. The menus, the tree's own menu, and the status bar's are all made from
-/// `Command.all`.
+/// One thing the app can do. The menus, the palette, the tree's own menu, and the status bar's are all made
+/// from `Command.all`.
 struct Command {
-    enum Place: CaseIterable {
-        case app, file, edit, selection, view, navigate, code, window, help
-    }
-
-    enum Submenu: Hashable {
-        case openRecent, showFileTab, language, indentation, encoding, rereadAs, lineEndings
+    enum Submenu: String {
+        case services, openRecent, showFileTab, language, indentation, encoding, rereadAs, lineEndings
         case find, folding, invisibles, picture, preview
     }
 
-    enum ContextMenu {
+    enum ContextMenu: String, Decodable {
         case fileTree, editor, fileTab
     }
 
-    struct Shortcut: Equatable {
-        let key: String
-        let modifiers: NSEvent.ModifierFlags
-
-        init(_ key: String, _ modifiers: NSEvent.ModifierFlags = .command) {
-            self.key = key
-            self.modifiers = modifiers
-        }
-
-        /// By the key itself, whatever Shift or Option would make it type.
-        func matches(_ event: NSEvent) -> Bool {
-            guard event.modifierFlags.intersection([.command, .option, .shift, .control]) == modifiers else {
-                return false
-            }
-            // What a menu calls Delete isn't what the key sends.
-            let typed = [event.characters(byApplyingModifiers: []), event.charactersIgnoringModifiers]
-            return typed.contains { $0?.replacingOccurrences(of: "\u{7F}", with: "\u{8}").lowercased() == key }
-        }
+    /// The only place a command works, when it has one.
+    enum Place: String, Decodable {
+        case editor, tree, viewer
     }
 
-    let id: String
-    let title: String
-    let place: Place
+    var id: String
+    var title: String
     let action: Selector
-    var shortcut: Shortcut?
-    var submenu: Submenu?
+    /// The names of the menus it's in, from the menu bar's inward.
+    let menus: [String]
     /// Which of several choices this is, for commands that share an action.
     var value: String?
-    /// Whether a line comes before it in its menu.
-    var startsGroup = false
+    var place: Place?
+    /// Its shortcuts when nobody has changed them. The first is shown in menus.
+    var standardShortcuts: [Shortcut] = []
     var contextMenus: Set<ContextMenu> = []
+    /// Which group of its menu it's in, counted over the whole list.
+    var group = 0
 
     static func withID(_ id: String) -> Command? {
-        all.first { $0.id == id }
+        byID[id]
+    }
+
+    private static let byID = Dictionary(all.map { ($0.id, $0) }) { first, _ in first }
+
+    var shortcuts: [Shortcut] {
+        Settings.shared.shortcuts.of(self)
+    }
+
+    /// Whether there's anywhere that both would work.
+    func canMeet(_ other: Command) -> Bool {
+        place == nil || other.place == nil || place == other.place
     }
 
     func menuItem(withShortcut: Bool = true) -> NSMenuItem {
         let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
-        if withShortcut, let shortcut {
-            item.keyEquivalent = shortcut.key
-            item.keyEquivalentModifierMask = shortcut.modifiers
+        if withShortcut {
+            item.show(shortcuts.first)
         }
         item.representedObject = value
         item.identifier = NSUserInterfaceItemIdentifier(id)
@@ -65,21 +58,12 @@ struct Command {
     }
 }
 
-extension Command.Submenu {
-    var title: String {
-        switch self {
-        case .openRecent: String(localized: "Open Recent")
-        case .showFileTab: String(localized: "Show File Tab")
-        case .language: String(localized: "Language")
-        case .indentation: String(localized: "Indentation")
-        case .encoding: String(localized: "Save with Encoding")
-        case .rereadAs: String(localized: "Read Again with Encoding")
-        case .lineEndings: String(localized: "Line Endings")
-        case .find: String(localized: "Find")
-        case .folding: String(localized: "Folding")
-        case .picture: String(localized: "Zoom")
-        case .preview: String(localized: "Preview")
-        case .invisibles: String(localized: "Tabs, Spaces, and Returns")
+extension NSMenuItem {
+    func show(_ shortcut: Shortcut?) {
+        let key = shortcut?.key ?? ""
+        if keyEquivalent != key || (shortcut != nil && keyEquivalentModifierMask != shortcut?.modifiers) {
+            keyEquivalent = key
+            keyEquivalentModifierMask = shortcut?.modifiers ?? []
         }
     }
 }

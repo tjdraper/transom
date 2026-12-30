@@ -48,6 +48,8 @@ QString errorName(ErrorCode code) {
         return QStringLiteral("noTrash");
     case ErrorCode::WriteFailed:
         return QStringLiteral("writeFailed");
+    case ErrorCode::IsOpen:
+        return QStringLiteral("isOpen");
     case ErrorCode::OutOfDate:
         return QStringLiteral("outOfDate");
     case ErrorCode::VersionGone:

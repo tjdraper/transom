@@ -7,11 +7,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var projects = ProjectsWindow(runners: runners)
     private lazy var runnersWindow = RunnersWindow(runners: runners)
     private lazy var recentProjects = RecentProjectsMenu(runners: runners)
+    private lazy var palette = CommandPalette()
+    private lazy var settingsWindow = SettingsWindow()
 
     func applicationWillFinishLaunching(_: Notification) {
         MainMenu.install(recentProjects: recentProjects)
         Settings.shared.onDisplayChange = {
             ProjectWindows.shared.displayChanged()
+        }
+        Settings.shared.onShortcutsChange = {
+            MainMenu.shortcutsChanged()
         }
     }
 
@@ -74,6 +79,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc func openProjectInWindow(_: Any?) {
         projects.show(opening: .window)
+    }
+
+    @objc func showPalette(_: Any?) {
+        palette.toggle()
+    }
+
+    @objc func showSettings(_: Any?) {
+        settingsWindow.show()
     }
 
     @objc func showRunners(_: Any?) {

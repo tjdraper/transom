@@ -66,7 +66,7 @@ final class EditorCanvas: NSView {
         super.viewDidMoveToWindow()
         // Leaving a window, as when its splits change, takes the keyboard without saying so.
         if window == nil, surface.showsCarets {
-            MainMenu.showSharedShortcuts(inEditor: false)
+            MainMenu.focusLeft()
         }
         surface.showsCarets = window?.firstResponder === self
         updateAppearance()
@@ -89,7 +89,7 @@ final class EditorCanvas: NSView {
     }
 
     override func becomeFirstResponder() -> Bool {
-        MainMenu.showSharedShortcuts(inEditor: true)
+        MainMenu.showShortcuts(in: .editor)
         surface.showsCarets = true
         editor?.onFocus?()
         editor?.refresh()
@@ -97,7 +97,7 @@ final class EditorCanvas: NSView {
     }
 
     override func resignFirstResponder() -> Bool {
-        MainMenu.showSharedShortcuts(inEditor: false)
+        MainMenu.focusLeft()
         file.commitComposing()
         surface.showsCarets = false
         editor?.refresh()
@@ -169,19 +169,41 @@ final class EditorCanvas: NSView {
         hidePointer()
         // Before the text system, which has its own idea of keys such as ⌥⇧↑. What's being composed comes
         // first, since an input method uses some of them too.
-        if hasMarkedText() || !perform(EditorShortcuts.command(for: event)) {
+        if hasMarkedText() || !performShortcut(event) {
             interpretKeyEvents([event])
         }
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         // The menu would give a shortcut that the file tree has too to the tree.
-        let isShared = window?.firstResponder === self && EditorShortcuts.isShared(event)
-        return isShared && perform(EditorShortcuts.command(for: event)) || super.performKeyEquivalent(with: event)
+        let shortcuts = Settings.shared.shortcuts
+        if window?.firstResponder === self, let shortcut = shortcuts.shortcut(pressed: event),
+           shortcuts.commands(with: shortcut).count > 1, perform(shortcuts.command(with: shortcut, in: .editor)) {
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+
+    /// A shortcut never types anything, such as the ® of ⌥R, even when its command can't run here.
+    private func performShortcut(_ event: NSEvent) -> Bool {
+        let shortcuts = Settings.shared.shortcuts
+        guard let shortcut = shortcuts.shortcut(pressed: event) else {
+            return false
+        }
+        if perform(shortcuts.command(with: shortcut, in: .editor)) {
+            return true
+        }
+        if NSApp.mainMenu?.performKeyEquivalent(with: event) == true {
+            return true
+        }
+        if shortcut.typesText {
+            NSSound.beep()
+        }
+        return shortcut.typesText
     }
 
     private func perform(_ command: Command?) -> Bool {
-        guard let command, validateMenuItem(command.menuItem()) else {
+        guard let command, command.place == .editor, validateMenuItem(command.menuItem(withShortcut: false)) else {
             return false
         }
         return NSApp.sendAction(command.action, to: self, from: nil)

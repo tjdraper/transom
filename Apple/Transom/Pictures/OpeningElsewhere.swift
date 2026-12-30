@@ -104,7 +104,8 @@ struct OpeningElsewhere {
     }
 
     private func fail(_ error: any Error, over window: NSWindow?) {
-        FailureAlert.show(String(localized: "“\(path.lastPathComponent)” couldn’t be opened"), error, over: window)
+        let title = String(localized: "“\(path.lastPathComponent)” couldn’t be opened")
+        FailureAlert.show(title, error, on: project.runner, over: window)
     }
 
     private func openCopy(in app: URL, over window: NSWindow?) {

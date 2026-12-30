@@ -54,7 +54,7 @@ On an M4 Mac with a 60 Hz display, in a Release build, in a PHP file of 25,000 l
 - **A comment goes at the code's own indentation.** HTML in a Twig file gets Twig's comments, and what's between JSX tags gets `{/* */}`.
 - **A line that's moved keeps its indentation,** also into and out of a block, as PHPStorm's does.
 - **Saving never trims the end of a line inside a string,** since that would change its value. PHPStorm doesn't either.
-- **Where Transom differs from PHPStorm on purpose:** a comment in an empty line is indented with the code, and not put in the first column. Enter between a CSS rule's braces puts the closing one on its own line. ⌘⏎ splits the line, which PHPStorm's keymap lists and which did nothing when tried. After taking back the last occurrence, typing goes on at the others. After a block comment is put around whole lines, the selection ends where it did.
+- **Where Transom differs from PHPStorm on purpose:** a comment in an empty line is indented with the code, and not put in the first column. Enter between a CSS rule's braces puts the closing one on its own line. ⌘⏎ splits the line, which PHPStorm's keymap lists and which did nothing when tried. After taking back the last occurrence, typing goes on at the others. After a block comment is put around whole lines, the selection ends where it did. One over several lines goes around all of their code, and every comment with a closing mark has a space inside both marks (C10).
 - **⌘⌫ deletes a line in the editor, and moves a file to the trash in the tree.** Its menu item shows it wherever it works at that moment.
 - **Paste Without Indenting, on ⌥⇧⌘V,** for when pasted code should stay exactly as it was copied.
 

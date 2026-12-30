@@ -98,16 +98,18 @@ func (s *Store) save(ctx context.Context, d *document, isInPlace func(string) bo
 		s.log.Warn("a file couldn't be saved", "error", withoutPath(err))
 		return s.access.WriteRefusal(image.Path, err)
 	}
-	if refusal := s.wrote(d, written); refusal != nil {
+	if refusal := s.wrote(d, image.Path, written); refusal != nil {
 		return refusal
 	}
 	d.tell(except, d.image.Version, nil, by)
 	return nil
 }
 
-// wrote is for a file that has the document's text now.
-func (s *Store) wrote(d *document, written saving.Identity) *protocol.Error {
+// wrote is for a file that has the document's text now, which is the document's from then on. The documents
+// that are forgotten had its place.
+func (s *Store) wrote(d *document, path string, written saving.Identity, forgotten ...string) *protocol.Error {
 	next := d.image.draft()
+	next.Path = path
 	for _, kind := range []string{saved, stopWriting} {
 		if next.do(operation{Kind: kind}) != nil {
 			return protocol.Failed()
@@ -119,18 +121,24 @@ func (s *Store) wrote(d *document, written saving.Identity) *protocol.Error {
 	if info, err := os.Lstat(next.Path); err == nil && saving.IdentityOf(info) == written {
 		next.Revision, next.HasSeveralNames = files.RevisionOf(info), saving.HasSeveralNames(info)
 	}
+	if refusal := s.keep(d, next, forgotten...); refusal != nil {
+		return refusal
+	}
 	d.isWritable = true
-	return s.keep(d, next)
+	return nil
+}
+
+// claim remembers a file that a save is about to make beside another.
+func (s *Store) claim(d *document, partial string) {
+	next := d.image.draft()
+	next.Partial, next.isMinor = partial, true
+	// Without it, a runner killed in the next moment leaves a file behind, and nothing worse.
+	_ = s.keep(d, next)
 }
 
 func (s *Store) write(d *document, data rope.Rope, isInPlace func(string) bool) (saving.Identity, error) {
 	path := d.image.Path
-	claim := func(partial string) {
-		next := d.image.draft()
-		next.Partial, next.isMinor = partial, true
-		// Without it, a runner killed in the next moment leaves a file behind, and nothing worse.
-		_ = s.keep(d, next)
-	}
+	claim := func(partial string) { s.claim(d, partial) }
 	if d.image.IsMissing {
 		return saving.Make(path, data, claim) //nolint:wrapcheck // WriteRefusal reads it.
 	}

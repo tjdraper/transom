@@ -241,6 +241,27 @@ struct RunnerClientTests {
         await client.stop()
     }
 
+    @Test func aFileIsSavedAsAnotherOnceItsEditsAreAnswered() async throws {
+        // Arrange
+        let runner = FakeRunner(text: "one#")
+        let client = await client(of: runner)
+        let screen = try await openScreen(client)
+        try screen.type("!")
+
+        // Act
+        let save = DocumentToSave(screen.link, encoding: "latin-1")
+        try await client.save(save, as: "/b")
+
+        // Assert
+        #expect(runner.text == "one!#")
+        #expect(runner.methods.suffix(3) == ["document/edit", "document/setEncoding", "document/saveAs"])
+        runner.refuseSavingAs()
+        await #expect(throws: RunnerError.self) { try await client.save(save, as: "/b", replacing: "r_1") }
+        #expect(runner.methods.filter { $0 == "document/saveAs" }.count == 2, "the file to replace has changed")
+        await client.stop()
+        await #expect(throws: NotConnected.self) { try await client.save(save, as: "/b") }
+    }
+
     @Test func aFileIsGivenItsEncodingBeforeItsSaved() async throws {
         // Arrange
         let runner = FakeRunner(text: "#")

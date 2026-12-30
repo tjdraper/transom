@@ -87,7 +87,9 @@ func (f *Follower) List(ctx context.Context, asked protocol.ListFolders) (protoc
 			return result, protocol.Failed()
 		}
 		if len(body) > room {
-			f.Unfollow([]string{known.Path})
+			if asked.Follow {
+				f.Unfollow([]string{known.Path})
+			}
 			listed = protocol.Folder{Path: known.Path, Error: protocol.Unreadable("tooLarge", "The folder holds too much to list.")}
 		} else {
 			room -= len(body)
@@ -111,7 +113,10 @@ func (f *Follower) list(ctx context.Context, known protocol.KnownFolder, follow 
 	}
 	entries, refusal := f.lister.List(ctx, known.Path)
 	if refusal != nil {
-		f.Unfollow([]string{known.Path})
+		// The client may be following it by another listing, which this one being cancelled says nothing of.
+		if follow && ctx.Err() == nil {
+			f.Unfollow([]string{known.Path})
+		}
 		listed.Error, listed.NotWatched = refusal, nil
 		return listed
 	}

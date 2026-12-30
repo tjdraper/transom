@@ -1,0 +1,36 @@
+{
+  "description": "A file with an unsaved edit is saved as another. It can't take the place of one that's there, or of one that's open. Then the document is the new file's, and the first file opens as it was last saved.",
+  "connections": {
+    "mac": {"transport": "local", "client": {"kind": "app", "version": "1.0", "platform": "macOS"}, "interactive": true}
+  },
+  "steps": [
+    {"on": "mac", "client": {"id": 1, "method": "hello", "params": {"protocol": {"version": 1, "oldest": 1}, "features": [], "client": {"kind": "app", "version": "1.0", "platform": "macOS"}, "interactive": true}}},
+    {"on": "mac", "runner": {"id": 1, "result": {"protocol": {"version": 1, "oldest": 1}, "features": [], "signedIn": true, "runner": {"name": "Desk", "version": "1.0", "platform": "linux"}}}},
+    {"on": "mac", "client": {"id": 2, "method": "projects/open", "params": {"projectId": "p_1"}}},
+    {"on": "mac", "runner": {"id": 2, "result": {"project": {"projectId": "p_1", "path": "/home/sam/shop", "name": "shop", "openedAt": "2026-12-11T15:04:05Z", "state": "ready"}, "unsaved": []}}},
+    {"on": "mac", "client": {"id": 3, "method": "document/open", "params": {"path": "/home/sam/shop/notes.txt"}}},
+    {"on": "mac", "runner": {"id": 3, "result": {"documentId": "doc_4", "version": 1, "size": 14, "lines": 4, "text": "one\ntwo\nthree\n", "state": {"path": "/home/sam/shop/notes.txt", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": false, "conflicts": []}}}},
+    {"on": "mac", "client": {"id": 4, "method": "document/open", "params": {"path": "/home/sam/shop/a.php"}}},
+    {"on": "mac", "runner": {"id": 4, "result": {"documentId": "doc_5", "version": 1, "size": 6, "lines": 2, "text": "total\n", "state": {"path": "/home/sam/shop/a.php", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": false, "conflicts": []}}}},
+    {"on": "mac", "types": {"documentId": "doc_4", "changes": [{"start": 3, "end": 3, "text": "!"}]}},
+    {"on": "mac", "client": {"id": 5, "method": "document/edit", "params": {"documentId": "doc_4", "version": 1, "editId": {"$": "edit1"}, "changes": [{"start": 3, "end": 3, "text": "!"}]}}},
+    {"on": "mac", "runner": {"id": 5, "result": {"version": 2, "state": {"path": "/home/sam/shop/notes.txt", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": true, "conflicts": []}}}},
+    {"on": "mac", "runner": {"method": "documents/unsaved", "params": {"projectId": "p_1", "documents": [{"path": "/home/sam/shop/notes.txt", "documentId": "doc_4", "version": 2, "conflicts": 0, "changedAt": "2026-12-11T15:04:05Z"}]}}},
+    {"on": "mac", "client": {"id": 6, "method": "document/saveAs", "params": {"documentId": "doc_4", "version": 2, "path": "/home/sam/shop/a.php"}}},
+    {"on": "mac", "runner": {"id": 6, "error": {"code": 1022, "message": "Something is already there."}}},
+    {"on": "mac", "client": {"id": 7, "method": "document/saveAs", "params": {"documentId": "doc_4", "version": 2, "path": "/home/sam/shop/a.php", "replace": "r_7"}}},
+    {"on": "mac", "runner": {"id": 7, "error": {"code": 1025, "message": "That file is open, or has unsaved edits."}}},
+    {"on": "mac", "client": {"id": 8, "method": "document/saveAs", "params": {"documentId": "doc_4", "version": 2, "path": "/home/sam/shop/drafts/notes.txt"}}},
+    {"on": "mac", "runner": {"id": 8, "result": {}}},
+    {"on": "mac", "runner": {"method": "document/changed", "params": {"documentId": "doc_4", "from": 2, "version": 2, "changes": [], "by": {"kind": "device", "name": "Desk"}, "state": {"path": "/home/sam/shop/drafts/notes.txt", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": false, "conflicts": []}}}},
+    {"on": "mac", "runner": {"method": "documents/unsaved", "params": {"projectId": "p_1", "documents": []}}},
+    {"on": "mac", "shows": {"documentId": "doc_4", "text": "one!\ntwo\nthree\n", "unsaved": false, "conflicts": []}},
+    {"on": "mac", "types": {"documentId": "doc_4", "changes": [{"start": 0, "end": 4, "text": "1"}]}},
+    {"on": "mac", "client": {"id": 9, "method": "document/edit", "params": {"documentId": "doc_4", "version": 2, "editId": {"$": "edit2"}, "changes": [{"start": 0, "end": 4, "text": "1"}]}}},
+    {"on": "mac", "runner": {"id": 9, "result": {"version": 3, "state": {"path": "/home/sam/shop/drafts/notes.txt", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": true, "conflicts": []}}}},
+    {"on": "mac", "client": {"id": 10, "method": "document/open", "params": {"path": "/home/sam/shop/notes.txt"}}},
+    {"on": "mac", "runner": {"id": 10, "result": {"documentId": "doc_6", "version": 1, "size": 14, "lines": 4, "text": "one\ntwo\nthree\n", "state": {"path": "/home/sam/shop/notes.txt", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": false, "conflicts": []}}}},
+    {"on": "mac", "shows": {"documentId": "doc_4", "text": "1\ntwo\nthree\n", "unsaved": true, "conflicts": []}},
+    {"on": "mac", "shows": {"documentId": "doc_6", "text": "one\ntwo\nthree\n", "unsaved": false, "conflicts": []}}
+  ]
+}

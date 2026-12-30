@@ -2,37 +2,56 @@
 import SwiftUI
 import TransomKit
 
-/// Chooses a project's folder on another computer. Its path is typed, and the folders in the part typed so
-/// far are listed below, filtered by the rest of it. Clicking one goes into it. The arrows highlight one
-/// while the path keeps the keyboard, and Return goes into that one, or opens the path when none is.
+/// Chooses a project's folder on another computer, or where a file goes there. The folder's path is typed, and
+/// the folders in the part typed so far are listed below, filtered by the rest of it. Clicking one goes into
+/// it. The arrows highlight one while the path keeps the keyboard, and Return goes into that one, or uses the
+/// path when none is. When saving, files are listed too, and clicking one takes its name.
 struct RemoteFolderPicker: View {
-    let runner: Runner
-    /// Called with nil when nothing was chosen.
-    let choose: (String?) -> Void
-
-    private struct Row {
-        let name: String
-        let symbol: String
-        /// What the path becomes when it's used.
-        let path: String
-        var isDimmed = false
+    /// What a folder is chosen for.
+    enum Purpose {
+        case openingProject
+        /// With the name the file has now, and the folder it's in.
+        case saving(name: String, folder: String)
     }
 
+    let runner: Runner
+    var purpose = Purpose.openingProject
+    /// Called with nil when nothing was chosen, and with the whole path of the folder or the file.
+    let choose: (String?) -> Void
+
     @State private var path = ""
+    @State private var fileName = ""
     @State private var selection: TextSelection?
     /// What each folder had when it was last listed, by its whole path, so going back shows it at once.
     @State private var listed: [String: [FolderEntry]] = [:]
     @State private var listingFailure: String?
     @State private var openingFailure: String?
     @State private var isOpening = false
+    @State private var isNamingFolder = false
+    @State private var newFolderName = ""
     /// The row the arrows moved to, by its place among them.
     @State private var moved: Int?
     @FocusState private var isPathFocused: Bool
+    @FocusState private var isNameFocused: Bool
+
+    private var isSaving: Bool {
+        if case .saving = purpose {
+            return true
+        }
+        return false
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Open a Folder on \(runner.name)")
+            Text(isSaving ? "Save As on \(runner.name)" : "Open a Folder on \(runner.name)")
                 .font(.headline)
+            if isSaving {
+                TextField("Name", text: $fileName, prompt: Text("Name"))
+                    .textFieldStyle(.roundedBorder)
+                    .autocorrectionDisabled()
+                    .focused($isNameFocused)
+                    .onSubmit(open)
+            }
             VStack(spacing: 0) {
                 pathField
                 Divider()
@@ -41,18 +60,27 @@ struct RemoteFolderPicker: View {
             .clipShape(.rect(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.separator))
             HStack {
+                if isSaving {
+                    Button("New Folder…", action: nameFolder)
+                        .disabled(listed[wholeFolder] == nil)
+                }
                 Text(verbatim: openingFailure ?? "")
                     .font(.callout)
                     .foregroundStyle(.red)
                 Spacer()
                 Button("Cancel", role: .cancel) { choose(nil) }
                     .keyboardShortcut(.cancelAction)
-                Button("Open", action: open)
-                    .disabled(isOpening || !chosen.hasPrefix("/"))
+                Button(isSaving ? "Save" : "Open", action: open)
+                    .disabled(isOpening || !chosen.hasPrefix("/") || (isSaving && !FileName.isUsable(fileName)))
             }
         }
         .padding(20)
         .frame(width: 560, height: 480)
+        .alert("New Folder in “\(wholeFolder.lastPathComponent)”", isPresented: $isNamingFolder) {
+            TextField("Name", text: $newFolderName)
+            Button("Create", action: createFolder)
+            Button("Cancel", role: .cancel) { isNamingFolder = false }
+        }
         .task { await start() }
         .task(id: wholeFolder) { await list() }
         .onChange(of: path) {
@@ -81,15 +109,19 @@ struct RemoteFolderPicker: View {
     }
 
     private var folders: some View {
-        ScrollViewReader { proxy in
+        let rows = rows
+        let highlighted = rows.highlighted(moved: moved)
+        return ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: 2) {
-                    ForEach(Array(rows.enumerated()), id: \.element.path) { index, row in
-                        Button { go(to: row.path) } label: { label(for: row, isHighlighted: index == highlighted) }
-                            .buttonStyle(.plain)
+                    ForEach(Array(rows.all.enumerated()), id: \.element.path) { index, row in
+                        Button { use(row) } label: {
+                            RemoteFolderRowView(row: row, isHighlighted: index == highlighted)
+                        }
+                        .buttonStyle(.plain)
                     }
-                    if listed[wholeFolder] != nil, suggestions.isEmpty {
-                        Text(typed.name.isEmpty ? "No folders inside" : "No matching folders")
+                    if listed[wholeFolder] != nil, !rows.isMatched {
+                        Text(rows.nothingMatched)
                             .foregroundStyle(.secondary)
                             .padding(.top, 8)
                     }
@@ -98,8 +130,8 @@ struct RemoteFolderPicker: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .onChange(of: highlighted) { _, index in
-                if let index, rows.indices.contains(index) {
-                    proxy.scrollTo(rows[index].path)
+                if let index, rows.all.indices.contains(index) {
+                    proxy.scrollTo(rows.all[index].path)
                 }
             }
         }
@@ -116,23 +148,6 @@ struct RemoteFolderPicker: View {
         }
     }
 
-    private func label(for row: Row, isHighlighted: Bool) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: row.symbol)
-                .foregroundStyle(Color.accentColor)
-                .frame(width: 20)
-            Text(verbatim: row.name)
-                .lineLimit(1)
-                .truncationMode(.middle)
-            Spacer(minLength: 0)
-        }
-        .opacity(row.isDimmed ? 0.5 : 1)
-        .padding(.horizontal, 8)
-        .frame(minHeight: 28)
-        .background(isHighlighted ? AnyShapeStyle(.fill.secondary) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 6))
-        .contentShape(.rect)
-    }
-
     // MARK: What's listed
 
     private var typed: TypedPath { TypedPath(path) }
@@ -140,30 +155,17 @@ struct RemoteFolderPicker: View {
     private var wholeFolder: String { TypedPath.expanded(typed.folder, home: home) }
     private var chosen: String { TypedPath.chosen(path, home: home) }
 
-    private var suggestions: [String] {
-        typed.suggestions(from: (listed[wholeFolder] ?? []).map(\.name))
-    }
-
-    private var rows: [Row] {
-        let ignored = Set((listed[wholeFolder] ?? []).filter(\.ignored).map(\.name))
-        let parent = typed.parentFolder(home: home).map { Row(name: "..", symbol: "arrow.turn.left.up", path: $0) }
-        return [parent].compactMap(\.self) + suggestions.map { name in
-            Row(
-                name: name, symbol: "folder", path: typed.folder + name + "/",
-                isDimmed: name.hasPrefix(".") || ignored.contains(name)
-            )
-        }
-    }
-
-    /// The row Return goes into: the one the arrows moved to, or the first match of a name that isn't whole.
-    private var highlighted: Int? {
-        if moved != nil || typed.name.isEmpty || suggestions.isEmpty || suggestions.contains(typed.name) {
-            return moved
-        }
-        return 0
+    private var rows: RemoteFolderRows {
+        RemoteFolderRows(listed[wholeFolder] ?? [], typed: typed, home: home, withFiles: isSaving)
     }
 
     private func start() async {
+        if case let .saving(name, folder) = purpose {
+            fileName = name
+            go(to: folder.hasSuffix("/") ? folder : folder + "/")
+            isNameFocused = true
+            return
+        }
         if path.isEmpty {
             go(to: home.map { $0 + "/" } ?? "/")
         }
@@ -185,7 +187,7 @@ struct RemoteFolderPicker: View {
             // Another folder is being typed, and that one is listed instead.
             if !Task.isCancelled {
                 listed[folder] = nil
-                listingFailure = FailureText.text(for: error)
+                listingFailure = FailureText.text(for: error, on: runner)
             }
         }
     }
@@ -196,7 +198,7 @@ struct RemoteFolderPicker: View {
         if let error = list.folders.first?.error {
             throw error
         }
-        return (list.folders.first?.entries ?? []).filter { $0.kind == "folder" && $0.unusable != true }
+        return list.folders.first?.entries ?? []
     }
 
     // MARK: What's done
@@ -206,9 +208,46 @@ struct RemoteFolderPicker: View {
         selection = TextSelection(insertionPoint: newPath.endIndex)
     }
 
+    /// Goes into a folder, or takes a file's name to save over it.
+    private func use(_ row: RemoteFolderRows.Row) {
+        guard row.isFile else {
+            go(to: row.path)
+            return
+        }
+        fileName = row.name
+        moved = nil
+        go(to: typed.folder)
+        isNameFocused = true
+    }
+
+    private func nameFolder() {
+        newFolderName = typed.name
+        isNamingFolder = true
+    }
+
+    private func createFolder() {
+        let name = newFolderName.trimmingCharacters(in: .whitespaces)
+        let folder = typed.folder
+        guard FileName.isUsable(name) else {
+            openingFailure = String(localized: "“\(name)” can’t be a folder’s name.")
+            return
+        }
+        let path = TypedPath.chosen(folder, home: home).appendingPathComponent(name)
+        Task {
+            do {
+                let creation = FileCreation(path: path, isFolder: true)
+                let _: Nothing = try await runner.client.request("files/create", creation)
+                go(to: folder + name + "/")
+            } catch {
+                openingFailure = FailureText.text(for: error, on: runner)
+            }
+        }
+    }
+
     private func enterOrOpen() -> KeyPress.Result {
-        if let highlighted, rows.indices.contains(highlighted) {
-            go(to: rows[highlighted].path)
+        let rows = rows
+        if let highlighted = rows.highlighted(moved: moved), rows.all.indices.contains(highlighted) {
+            use(rows.all[highlighted])
         } else {
             open()
         }
@@ -216,25 +255,28 @@ struct RemoteFolderPicker: View {
     }
 
     private func move(by step: Int) -> KeyPress.Result {
-        guard !rows.isEmpty else {
+        let rows = rows
+        let last = rows.all.count - 1
+        guard last >= 0 else {
             return .ignored
         }
-        moved = highlighted.map { min(max($0 + step, 0), rows.count - 1) } ?? (step > 0 ? 0 : rows.count - 1)
+        moved = rows.highlighted(moved: moved).map { min(max($0 + step, 0), last) } ?? (step > 0 ? 0 : last)
         return .handled
     }
 
     private func complete() -> KeyPress.Result {
-        guard !typed.name.isEmpty, let first = suggestions.first else {
+        let rows = rows.all
+        guard !typed.name.isEmpty, let first = rows.first else {
             return .ignored
         }
-        go(to: moved.map { rows[$0].path } ?? typed.folder + first + "/")
+        use(moved.map { rows[$0] } ?? first)
         return .handled
     }
 
     /// Only once the runner says it's a folder it can read.
     private func open() {
         let folder = chosen
-        guard folder.hasPrefix("/"), !isOpening else {
+        guard folder.hasPrefix("/"), !isOpening, !isSaving || FileName.isUsable(fileName) else {
             return
         }
         isOpening = true
@@ -242,9 +284,9 @@ struct RemoteFolderPicker: View {
             defer { isOpening = false }
             do {
                 _ = try await entries(of: folder)
-                choose(folder)
+                choose(isSaving ? folder.appendingPathComponent(fileName) : folder)
             } catch {
-                openingFailure = FailureText.text(for: error)
+                openingFailure = FailureText.text(for: error, on: runner)
             }
         }
     }

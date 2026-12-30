@@ -132,6 +132,9 @@ extension OpenFile {
             showPicture()
             return
         }
+        if error.code == .notFound {
+            runner.isGone(path)
+        }
         let most = LargeFiles.most(withOpen: runner.files.size)
         let new = OpeningRefusal(
             error, of: path.lastPathComponent, on: runner.name, isThisMac: runner.isThisMac, most: most

@@ -39,7 +39,8 @@ struct FileOperations {
                 do {
                     try await FileOperations(project: project).move(destination, to: path)
                 } catch {
-                    FailureAlert.show(String(localized: "“\(path.lastPathComponent)” couldn’t be put back"), error)
+                    let title = String(localized: "“\(path.lastPathComponent)” couldn’t be put back")
+                    FailureAlert.show(title, error, on: project.runner)
                 }
             }
         }
@@ -51,23 +52,6 @@ struct FileOperations {
         let deletion = FileDeletion(paths: paths, permanently: permanently)
         let outcomes: FileOutcomes = try await client.request("files/delete", deletion)
         return outcomes.files.filter { $0.error != nil }
-    }
-}
-
-enum FailureAlert {
-    static func show(_ title: String, _ error: any Error, over window: NSWindow? = nil) {
-        show(title, FailureText.text(for: error), over: window)
-    }
-
-    static func show(_ title: String, _ text: String, over window: NSWindow? = nil) {
-        let alert = NSAlert()
-        alert.messageText = title
-        alert.informativeText = text
-        if let window = window ?? NSApp.keyWindow {
-            alert.beginSheetModal(for: window)
-        } else {
-            alert.runModal()
-        }
     }
 }
 #endif

@@ -17,9 +17,14 @@ final class Settings {
     }
 
     private let file: SettingsFile
+    // Those of Linux have a file of their own.
+    private let shortcutsFile: SettingsFile
     private(set) var display: DisplaySettings
+    private(set) var shortcuts: ShortcutSettings
     /// Called once `display` has changed.
     var onDisplayChange: (() -> Void)?
+    /// Called once `shortcuts` has changed.
+    var onShortcutsChange: (() -> Void)?
 
     init(folder: URL) {
         file = SettingsFile(url: folder.appending(path: "settings.json"))
@@ -29,6 +34,30 @@ final class Settings {
             display = DisplaySettings()
             Self.logger.error("the settings can't be read, so the first ones are used")
         }
+        shortcutsFile = SettingsFile(url: folder.appending(path: "shortcuts-apple.json"))
+        do {
+            shortcuts = ShortcutSettings(try shortcutsFile.read())
+        } catch {
+            shortcuts = ShortcutSettings()
+            Self.logger.error("the shortcuts can't be read, so the first ones are used")
+        }
+    }
+
+    /// Gives commands other shortcuts, or their own again when there's none given. It throws as `changeDisplay`
+    /// does.
+    func changeShortcuts(_ changes: [(command: Command, shortcuts: [Shortcut]?)]) throws {
+        var written: [String: Any] = [:]
+        var removed: Set<String> = []
+        for (command, new) in changes {
+            shortcuts.change(command, to: new)
+            if let changed = shortcuts.changed[command.id] {
+                written[command.id] = changed.map(\.text)
+            } else {
+                removed.insert(command.id)
+            }
+        }
+        onShortcutsChange?()
+        try shortcutsFile.change(written, removing: removed)
     }
 
     /// Changes how files look, now and after a relaunch. It throws when that can't be kept, and then it's only

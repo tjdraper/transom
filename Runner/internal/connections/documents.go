@@ -56,6 +56,10 @@ var documentHandlers = map[string]aboutDocuments{
 		func(ctx context.Context, c *connection, p *protocol.SetEncoding, answer func(protocol.EditDocumentResult, *protocol.Error)) {
 			c.documents.SetEncoding(context.WithoutCancel(ctx), *p, answer)
 		}),
+	"document/saveAs": about(func(p *protocol.SaveDocumentAs) []string { return []string{p.DocumentID, filepath.Clean(p.Path)} },
+		func(ctx context.Context, c *connection, p *protocol.SaveDocumentAs, answer func(protocol.Empty, *protocol.Error)) {
+			c.documents.SaveAs(context.WithoutCancel(ctx), *p, answer)
+		}),
 	"documents/save": about(func(p *protocol.SaveDocuments) []string {
 		var names []string
 		for _, document := range p.Documents {

@@ -5,7 +5,7 @@
 References like §3 point to [00-Info.md](00-Info.md).
 
 - **First run:** turning on this computer's runner, the permissions macOS asks for, adding another runner, and opening a project.
-- **Settings:** a proper Mac Settings window. Settings about how the app looks and behaves stay on the device. Settings about a project's tools stay on its runner. It includes C7's choice to wrap lines, and C13's list of fonts.
+- **Settings:** a proper Mac Settings window, which C10 made for the shortcuts. Settings about how the app looks and behaves stay on the device. Settings about a project's tools stay on its runner. It includes C7's choice to wrap lines, and C13's list of fonts.
 - **Choosing the settings folder** (§9), in Settings and on first run:
   - Pointing at a folder that already has settings uses them. Pointing at an empty one copies this device's there. When both have some, it asks which to keep.
   - A change made on another device shows here once the folder has it, without a relaunch, a font file added to its `Fonts` folder included. The folder is watched, never polled.

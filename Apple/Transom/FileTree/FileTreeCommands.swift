@@ -64,7 +64,7 @@ extension FileTreePane: NSMenuItemValidation {
               let field = cell.textField else {
             return
         }
-        field.isEditable = true
+        cell.isRenaming = true
         field.delegate = self
         view.window?.makeFirstResponder(field)
         // The name without its extension, as Finder selects it.
@@ -93,7 +93,10 @@ extension FileTreePane: NSMenuItemValidation {
                 if !withoutTrash.isEmpty {
                     askToDeletePermanently(withoutTrash)
                 }
-                if let error = left.compactMap(\.error).first(where: { $0.code != .noTrash }) {
+                for file in left where file.error?.code == .notFound {
+                    await project.folders.gone(file.path)
+                }
+                if let error = left.compactMap(\.error).first(where: { ![.noTrash, .notFound].contains($0.code) }) {
                     throw error
                 }
             } catch let error as RunnerError where error.code == .noTrash {
@@ -157,7 +160,7 @@ extension FileTreePane: NSMenuItemValidation {
             do {
                 try await work()
             } catch {
-                FailureAlert.show(failureTitle, error, over: view.window)
+                FailureAlert.show(failureTitle, error, on: project.runner, over: view.window)
             }
         }
     }
@@ -181,7 +184,7 @@ extension FileTreePane: NSTextFieldDelegate {
         guard let field, field.isEditable else {
             return
         }
-        field.isEditable = false
+        (field.superview as? FileTreeCell)?.isRenaming = false
         field.delegate = nil
         let row = outline.row(for: field)
         guard row >= 0, let item = outline.item(atRow: row) as? TreeItem else {
