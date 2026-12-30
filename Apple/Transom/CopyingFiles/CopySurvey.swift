@@ -4,12 +4,30 @@ import TransomKit
 
 /// Something to copy: one of the things that were asked for, or something in one.
 nonisolated struct CopyNode: Sendable {
+    /// Its source doesn't tell it apart, since a folder and something in it can both be asked for.
+    struct Place: Hashable {
+        let top: Int
+        let relative: String
+    }
+
     /// Which of the things that were asked for it's in, or is.
     let top: Int
     /// Where it is in that, or empty for that itself.
     let relative: String
     let source: String
     let details: FileDetails
+
+    var place: Place {
+        Place(top: top, relative: relative)
+    }
+
+    /// The folder it's in, or nil for what was asked for.
+    var parentPlace: Place? {
+        guard !relative.isEmpty else {
+            return nil
+        }
+        return Place(top: top, relative: relative.contains("/") ? relative.parentPath : "")
+    }
 
     /// Its path for a person, which starts with the name of what was asked for.
     func shown(in requests: [CopyRequest]) -> String {

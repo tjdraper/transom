@@ -114,6 +114,34 @@ struct CopyConflictTests {
         ])
     }
 
+    @Test func whatIsInARefusedFolderIsCopiedWhenItIsAskedForToo() async throws {
+        // Arrange. The folder can't go into itself, and what's in it can.
+        let disks = try Disks()
+        defer { disks.remove() }
+        let shop = disks.here.appending(path: "shop")
+        try disks.write("one", to: shop.appending(path: "src/deep/one"))
+        try disks.write("two", to: shop.appending(path: "src/two"))
+        try disks.write("three", to: shop.appending(path: "three"))
+        try disks.write("there", to: shop.appending(path: "target/there"))
+        let end = ScriptedEnd("a", trash: disks.trash)
+        let target = shop.appending(path: "target")
+        let requests = [
+            CopyRequest(source: shop.plainPath, folder: target.plainPath, name: "shop"),
+            CopyRequest(source: shop.appending(path: "src").plainPath, folder: target.plainPath, name: "src"),
+            CopyRequest(source: shop.appending(path: "three").plainPath, folder: target.plainPath, name: "three"),
+        ]
+
+        // Act
+        let outcome = await FileCopier.copy(requests, from: end, to: end)
+
+        // Assert
+        #expect(outcome.failures.map(\.path) == ["shop"])
+        #expect(outcome.placed.map(\.lastPathComponent) == ["src", "three"])
+        #expect(try Disks.contents(of: target).keys.sorted() == [
+            "src", "src/deep", "src/deep/one", "src/two", "there", "three",
+        ])
+    }
+
     @Test func withoutATrashAFolderIsNeverReplaced() async throws {
         // Arrange
         let disks = try Disks()

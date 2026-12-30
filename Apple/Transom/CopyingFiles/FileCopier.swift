@@ -31,11 +31,11 @@ actor FileCopier {
     private var tops: [Top] = []
     private var levels: [[CopyNode]] = []
     /// The folders that couldn't be made, whose contents have nowhere to go.
-    private var missing: Set<String> = []
+    private var missing: Set<CopyNode.Place> = []
     private var answerForAll: CopyAnswer?
     private var isLost = false
     /// How much of each file has been written.
-    private var written: [String: Int] = [:]
+    private var written: [CopyNode.Place: Int] = [:]
     private var outcome = CopyOutcome()
     private var progress = CopyProgress() {
         didSet { report(progress) }
@@ -214,7 +214,7 @@ extension FileCopier {
         }
         progress.files += 1
         // One that's left out is as done as it's going to be.
-        progress.bytes += (node.details.size ?? 0) - (written.removeValue(forKey: node.source) ?? 0)
+        progress.bytes += (node.details.size ?? 0) - (written.removeValue(forKey: node.place) ?? 0)
     }
 
     private func copyFile(_ node: CopyNode) async throws {
@@ -223,7 +223,7 @@ extension FileCopier {
         var details = node.details
         for _ in 0 ..< Self.attempts {
             do {
-                try await send(details, from: node.source, as: copyID, to: folder)
+                try await send(details, of: node, as: copyID, to: folder)
                 let sent = details
                 try await place(node) { try await destination.put(copyID, at: $0, as: sent, $1) }
                 return
@@ -233,25 +233,25 @@ extension FileCopier {
                 guard newer.kind == "file" else {
                     break
                 }
-                progress.bytes -= written.removeValue(forKey: node.source) ?? 0
+                progress.bytes -= written.removeValue(forKey: node.place) ?? 0
                 details = newer
             }
         }
         throw RunnerError(code: .outOfDate, message: String(localized: "It kept changing while it was copied."))
     }
 
-    private func send(_ details: FileDetails, from path: String, as copyID: String, to folder: String) async throws {
+    private func send(_ details: FileDetails, of node: CopyNode, as copyID: String, to folder: String) async throws {
         let size = details.size ?? 0, revision = details.revision ?? ""
         var offset = 0
-        var piece = try await read(path, from: 0, of: size, revision)
+        var piece = try await read(node.source, from: 0, of: size, revision)
         while true {
             try Task.checkCancellation()
             let start = offset, end = offset + piece.count
             // The next is read while this one is written.
-            async let following = read(path, from: end, of: size, revision)
+            async let following = read(node.source, from: end, of: size, revision)
             try await destination.write(piece, of: copyID, in: folder, at: start)
             progress.bytes += piece.count
-            written[path, default: 0] += piece.count
+            written[node.place, default: 0] += piece.count
             offset = end
             if offset == size {
                 return
@@ -315,12 +315,11 @@ extension FileCopier {
 
 extension FileCopier {
     private func attempt(_ node: CopyNode, _ work: () async throws -> Void) async {
-        let parent = node.source.parentPath
-        if !node.relative.isEmpty, missing.contains(parent) {
-            missing.insert(node.source)
+        if let parent = node.parentPlace, missing.contains(parent) {
+            missing.insert(node.place)
             return
         }
-        if node.relative.isEmpty, missing.contains(node.source) {
+        if node.relative.isEmpty, missing.contains(node.place) {
             return
         }
         do {
@@ -337,7 +336,7 @@ extension FileCopier {
     private func leaveOut(_ node: CopyNode, _ error: any Error) {
         // A listing can name a link the same as a folder, whose own contents are still to be copied.
         if node.relative.isEmpty || node.details.kind == "folder" {
-            missing.insert(node.source)
+            missing.insert(node.place)
         }
         isLost = isLost || error is NotConnected
         if !(error is Skipped), !Task.isCancelled {
