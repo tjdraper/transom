@@ -5,7 +5,8 @@ import TransomKit
 /// Chooses a project's folder on another computer, or where a file goes there. The folder's path is typed, and
 /// the folders in the part typed so far are listed below, filtered by the rest of it. Clicking one goes into
 /// it. The arrows highlight one while the path keeps the keyboard, and Return goes into that one, or uses the
-/// path when none is. When saving, files are listed too, and clicking one takes its name.
+/// path when none is. When saving, files are listed too, narrowed by the name that's typed, and clicking one takes
+/// its name.
 struct RemoteFolderPicker: View {
     /// What a folder is chosen for.
     enum Purpose {
@@ -21,6 +22,8 @@ struct RemoteFolderPicker: View {
 
     @State private var path = ""
     @State private var fileName = ""
+    /// What the files are narrowed by: the name, once some of it has been typed.
+    @State private var typedFileName = ""
     @State private var selection: TextSelection?
     /// What each folder had when it was last listed, by its whole path, so going back shows it at once.
     @State private var listed: [String: [FolderEntry]] = [:]
@@ -46,16 +49,21 @@ struct RemoteFolderPicker: View {
             Text(isSaving ? "Save As on \(runner.name)" : "Open a Folder on \(runner.name)")
                 .font(.headline)
             if isSaving {
-                TextField("Name", text: $fileName, prompt: Text("Name"))
+                TextField("Name", text: typingFileName, prompt: Text("Name"))
                     .textFieldStyle(.roundedBorder)
                     .autocorrectionDisabled()
                     .focused($isNameFocused)
-                    .onSubmit(open)
+                    .onKeyPress(.return) { enterOrOpen(moved) }
+                    .onKeyPress(.downArrow) { move(by: 1) }
+                    .onKeyPress(.upArrow) { move(by: -1) }
             }
             VStack(spacing: 0) {
                 pathField
                 Divider()
-                folders
+                RemoteFolderListView(
+                    rows: rows, highlighted: rows.highlighted(moved: moved),
+                    isListed: listed[wholeFolder] != nil || typed.folder.isEmpty, failure: listingFailure, use: use
+                )
             }
             .clipShape(.rect(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.separator))
@@ -83,9 +91,11 @@ struct RemoteFolderPicker: View {
         }
         .task { await start() }
         .task(id: wholeFolder) { await list() }
+        .task(id: isPathFocused) { await deselectPath() }
         .onChange(of: path) {
             openingFailure = nil
             moved = nil
+            typedFileName = ""
         }
     }
 
@@ -99,53 +109,13 @@ struct RemoteFolderPicker: View {
                 .autocorrectionDisabled()
                 .focused($isPathFocused)
                 // Submitting would select the whole path, and the next letter would replace it.
-                .onKeyPress(.return) { enterOrOpen() }
+                .onKeyPress(.return) { enterOrOpen(rows.highlighted(moved: moved)) }
                 .onKeyPress(.downArrow) { move(by: 1) }
                 .onKeyPress(.upArrow) { move(by: -1) }
                 .onKeyPress(.tab) { complete() }
         }
         .padding(.horizontal, 10)
         .frame(height: 34)
-    }
-
-    private var folders: some View {
-        let rows = rows
-        let highlighted = rows.highlighted(moved: moved)
-        return ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(spacing: 2) {
-                    ForEach(Array(rows.all.enumerated()), id: \.element.path) { index, row in
-                        Button { use(row) } label: {
-                            RemoteFolderRowView(row: row, isHighlighted: index == highlighted)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    if listed[wholeFolder] != nil, !rows.isMatched {
-                        Text(rows.nothingMatched)
-                            .foregroundStyle(.secondary)
-                            .padding(.top, 8)
-                    }
-                }
-                .padding(6)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .onChange(of: highlighted) { _, index in
-                if let index, rows.all.indices.contains(index) {
-                    proxy.scrollTo(rows.all[index].path)
-                }
-            }
-        }
-        .overlay {
-            if let listingFailure {
-                Text(verbatim: listingFailure)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding()
-            } else if listed[wholeFolder] == nil, !typed.folder.isEmpty {
-                ProgressView()
-                    .controlSize(.small)
-            }
-        }
     }
 
     // MARK: What's listed
@@ -156,7 +126,20 @@ struct RemoteFolderPicker: View {
     private var chosen: String { TypedPath.chosen(path, home: home) }
 
     private var rows: RemoteFolderRows {
-        RemoteFolderRows(listed[wholeFolder] ?? [], typed: typed, home: home, withFiles: isSaving)
+        RemoteFolderRows(
+            listed[wholeFolder] ?? [], typed: typed, home: home, withFiles: isSaving, fileName: typedFileName
+        )
+    }
+
+    private var typingFileName: Binding<String> {
+        Binding { fileName } set: { name in
+            // A field also sets what it has when nothing was typed.
+            if name != fileName {
+                fileName = name
+                typedFileName = name
+                moved = nil
+            }
+        }
     }
 
     private func start() async {
@@ -170,9 +153,17 @@ struct RemoteFolderPicker: View {
             go(to: home.map { $0 + "/" } ?? "/")
         }
         isPathFocused = true
-        // Focusing the field selects all of it, and typing would then replace it.
+    }
+
+    /// Focusing the field selects all of it, and typing would then replace it. A click in it is left alone.
+    private func deselectPath() async {
+        guard isPathFocused else {
+            return
+        }
         try? await Task.sleep(for: .milliseconds(50))
-        selection = TextSelection(insertionPoint: path.endIndex)
+        if case let .selection(range) = selection?.indices, range == path.startIndex ..< path.endIndex {
+            selection = TextSelection(insertionPoint: path.endIndex)
+        }
     }
 
     private func list() async {
@@ -215,6 +206,7 @@ struct RemoteFolderPicker: View {
             return
         }
         fileName = row.name
+        typedFileName = ""
         moved = nil
         go(to: typed.folder)
         isNameFocused = true
@@ -244,10 +236,10 @@ struct RemoteFolderPicker: View {
         }
     }
 
-    private func enterOrOpen() -> KeyPress.Result {
-        let rows = rows
-        if let highlighted = rows.highlighted(moved: moved), rows.all.indices.contains(highlighted) {
-            use(rows.all[highlighted])
+    private func enterOrOpen(_ highlighted: Int?) -> KeyPress.Result {
+        let rows = rows.all
+        if let highlighted, rows.indices.contains(highlighted) {
+            use(rows[highlighted])
         } else {
             open()
         }

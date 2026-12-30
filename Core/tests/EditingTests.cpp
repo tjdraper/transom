@@ -386,6 +386,11 @@ void testComments() {
     expect("php", "<?php\nfoo(/*$¦a*/);\n", block, "<?php\nfoo($¦a);\n");
     expect("html", "  <p>«a\n  </p»>\n", block, "  «<!-- <p>a\n  </p> -->»\n");
     expect("twig", "{{ ¦ }}\n", block, "{{ {# ¦ #} }}\n");
+    // The HTML in a template gets the template's marks, and one of its own can still be taken off.
+    expect("twig", "«<p>\n    {{ a }}\n</p>»\n", block, "«{# <p>\n    {{ a }}\n</p> #}»\n");
+    expect("twig", "«{# <p>\n    {{ a }}\n</p> #}»\n", block, "«<p>\n    {{ a }}\n</p>»\n");
+    expect("twig", "<p>¦</p>\n", block, "<p>{# ¦ #}</p>\n");
+    expect("twig", "<!-- <p>¦</p> -->\n", block, "<p>¦</p>\n");
     expect("css", "«a {\n}\n»", block, "«/* a {\n} */\n»");
     expect("tsx", "const a = (\n    <div>\n        «<b />\n        <i />»\n    </div>\n);\n", block,
            "const a = (\n    <div>\n        «{/* <b />\n        <i /> */}»\n    </div>\n);\n");

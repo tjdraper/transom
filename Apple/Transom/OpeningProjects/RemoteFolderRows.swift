@@ -3,7 +3,7 @@ import SwiftUI
 import TransomKit
 
 /// What's listed below a path while it's typed: the folder above, the folders that match, and then the files, when
-/// one is being saved.
+/// one is being saved. While a file's name is typed, the files that match it are first.
 struct RemoteFolderRows {
     struct Row {
         let name: String
@@ -20,35 +20,44 @@ struct RemoteFolderRows {
     /// Whether what's typed is the whole name of a folder.
     private let isFolderNamed: Bool
     private let isNameTyped: Bool
+    private let isFiltered: Bool
     private let hasFiles: Bool
 
-    init(_ entries: [FolderEntry], typed: TypedPath, home: String?, withFiles: Bool) {
+    /// `fileName` is what's typed of a file's name, which leaves every folder there to go into.
+    init(_ entries: [FolderEntry], typed: TypedPath, home: String?, withFiles: Bool, fileName: String = "") {
         func suggestions(of kind: String) -> [String] {
             typed.suggestions(from: entries.filter { $0.kind == kind && $0.unusable != true }.map(\.name))
         }
         let folders = suggestions(of: "folder")
-        let files = withFiles ? suggestions(of: "file") : []
+        var files = withFiles ? suggestions(of: "file") : []
+        if !fileName.isEmpty {
+            let named = entries.filter { $0.kind == "file" && $0.unusable != true }.map(\.name)
+            files = TypedPath.suggestions(for: fileName, from: named)
+        }
         let ignored = Set(entries.filter(\.ignored).map(\.name))
         func isDimmed(_ name: String) -> Bool {
             name.hasPrefix(".") || ignored.contains(name)
         }
         let parent = typed.parentFolder(home: home).map { Row(name: "..", symbol: "arrow.turn.left.up", path: $0) }
-        all = [parent].compactMap(\.self) + folders.map { name in
+        let folderRows = [parent].compactMap(\.self) + folders.map { name in
             Row(name: name, symbol: "folder", path: typed.folder + name + "/", isDimmed: isDimmed(name))
-        } + files.map { name in
+        }
+        let fileRows = files.map { name in
             Row(name: name, symbol: "doc", path: typed.folder + name, isFile: true, isDimmed: isDimmed(name))
         }
+        all = fileName.isEmpty ? folderRows + fileRows : fileRows + folderRows
         isMatched = !folders.isEmpty || !files.isEmpty
         isFolderNamed = folders.contains(typed.name)
         isNameTyped = !typed.name.isEmpty
+        isFiltered = isNameTyped || !fileName.isEmpty
         hasFiles = withFiles
     }
 
     var nothingMatched: LocalizedStringKey {
         if hasFiles {
-            return isNameTyped ? "Nothing matches" : "Nothing inside"
+            return isFiltered ? "Nothing matches" : "Nothing inside"
         }
-        return isNameTyped ? "No matching folders" : "No folders inside"
+        return isFiltered ? "No matching folders" : "No folders inside"
     }
 
     /// The row Return uses: the one the arrows moved to, or the first match of a name that isn't whole.
@@ -76,6 +85,57 @@ struct RemoteFolderRowView: View {
         .frame(minHeight: 28)
         .background(isHighlighted ? AnyShapeStyle(.fill.secondary) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 6))
         .contentShape(.rect)
+    }
+}
+
+struct RemoteFolderListView: View {
+    let rows: RemoteFolderRows
+    let highlighted: Int?
+    let isListed: Bool
+    let failure: String?
+    let use: (RemoteFolderRows.Row) -> Void
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(spacing: 2) {
+                    ForEach(Array(rows.all.enumerated()), id: \.element.path) { index, row in
+                        Button { use(row) } label: {
+                            RemoteFolderRowView(row: row, isHighlighted: index == highlighted)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if isListed, !rows.isMatched {
+                        Text(rows.nothingMatched)
+                            .foregroundStyle(.secondary)
+                            .padding(.top, 8)
+                    }
+                }
+                .padding(6)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onChange(of: highlighted) { _, index in
+                if let index, rows.all.indices.contains(index) {
+                    proxy.scrollTo(rows.all[index].path)
+                }
+            }
+            .onChange(of: rows.all.first?.path) { _, first in
+                if let first {
+                    proxy.scrollTo(first, anchor: .top)
+                }
+            }
+        }
+        .overlay {
+            if let failure {
+                Text(verbatim: failure)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding()
+            } else if !isListed {
+                ProgressView()
+                    .controlSize(.small)
+            }
+        }
     }
 }
 #endif

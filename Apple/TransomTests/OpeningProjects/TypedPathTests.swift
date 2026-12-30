@@ -11,6 +11,13 @@ struct TypedPathTests {
         #expect(TypedPath(typed).name == name)
     }
 
+    @Test func lettersAreFoundInOrderThoughApart() {
+        let names = ["test-two.php", "TestCase.php", "index.html", "notes.txt"]
+        #expect(TypedPath("~/tphp").suggestions(from: names) == ["test-two.php", "TestCase.php"])
+        #expect(TypedPath("~/tc").suggestions(from: names) == ["TestCase.php"])
+        #expect(TypedPath("~/xyz").suggestions(from: names).isEmpty)
+    }
+
     @Test func namesThatStartWithWhatsTypedComeFirst() {
         let names = ["my-shop", "Shop", "site10", "site2", ".ssh", "École"]
 

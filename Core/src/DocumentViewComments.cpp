@@ -24,14 +24,17 @@ struct Marks {
     [[nodiscard]] bool isEmpty() const { return open.empty(); }
 };
 
+// Whose comments code gets. The HTML in a template is commented out as the template, so what it holds isn't run
+// either.
+const LanguageInfo* languageToComment(const Document& document, Surroundings& around, ByteOffset offset) {
+    const LanguageInfo* info = around.language(offset);
+    const LanguageInfo* own = document.language().info();
+    return info != nullptr && own != nullptr && own->id == "twig" && info->id == "html" ? own : info;
+}
+
 Marks marksFor(Document& document, Surroundings& around, const SurroundingLine& line) {
     const ByteOffset start = line.start + static_cast<std::int64_t>(line.isBlank() ? 0 : line.indent());
-    const LanguageInfo* info = around.language(start);
-    // The HTML in a template is commented out as the template, so what it holds isn't run either.
-    const LanguageInfo* own = document.language().info();
-    if (info != nullptr && own != nullptr && own->id == "twig" && info->id == "html") {
-        info = own;
-    }
+    const LanguageInfo* info = languageToComment(document, around, start);
     if (info == nullptr) {
         return {};
     }
@@ -166,17 +169,28 @@ void DocumentView::toggleBlockComment() {
     for (const Selection& selection : selections_) {
         const ByteRange range = selection.range();
         const ByteRange commented = blockToComment(range);
-        const LanguageInfo* info = around.language(commented.start);
+        const LanguageInfo* info = languageToComment(*document_, around, commented.start);
         const bool isJsx = document_->isBetweenJsxTags(commented.start);
-        const std::string open = isJsx ? "{/*" : std::string(info == nullptr ? "" : info->blockComment.open);
-        const std::string close = isJsx ? "*/}" : std::string(info == nullptr ? "" : info->blockComment.close);
+        std::string open = isJsx ? "{/*" : std::string(info == nullptr ? "" : info->blockComment.open);
+        std::string close = isJsx ? "*/}" : std::string(info == nullptr ? "" : info->blockComment.close);
         if (open.empty() || (!edits.empty() && edits.back().range.end > range.start)) {
             selections.push_back({.anchor = moved(edits, selection.anchor, true),
                                   .head = moved(edits, selection.head, true),
                                   .goalX = {}});
             continue;
         }
-        if (const std::optional<ByteRange> comment = blockCommentAt(range, open, close)) {
+        std::optional<ByteRange> comment = blockCommentAt(range, open, close);
+        // One that's there already may have the marks of the HTML itself.
+        const LanguageInfo* inner = around.language(commented.start);
+        if (!comment && !isJsx && inner != info && inner != nullptr) {
+            comment =
+                blockCommentAt(range, std::string(inner->blockComment.open), std::string(inner->blockComment.close));
+            if (comment) {
+                open = inner->blockComment.open;
+                close = inner->blockComment.close;
+            }
+        }
+        if (comment) {
             // Another cursor in the same comment has taken its marks off already.
             if (!edits.empty() && comment->start < edits.back().range.end) {
                 selections.push_back({.anchor = moved(edits, selection.anchor, true),

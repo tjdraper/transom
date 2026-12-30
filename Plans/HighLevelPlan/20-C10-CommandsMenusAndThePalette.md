@@ -46,8 +46,8 @@ References like §3 point to [00-Info.md](00-Info.md).
 
 **To fix, from trying it again:**
 
-- [ ] **Typing a name in the Save As sheet for another computer doesn't filter its list.** Only typing after the folder's path does, and the sheet opens with the keyboard in the name. Typing there should narrow the files too, with fuzzy matching.
-- [ ] **A block comment around HTML in a Twig file gets HTML's marks,** where a line comment gets Twig's. Both should be `{# … #}`, so what's commented out isn't run.
+- [x] **Typing a name in the Save As sheet for another computer doesn't filter its list.** Only typing after the folder's path does, and the sheet opens with the keyboard in the name. Typing there should narrow the files too, with fuzzy matching.
+- [x] **A block comment around HTML in a Twig file gets HTML's marks,** where a line comment gets Twig's. Both should be `{# … #}`, so what's commented out isn't run.
 
 ## Commands without a shortcut
 
@@ -78,6 +78,7 @@ PHPStorm has none for these either, or they're Transom's own. Any can be given o
 
 - **An outdated runner is restarted once** for each new copy of the app. If launchd starts the same old one again, it's left running. One that isn't from a copy of the app is left alone.
 - **A block comment over several lines goes around all of their code,** and not around exactly what's selected, as PHPStorm's does. Every language's marks have a space inside them.
+- **In the Save As sheet for another computer,** a name that's typed narrows the files and puts them first, and every folder stays below. Return saves under the name as it's typed, and uses a row only after an arrow has gone to it.
 
 ## Limits
 

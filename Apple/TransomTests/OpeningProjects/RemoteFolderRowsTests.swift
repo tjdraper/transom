@@ -9,8 +9,8 @@ struct RemoteFolderRowsTests {
         FolderEntry(name: "vendor", kind: "folder", ignored: true), FolderEntry(name: ".env", kind: "file"),
     ]
 
-    private static func rows(_ typed: String, withFiles: Bool = true) -> RemoteFolderRows {
-        RemoteFolderRows(entries, typed: TypedPath(typed), home: "/home/sam", withFiles: withFiles)
+    private static func rows(_ typed: String, withFiles: Bool = true, fileName: String = "") -> RemoteFolderRows {
+        RemoteFolderRows(entries, typed: TypedPath(typed), home: "/home/sam", withFiles: withFiles, fileName: fileName)
     }
 
     @Test func filesComeAfterFoldersAndOnlyWhenSaving() {
@@ -20,6 +20,14 @@ struct RemoteFolderRowsTests {
         #expect(saving.all.map(\.isFile) == [false, false, false, true])
         #expect(saving.all.map(\.isDimmed) == [false, false, true, false])
         #expect(Self.rows("~/shop/", withFiles: false).all.map(\.name) == ["..", "src", "vendor"])
+    }
+
+    @Test func aTypedFileNameNarrowsOnlyTheFiles() {
+        #expect(Self.rows("~/shop/", fileName: "tphp").all.map(\.name) == ["test.php", "..", "src", "vendor"])
+        #expect(Self.rows("~/shop/", fileName: "new.txt").all.map(\.name) == ["..", "src", "vendor"])
+        #expect(Self.rows("~/shop/", fileName: ".e").all.first?.name == ".env")
+        // Return saves under the name as it's typed.
+        #expect(Self.rows("~/shop/", fileName: "te").highlighted(moved: nil) == nil)
     }
 
     @Test func returnUsesTheFirstMatchOfAStartedName() {
