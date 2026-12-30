@@ -8,6 +8,8 @@ indirect enum EditorAreaRecord: Codable, Equatable {
         var path: String
         var position: EditorPosition?
         var isPinned = false
+        /// Nil for a file that only has code.
+        var preview: PreviewMode?
     }
 
     struct PartRecord: Codable, Equatable {

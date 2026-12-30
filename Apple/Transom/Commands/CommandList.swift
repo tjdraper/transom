@@ -6,8 +6,8 @@ import TransomCore
 extension Command {
     /// Every command, in the order the menus show them.
     static let all: [Command] = app + openingAndSaving + closing + file + languages + textFormat + edit
-        + finding + lines + selection + view + display + pictures + navigate + changes + code + folding + window
-        + fileTabs + projectTabs + otherWindows
+        + finding + lines + selection + view + display + previews + pictures + navigate + changes + code + folding
+        + window + fileTabs + projectTabs + otherWindows
 
     /// The value of the command that shows the last tab, whichever number it is.
     static let lastTab = "last"

@@ -126,8 +126,10 @@ func TestTheLastCommitsTextInEveryKindOfRepository(t *testing.T) {
 			// Arrange
 			s := newSample(t, arguments...)
 			long := strings.Repeat("a line that takes up some room\n", 2000)
-			s.expect(s.in("src/Cart.php"), noRepository, "")
 			s.write("src/Cart.php", "one\n")
+			s.write(".git/info/exclude", "*.log\n")
+			s.expect(s.in("src/Cart.php"), isNew, "")
+			s.expect(s.in("src/debug.log"), ignored, "")
 			s.write("long.txt", long)
 			s.commit("One")
 

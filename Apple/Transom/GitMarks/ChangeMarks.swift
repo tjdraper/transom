@@ -43,13 +43,16 @@ final class ChangeMarks {
             var index = surface.document.firstLineChangeReaching(line)
             while index < count {
                 let change = surface.document.lineChange(index)
-                guard change.lines.first.value < end else {
+                let marked = surface.document.markedLine(change)
+                guard marked.value < end else {
                     break
                 }
                 index += 1
-                if change.kind() == .Removed, change.lines.first == line {
-                    if fragment.info.startsLine {
-                        let mark = arrow(at: fragment, on: surface)
+                if change.kind() == .Removed, marked == line {
+                    // Past the last line when that has no newline, and otherwise in front of the one it's at.
+                    let isBelow = marked.value < change.lines.first.value
+                    if isBelow ? fragment.info.endsLine : fragment.info.startsLine {
+                        let mark = arrow(at: fragment, isBelow: isBelow, on: surface)
                         removedPath.addPath(mark)
                         place(change, mark.boundingBox.insetBy(dx: -4, dy: -3))
                     }
@@ -78,10 +81,13 @@ final class ChangeMarks {
     }
 
     /// Points at the place between two lines that others were removed from.
-    private func arrow(at fragment: EditorSurface.PlacedFragment, on surface: EditorSurface) -> CGPath {
+    private func arrow(
+        at fragment: EditorSurface.PlacedFragment, isBelow: Bool, on surface: EditorSurface
+    ) -> CGPath {
         let half: CGFloat = isPointedAt ? 5 : 4
         // There's nothing above the first line for the upper half of it.
-        let y = fragment.info.line.value == 0 ? fragment.rowTop + half : fragment.rowTop
+        let isFirst = fragment.info.line.value == 0 && !isBelow
+        let y = fragment.rowTop + (isBelow ? surface.font.rowHeight : 0) + (isFirst ? half : 0)
         let left = surface.gutterWidth - 1 - half * 1.5
         let path = CGMutablePath()
         path.addLines(between: [

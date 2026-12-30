@@ -12,7 +12,7 @@ final class StatusBar: NSView {
     private enum Item: Int, CaseIterable {
         case connection, unsaved, trouble
         case linting, indexing, problems
-        case picture, position, language, indentation, encoding, lineEndings, runner
+        case newFile, picture, position, language, indentation, encoding, lineEndings, runner
 
         var isOnLeft: Bool {
             rawValue <= Self.trouble.rawValue
@@ -134,6 +134,7 @@ final class StatusBar: NSView {
 
     private func showFile() {
         set(.trouble, trouble, symbol: "exclamationmark.triangle")
+        set(.newFile, file?.isReady == true && file?.isNewToGit == true ? String(localized: "New file") : nil)
         set(.picture, picture)
         loading.show(file)
         guard let file, file.isReady, let textView = tab?.editor?.canvas.textView else {
@@ -159,13 +160,20 @@ final class StatusBar: NSView {
         set(.lineEndings, LineEndingName(document.lineEnding()).title)
     }
 
-    /// An image's size in pixels and bytes, and how far it's zoomed.
+    /// An image's size in pixels and bytes, or a PDF's page, and how far it's zoomed.
     private var picture: String? {
-        guard let shown = file?.picture?.shown, let view = tab?.pictureView else {
+        guard let view = tab?.zoomable else {
             return nil
         }
-        let size = "\(Int(shown.size.width)) × \(Int(shown.size.height))"
-        return "\(size), \(LargeFiles.text(for: shown.bytes)), \(view.percent)%"
+        let zoomed = "\(view.percent)%"
+        if let pdf = view as? PDFTabView {
+            return [pdf.place, LargeFiles.text(for: pdf.bytes), zoomed].compactMap(\.self).joined(separator: ", ")
+        }
+        let shown: Picture.Shown? = if case let .shown(shown) = file?.picture?.state { shown } else { nil }
+        let size = (shown?.size ?? tab?.preview?.size).map { size in
+            "\(Int(size.width.rounded())) × \(Int(size.height.rounded()))"
+        }
+        return [size, shown?.bytes.map(LargeFiles.text(for:)), zoomed].compactMap(\.self).joined(separator: ", ")
     }
 
     private var trouble: String? {
@@ -203,7 +211,7 @@ final class StatusBar: NSView {
         case .encoding: pop(encodingMenu(), from: button)
         case .picture: pop(MainMenu.menu(of: .picture), from: button)
         case .language: pop(MainMenu.menu(of: .language), from: button)
-        case .trouble, .linting, .indexing, .problems: break
+        case .trouble, .linting, .indexing, .problems, .newFile: break
         }
     }
 

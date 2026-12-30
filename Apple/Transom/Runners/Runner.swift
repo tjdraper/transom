@@ -24,6 +24,8 @@ final class Runner: Identifiable {
     private(set) var isKeepingEdits = true
     @ObservationIgnored let client: RunnerClient
     @ObservationIgnored let files = OpenFiles()
+    /// Called with each new connection.
+    @ObservationIgnored var onConnect: (() -> Void)?
     @ObservationIgnored private var listening: Task<Void, Never>?
     @ObservationIgnored private var followers: [WeakFollower] = []
 
@@ -128,6 +130,7 @@ final class Runner: Identifiable {
             return
         }
         Self.logger.info("connected to a runner")
+        onConnect?()
         let open = openProjects
         for project in open {
             project.connected()

@@ -196,12 +196,16 @@ private struct ProjectsView: View {
 }
 
 private struct ProjectRow: View {
+    private nonisolated static let iconWidth: CGFloat = 20
+    private nonisolated static let spacing: CGFloat = 10
+
     let entry: RunnerProject
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Self.spacing) {
             Image(systemName: "folder")
                 .foregroundStyle(.secondary)
+                .frame(width: Self.iconWidth)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: entry.project.name)
@@ -220,6 +224,8 @@ private struct ProjectRow: View {
         }
         .opacity(entry.runner.isConnected && entry.project.state != "missing" ? 1 : 0.5)
         .padding(.vertical, 3)
+        // Without this, the line under a row starts at its last label, which is another computer's name.
+        .alignmentGuide(.listRowSeparatorLeading) { _ in Self.iconWidth + Self.spacing }
     }
 }
 #endif

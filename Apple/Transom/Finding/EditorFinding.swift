@@ -5,7 +5,7 @@ import TransomCore
 
 /// Finding and replacing in one editor. The search itself runs apart from the main thread, and what's asked for
 /// meanwhile is done once it has an answer.
-final class EditorFinding {
+final class EditorFinding: Finding {
     /// Only what's on one line, and isn't a whole minified file, is taken from the text as what to look for.
     private static let longestTaken: Int64 = 1000
 
@@ -84,7 +84,10 @@ final class EditorFinding {
         }
     }
 
-    /// False when nothing that can be looked for is selected.
+    var canUseSelection: Bool {
+        !textView.copiesWholeLines()
+    }
+
     @discardableResult
     func useSelection() -> Bool {
         let span = textView.primarySelection()
@@ -98,7 +101,6 @@ final class EditorFinding {
         return true
     }
 
-    /// Makes the commands, which go to the editor being used, come to this one.
     func becomeActive() {
         editor.onFocus?()
     }

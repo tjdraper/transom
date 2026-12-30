@@ -488,13 +488,17 @@ std::int64_t Document::firstLineChangeReaching(LineIndex line) const {
     return lineChanges_->firstReaching(line);
 }
 
+LineIndex Document::markedLine(const LineChange& change) const {
+    return std::min(change.lines.first, LineIndex{text_.metrics().newlines});
+}
+
 ByteRange Document::bytesOf(const LineChange& change) const {
-    return transom::bytesOf(text_, change.lines);
+    return changedBytes(comparedText(), text_, change).now;
 }
 
 Rope Document::textBefore(const LineChange& change) const {
     const Rope before = comparedText();
-    return before.slice(transom::bytesOf(before, change.before));
+    return before.slice(changedBytes(before, text_, change).before);
 }
 
 TextChange Document::pendingChange(std::int32_t index) const {

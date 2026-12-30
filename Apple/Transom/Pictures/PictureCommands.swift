@@ -1,7 +1,8 @@
 #if os(macOS)
 import AppKit
 
-/// Zooming an image. Folding has two of these shortcuts in the editor, where there's nothing to zoom.
+/// Zooming an image, a PDF, or a preview. Folding has two of these shortcuts in the editor, where there's nothing
+/// to zoom.
 extension Command {
     static let pictures = [
         Command(
@@ -29,10 +30,10 @@ extension EditorWindowController {
         #selector(zoomIn(_:)), #selector(zoomOut(_:)), #selector(showActualSize(_:)), #selector(zoomToFit(_:)),
     ]
 
-    @objc func zoomIn(_: Any?) { area.front?.pictureView?.zoom(isIn: true) }
-    @objc func zoomOut(_: Any?) { area.front?.pictureView?.zoom(isIn: false) }
-    @objc func showActualSize(_: Any?) { area.front?.pictureView?.showActualSize() }
-    @objc func zoomToFit(_: Any?) { area.front?.pictureView?.zoomToFit() }
+    @objc func zoomIn(_: Any?) { area.front?.zoomable?.zoom(isIn: true) }
+    @objc func zoomOut(_: Any?) { area.front?.zoomable?.zoom(isIn: false) }
+    @objc func showActualSize(_: Any?) { area.front?.zoomable?.showActualSize() }
+    @objc func zoomToFit(_: Any?) { area.front?.zoomable?.zoomToFit() }
 
     /// Opens a file in the app that macOS has for it, or shows it in Finder when there's none that's safe.
     @objc func openElsewhere(_ sender: Any?) {

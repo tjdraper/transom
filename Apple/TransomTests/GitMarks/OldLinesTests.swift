@@ -24,6 +24,7 @@ struct OldLinesTests {
         #expect(oldLines("a\nd\n", "a\nb 日本\nc\nd\n") == "b 日本\nc")
         #expect(oldLines("a\r\nd\r\n", "a\r\nb\r\nd\r\n") == "b")
         #expect(oldLines("a\nx", "a\nb") == "b")
+        #expect(oldLines("a", "a\nb\nc") == "b\nc")
         #expect(oldLines("a\nnew\n", "a\n").isEmpty)
     }
 

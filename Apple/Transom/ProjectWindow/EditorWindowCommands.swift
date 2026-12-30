@@ -34,8 +34,8 @@ extension EditorWindowController: NSMenuItemValidation {
         }
         item.state = isChosen(action, item.representedObject as? String) ? .on : .off
         let tab = tab(for: item)
-        if Self.zooming.contains(action) {
-            return tab?.pictureView != nil
+        if let isPossible = canView(item, tab) {
+            return isPossible
         }
         if Self.needingAReadyFile.contains(action) {
             return file?.isReady == true

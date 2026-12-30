@@ -13,8 +13,8 @@ References like §3 point to [00-Info.md](00-Info.md).
   - When there isn't room, the parts in the middle are shortened first, and the file's name last.
   - View > Breadcrumbs turns it off for every file, and is remembered. It's on by default.
   - It works from the keyboard and with VoiceOver. D3 adds the code the cursor is in.
-- **View > Wrap Lines** turns wrapping on or off for every file, and is remembered after a relaunch. C13 shows the same choice in Settings.
-- **Where settings are kept:** as files in one folder (§9), starting with these. Every later setting goes there too. For now that's the device's own folder, and C13 adds choosing another.
+- **View > Wrap Lines** turns wrapping on or off for every file, and is remembered after a relaunch. C14 shows the same choice in Settings.
+- **Where settings are kept:** as files in one folder (§9), starting with these. Every later setting goes there too. For now that's the device's own folder, and C14 adds choosing another.
 - **Huge and minified files** follow §6.
 
 **Done when:** all of it works together, such as finding a match inside a fold on a wrapped line, and §6's targets hold with everything turned on.
@@ -50,7 +50,7 @@ On an M4 Mac, in a Debug build, whose core is optimized too. The time is the mai
 - **RE2 finds text,** kept in `RE2/`. It takes the same patterns as the runner's search, which is Go's, and no pattern can make it take forever. It has no lookahead, lookbehind, or backreferences.
 - **Searching and folding are in the core,** so the Linux app finds and folds the same things.
 - **A line ends the same way in every file:** `$` comes before a Windows line ending, and `\n` finds one. What's put in has the file's own line endings.
-- **In a replacement,** `$1`, `${name}`, `\n`, `\t`, and `\U`, `\L`, `\u`, `\l`, and `\E` mean what they do in PHPStorm. A `$` that names no group is only a dollar sign, so `$this` can be typed as it is. C11's Replace in Files should do the same.
+- **In a replacement,** `$1`, `${name}`, `\n`, `\t`, and `\U`, `\L`, `\u`, `\l`, and `\E` mean what they do in PHPStorm. A `$` that names no group is only a dollar sign, so `$this` can be typed as it is. C12's Replace in Files should do the same.
 - **What's found stays with its text while typing.** For plain text, only the lines that were typed in are looked at again. A regular expression goes through the text again on another thread, and less often when that takes long.
 - **The search is shared with other Mac apps** when it isn't a regular expression, as Mac apps do. Each file starts from what was last looked for.
 - **Folding hides lines, and leaves a block's last line showing,** as C3's `folds.scm` files say. PHPStorm puts both ends on one line.
@@ -73,9 +73,9 @@ On an M4 Mac, in a Debug build, whose core is optimized too. The time is the mai
 ## For the slices that build on this
 
 - **C8:** `FoldMarks.gutterWidth` is the arrows' part of the gutter. Change marks need room of their own beside it.
-- **C10:** folds move with a change from elsewhere when it's sent as the lines that changed. One that replaces a fold's edge opens it.
-- **C12:** `EditorTheme` has a color each for the current line, guides, invisible characters, matches, and the part that's searched.
-- **C13:** `Settings` reads its file once. Watching the folder, and choosing another, go there, and `DisplaySettings` has all there is so far. Always Select Open File is from before this, and still in the system's preferences.
+- **C11:** folds move with a change from elsewhere when it's sent as the lines that changed. One that replaces a fold's edge opens it.
+- **C13:** `EditorTheme` has a color each for the current line, guides, invisible characters, matches, and the part that's searched.
+- **C14:** `Settings` reads its file once. Watching the folder, and choosing another, go there, and `DisplaySettings` has all there is so far. Always Select Open File is from before this, and still in the system's preferences.
 - **D3:** `BreadcrumbBar` shows a list of `Breadcrumb`s, which the code's symbols can be added to.
 - **F2, F3:** there's no pointer to show the folding arrows with, so they always show there.
 - **G2:** `DocumentView` has all of folding and finding, and `Fragment` says what to draw for a fold and the guides. The Linux app reads and writes the same names in `settings.json`.

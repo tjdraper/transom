@@ -163,7 +163,9 @@ public:
     [[nodiscard]] LineChange lineChange(std::int64_t index) const;
     // The first one that ends after a line, or that removed what was in front of it, or `lineChangeCount`.
     [[nodiscard]] std::int64_t firstLineChangeReaching(LineIndex line) const;
-    // The lines of a change as they are now, and as they were, with their newlines.
+    // The line to mark a change at. Lines that were removed from the end can be past the last one there is.
+    [[nodiscard]] LineIndex markedLine(const LineChange& change) const;
+    // What to replace, and with what, to put a change's lines back. That can include the newline in front of them.
     [[nodiscard]] ByteRange bytesOf(const LineChange& change) const;
     [[nodiscard]] Rope textBefore(const LineChange& change) const;
 

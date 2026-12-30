@@ -83,7 +83,11 @@ What's typed passes through these, and what other programs and devices change co
 
 ## Files that aren't text
 
-The runner refuses to open one as a document. `Picture` then reads its bytes, and `PictureView` shows them if they're an image. `OpeningElsewhere` decides whether another app may open anything else.
+The runner refuses to open one as a document. `FileReading` then reads its beginning, and the rest only if that's an image or a PDF. `Picture` has what came of it, which `PictureView` or `PDFTabView` shows. `OpeningElsewhere` decides whether another app may open anything else.
+
+## Previews
+
+An SVG opens as text. `SVGPreview` shows what it draws, beside the editor or in place of it, from the same `Document`. `SVGDrawing` has macOS draw it, away from the main thread.
 
 ## Settings
 

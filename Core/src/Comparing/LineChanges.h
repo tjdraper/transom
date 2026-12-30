@@ -50,7 +50,9 @@ private:
     void apply(const Swap& swap);
 
     bool isComparing_ = false;
+    // What the changes are about, and what they will be once a job has compared it.
     Rope before_;
+    Rope next_;
     std::vector<Kept> changes_;
     bool hasRough_ = false;
     bool needsJob_ = false;

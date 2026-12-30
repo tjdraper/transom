@@ -36,7 +36,7 @@ extension EditorCanvas {
         case #selector(showOldLines(_:)):
             !textView.lineChangesAtCursors().isEmpty
         case #selector(putBackLines(_:)):
-            file.isReady && !textView.lineChangesAtCursors().isEmpty
+            file.isReady && (oldLines?.isShown == true || !textView.lineChangesAtCursors().isEmpty)
         default:
             nil
         }
@@ -49,7 +49,7 @@ extension EditorCanvas {
     private func goToChange(isBackward: Bool) {
         let isShowing = oldLines?.isShown == true
         if isShowing, let change = oldLines?.change {
-            let start = document.startOf(change.lines.first)
+            let start = document.startOf(document.markedLine(change))
             select { $0.setSelection(start, start) }
         }
         var step = transom.SearchStep.NoneFound
@@ -76,7 +76,7 @@ extension EditorCanvas {
         }
         let change = document.lineChange(index)
         if surface.changes.mark(of: change) == nil {
-            editor?.refresh(revealing: document.startOf(change.lines.first), isFarAway: true)
+            editor?.refresh(revealing: document.startOf(document.markedLine(change)), isFarAway: true)
         }
         if let mark = surface.changes.mark(of: change) {
             showOldLines(of: mark)

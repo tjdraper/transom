@@ -2,13 +2,14 @@
 import QuartzCore
 import TransomCore
 
-/// What's behind the text: the current line, the indent guides, and the ruler.
+/// What's behind the text: the current line, the indent guides, and the ruler. It also sets the gutter apart.
 final class EditorBackdrop {
     let layer = CALayer()
     /// The current line goes on behind its number.
     let gutterLayer = CALayer()
     private let currentLine = CAShapeLayer()
     private let currentNumber = CAShapeLayer()
+    private let border = CALayer()
     private let guides = CAShapeLayer()
     private let ruler = CALayer()
 
@@ -17,16 +18,25 @@ final class EditorBackdrop {
             layer.addSublayer(mark)
         }
         gutterLayer.addSublayer(currentNumber)
+        gutterLayer.addSublayer(border)
     }
 
     func show(on surface: EditorSurface) {
         showCurrentLine(on: surface)
         showGuides(on: surface)
+        showBorder(on: surface)
         ruler.isHidden = !surface.display[.ruler] || surface.rulerColumn == nil
         if let column = surface.rulerColumn {
             ruler.backgroundColor = surface.theme.guide
             ruler.frame = CGRect(x: x(ofColumn: column, on: surface), y: 0, width: 1, height: surface.size.height)
         }
+    }
+
+    /// All of a file that's new to Git is new, so its border says that, and its lines need no marks.
+    private func showBorder(on surface: EditorSurface) {
+        let width: CGFloat = surface.isNewToGit ? 2 : 1
+        border.frame = CGRect(x: surface.gutterWidth - width, y: 0, width: width, height: surface.size.height)
+        border.backgroundColor = surface.isNewToGit ? surface.theme.added : surface.theme.guide
     }
 
     private func x(ofColumn column: Int, on surface: EditorSurface) -> CGFloat {

@@ -50,7 +50,7 @@ final class ProjectWindows: NSObject {
 
     /// Whether the tree always selects the file in front.
     var followsOpenFile: Bool {
-        get { UserDefaults.standard.object(forKey: Self.followsOpenFileKey) as? Bool ?? true }
+        get { UserDefaults.standard.object(forKey: Self.followsOpenFileKey) as? Bool ?? false }
         set { UserDefaults.standard.set(newValue, forKey: Self.followsOpenFileKey) }
     }
 

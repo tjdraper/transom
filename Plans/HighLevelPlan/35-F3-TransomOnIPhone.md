@@ -10,7 +10,7 @@ References like §3 point to [00-Info.md](00-Info.md).
 - **The status bar** shrinks to what fits: problems, line, and connection. The rest opens from it.
 - **The palette** opens from a button, since most commands have nowhere else to be on a phone.
 - **Finding, folding, and how files look,** as on the iPad. The find bar goes above the keyboard.
-- **Git marks and images,** as on the iPad.
+- **Git marks, the tree's marks, images, and PDFs,** as on the iPad. An SVG shows its code or its preview, since there's no room for both.
 - **Wrapping** is on by default here, whatever a shared settings folder says, unless it's turned off on the iPhone itself.
 - **Swiping back** must not fight with selecting text or scrolling sideways.
 

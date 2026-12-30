@@ -146,4 +146,10 @@ public struct FilePiece: Equatable, Sendable {
     public let data: Data
     public let size: Int
     public let revision: String
+
+    public init(data: Data, size: Int, revision: String) {
+        self.data = data
+        self.size = size
+        self.revision = revision
+    }
 }

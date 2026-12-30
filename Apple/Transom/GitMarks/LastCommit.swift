@@ -9,6 +9,8 @@ final class LastCommit {
 
     private let document: transom.Document
     private var asking: Task<Void, Never>?
+    /// Whether the file isn't in it, and isn't ignored either.
+    private(set) var isNew = false
 
     init(of document: transom.Document) {
         self.document = document
@@ -18,13 +20,15 @@ final class LastCommit {
     /// next one asks again.
     func read(_ path: String, from client: RunnerClient, then show: @escaping () -> Void) {
         asking?.cancel()
-        asking = Task { [document] in
+        asking = Task { [weak self, document] in
             guard let answer: CommittedText = try? await client.request("git/committed", PathReference(path: path)),
-                  !Task.isCancelled else {
+                  !Task.isCancelled, let self else {
                 return
             }
+            let wasNew = isNew
+            isNew = answer.state == "new"
             guard let text = answer.text else {
-                if document.isComparing() {
+                if document.isComparing() || wasNew != isNew {
                     document.stopComparing()
                     show()
                 }

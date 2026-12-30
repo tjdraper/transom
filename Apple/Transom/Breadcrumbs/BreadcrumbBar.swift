@@ -14,6 +14,7 @@ final class BreadcrumbBar: NSView {
     private var buttons: [BreadcrumbButton] = []
     private var separators: [NSImageView] = []
     private var list: BreadcrumbMenu?
+    private let previewSwitch = PreviewSwitch()
 
     init() {
         super.init(frame: .zero)
@@ -22,6 +23,10 @@ final class BreadcrumbBar: NSView {
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
         setAccessibilityLabel(String(localized: "Breadcrumbs"))
+        previewSwitch.isHidden = true
+        previewSwitch.target = self
+        previewSwitch.action = #selector(switchPreview)
+        addSubview(previewSwitch)
     }
 
     @available(*, unavailable)
@@ -53,6 +58,11 @@ final class BreadcrumbBar: NSView {
         guard let part, let tab = part.front else {
             return
         }
+        let wasHidden = previewSwitch.isHidden
+        previewSwitch.show(tab)
+        if previewSwitch.isHidden != wasHidden {
+            layOutParts()
+        }
         let project = part.project.project
         let parts = Breadcrumb.parts(of: tab.path, inProject: project.name, at: project.path)
         guard parts != shown else {
@@ -74,10 +84,23 @@ final class BreadcrumbBar: NSView {
         layOutParts()
     }
 
+    @objc private func switchPreview() {
+        part?.becomeActive()
+        if let command = previewSwitch.command {
+            NSApp.sendAction(command.action, to: nil, from: command.menuItem())
+        }
+    }
+
     private func layOutParts() {
+        let switchSize = previewSwitch.fittingSize
+        previewSwitch.frame = NSRect(
+            x: bounds.width - Self.margin - switchSize.width, y: ((bounds.height - switchSize.height) / 2).rounded(),
+            width: switchSize.width, height: switchSize.height
+        )
+        let room = bounds.width - (previewSwitch.isHidden ? 0 : switchSize.width + Self.margin)
         let gaps = Self.spacing * CGFloat(max(buttons.count - 1, 0))
         let widths = Breadcrumb.widths(
-            buttons.map { ceil($0.intrinsicContentSize.width) }, in: bounds.width - 2 * Self.margin - gaps,
+            buttons.map { ceil($0.intrinsicContentSize.width) }, in: room - 2 * Self.margin - gaps,
             smallest: Self.smallestPart
         )
         var x = Self.margin

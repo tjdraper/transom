@@ -44,12 +44,12 @@ final class EditorNotice: NSView {
         openElsewhere.title = opening ?? ""
     }
 
-    /// For a file that isn't text, until there's an image to show.
+    /// For a file that isn't text, until there's something to show.
     func show(_ picture: Picture, of tab: FileTab) {
         switch picture.state {
-        case .loading, .shown:
+        case .loading, .shown, .pdf:
             show("", canTryAgain: false)
-        case .notAnImage:
+        case .notShowable:
             let elsewhere = OpeningElsewhere(of: tab.path, in: tab.project)
             show(elsewhere.explanation, canTryAgain: false, opening: elsewhere.title)
         case let .failed(text):

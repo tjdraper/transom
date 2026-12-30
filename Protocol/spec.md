@@ -472,9 +472,9 @@ Nothing more arrives about a search once it's answered, cancelled ones included.
 | `state` | Meaning |
 | --- | --- |
 | `committed` | The file is in the last commit |
-| `new` | It isn't, and it's not ignored |
+| `new` | It isn't, and it's not ignored. Before the first commit, that's every file that isn't ignored |
 | `ignored` | Git ignores it |
-| `noRepository` | It isn't in a repository, or there's no commit yet |
+| `noRepository` | It isn't in a repository |
 | `filtered` | What's committed isn't the file's own text, as with Git LFS |
 | `tooLarge` | It's over 2 MiB, so it gets no marks |
 | `unavailable` | The repository can't be read, such as a partial clone that doesn't have the file's text |

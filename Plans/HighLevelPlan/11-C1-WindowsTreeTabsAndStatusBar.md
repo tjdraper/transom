@@ -57,14 +57,14 @@ On an M4 Mac with a 60 Hz display, in a Release build.
 - **Unsent edits are kept as changes** from a text written once, so typing in a large file doesn't write all of it for every key.
 - **Trying to connect again:** this Mac's runner is noticed by its socket appearing. Nothing announces that another computer is back, so a timer tries, waiting longer each time up to 5 minutes. Waking, changing networks, and coming back to the app all try at once.
 - **⌘S saves every unsaved file of the project** for now. C2 changes it to the file being edited, with Save All on ⌥⌘S.
-- **The tree leaves out `.git` and `.DS_Store`,** as PHPStorm does. It follows the open file unless that's turned off.
+- **The tree leaves out `.git` and `.DS_Store`,** as PHPStorm does. It stays where it is when another file comes to the front, unless Always Select Open File is turned on.
 - **Pairing needs a build signed for a team,** since only that has a keychain group of its own. `Signing.template.xcconfig` has the setting.
 
 ## Limits
 
 - After a crash, the windows come back as macOS last recorded them, which can be a little behind. Edits aren't affected.
 - Closing a project's window and opening the project again starts with no tabs.
-- A conflict only shows as “Changed in two places” in the status bar, and can't be settled until C10.
+- A conflict only shows as “Changed in two places” in the status bar, and can't be settled until C11.
 
 ## For the slices that build on this
 
@@ -72,8 +72,8 @@ On an M4 Mac with a 60 Hz display, in a Release build.
 - **C3:** `LanguageName` is a stand-in that only names a language. The core's `Document` has no highlighting, and its fragments carry no styles, so bring those from the prototype.
 - **C4:** Tab types an indent in place of a selection instead of indenting its lines, and dragging past the window's edge scrolls only as the mouse moves.
 - **C7:** wrapping is in the core and tested, with nothing to turn it on. Folding was left in the prototype.
-- **C9:** `Commands/CommandList.swift` is the one list. The menus, the tree's menu, and the status bar's are made from it.
-- **C10:** `Document.applyArriving` makes an outside change as one undo step, and keeps the selection and scroll position.
-- **C13:** the app can't yet show this Mac's own pairing code, addresses, or devices, which still need `transom pair`, `transom listen`, and `transom devices`.
+- **C10:** `Commands/CommandList.swift` is the one list. The menus, the tree's menu, and the status bar's are made from it.
+- **C11:** `Document.applyArriving` makes an outside change as one undo step, and keeps the selection and scroll position.
+- **C14:** the app can't yet show this Mac's own pairing code, addresses, or devices, which still need `transom pair`, `transom listen`, and `transom devices`.
 - **D3 and D5:** `StatusBar.Item` has the empty places.
 - **F2:** everything here is for the Mac. TransomKit's client, its links, and the kept edits are shared.

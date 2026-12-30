@@ -1,6 +1,7 @@
 #include "LineComparison.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -24,7 +25,15 @@ std::int64_t sameLinesAtStart(const Rope& one, const Rope& other) {
     if (same == one.byteCount() && same == other.byteCount()) {
         return endedLineCount(one);
     }
-    return one.line({same}).value;
+    const LineIndex line = one.line({same});
+    // One text can end where the other has only the line's newline.
+    const auto isLast = [&](const Rope& text) { return same == text.byteCount() && text.lineStart(line).value < same; };
+    const auto isEnded = [&](const Rope& text) {
+        const std::string next = text.slice({.start = {same}, .end = {std::min(same + 2, text.byteCount())}}).string();
+        return next.starts_with('\n') || next == "\r\n";
+    };
+    const bool isSameLine = (isLast(one) && isEnded(other)) || (isLast(other) && isEnded(one));
+    return line.value + (isSameLine ? 1 : 0);
 }
 
 std::int64_t sameLinesAtEnd(const Rope& one, const Rope& other) {
@@ -50,12 +59,15 @@ public:
             const std::size_t newline = text.find('\n', start);
             const std::size_t end = newline == std::string_view::npos ? text.size() : newline + 1;
             const std::string_view line = text.substr(start, end - start);
-            const auto next = static_cast<std::int32_t>(numbers_.size());
-            lines_.push_back(numbers_.try_emplace(line, next).first->second);
-            longest_ = std::max(longest_, line.size());
+            lines_.push_back(newline == std::string_view::npos ? addLast(line) : add(line));
             start = end;
         }
     }
+    LineNumbers(const LineNumbers&) = delete;
+    LineNumbers& operator=(const LineNumbers&) = delete;
+    LineNumbers(LineNumbers&&) = delete;
+    LineNumbers& operator=(LineNumbers&&) = delete;
+    ~LineNumbers() = default;
 
     [[nodiscard]] const std::vector<std::int32_t>& lines() const { return lines_; }
     [[nodiscard]] std::size_t count() const { return numbers_.size(); }
@@ -91,12 +103,46 @@ public:
             offset = offset + static_cast<std::int64_t>(chunk.size());
         }
         if (isBegun) {
-            lines.push_back(numberOf(begun));
+            lines.push_back(numberOfLast(begun));
         }
         return lines;
     }
 
 private:
+    std::int32_t add(std::string_view line) {
+        longest_ = std::max(longest_, line.size());
+        return numbers_.try_emplace(line, static_cast<std::int32_t>(numbers_.size())).first->second;
+    }
+
+    // One with no newline has the number of the same line with one. Only when there's none does either ending do, since
+    // two lines that both have a newline, and different ones, aren't the same.
+    std::int32_t addLast(std::string_view line) {
+        withEndings_ = {std::string(line) + "\n", std::string(line) + "\r\n"};
+        for (const std::string& ended : withEndings_) {
+            if (const auto found = numbers_.find(ended); found != numbers_.end()) {
+                const std::int32_t number = found->second;
+                numbers_.emplace(line, number);
+                longest_ = std::max(longest_, line.size());
+                return number;
+            }
+        }
+        const std::int32_t number = add(line);
+        for (const std::string& ended : withEndings_) {
+            numbers_.emplace(ended, number);
+            longest_ = std::max(longest_, ended.size());
+        }
+        return number;
+    }
+
+    [[nodiscard]] std::int32_t numberOfLast(const std::string& line) const {
+        for (const std::string_view ending : {"", "\n", "\r\n"}) {
+            if (const std::int32_t number = numberOf(line + std::string(ending)); number != kUnknown) {
+                return number;
+            }
+        }
+        return kUnknown;
+    }
+
     [[nodiscard]] std::int32_t numberOf(std::string_view line) const {
         const auto found = line.size() > longest_ ? numbers_.end() : numbers_.find(line);
         return found == numbers_.end() ? kUnknown : found->second;
@@ -104,6 +150,8 @@ private:
 
     std::string before_;
     std::vector<std::int32_t> lines_;
+    // The last line as it would be with a newline, which `numbers_` can point into.
+    std::array<std::string, 2> withEndings_;
     std::unordered_map<std::string_view, std::int32_t> numbers_;
     std::size_t longest_ = 0;
 };
@@ -307,6 +355,25 @@ ByteRange bytesOf(const Rope& text, LineRange lines) {
         return line.value > text.metrics().newlines ? text.endOffset() : text.lineStart(line);
     };
     return {.start = start(lines.first), .end = start(lines.end)};
+}
+
+ChangedBytes changedBytes(const Rope& before, const Rope& text, const LineChange& change) {
+    ChangedBytes bytes{.now = bytesOf(text, change.lines), .before = bytesOf(before, change.before)};
+    const auto follows = [](const Rope& whole, LineIndex line) {
+        return line.value > 0 && line.value <= whole.metrics().newlines + 1;
+    };
+    if (!follows(text, change.lines.first) || !follows(before, change.before.first)) {
+        return bytes;
+    }
+    const auto lineBefore = [](const Rope& whole, LineIndex first, ByteOffset end) {
+        return end - whole.lineStart(first - 1);
+    };
+    const std::int64_t length = lineBefore(text, change.lines.first, bytes.now.start);
+    const std::int64_t lengthBefore = lineBefore(before, change.before.first, bytes.before.start);
+    const std::int64_t same = std::min(length, lengthBefore);
+    bytes.now.start = bytes.now.start - (length - same);
+    bytes.before.start = bytes.before.start - (lengthBefore - same);
+    return bytes;
 }
 
 std::vector<LineChange> compareLines(const Rope& before, LineRange beforeLines, const Rope& after,

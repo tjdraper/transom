@@ -1,4 +1,4 @@
-# C9. Commands, menus, shortcuts, and the command palette
+# C10. Commands, menus, shortcuts, and the command palette
 
 **Phase C: The Mac app** · UI, 1–2 sessions
 

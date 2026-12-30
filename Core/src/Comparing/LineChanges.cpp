@@ -30,8 +30,12 @@ std::uint64_t LineChanges::nextId() {
 }
 
 void LineChanges::compareWith(const Rope& before) {
-    // What there is stays until it's been compared again, so the marks don't go away for a moment.
-    before_ = before;
+    // What there is stays until it's been compared again, so the marks don't go away for a moment. It's still about
+    // the text before, which has to stay with it.
+    next_ = before;
+    if (!isComparing_) {
+        before_ = before;
+    }
     isComparing_ = true;
     comparison_ = nextId();
     isJobRunning_ = false;
@@ -129,7 +133,7 @@ CompareJob* LineChanges::startJob(const Rope& text) {
     needsJob_ = false;
     swapsDuringJob_.clear();
     return new CompareJob(std::make_unique<CompareJob::Work>(
-        CompareJob::Work{.comparison = comparison_, .before = before_, .text = text, .found = {}}));
+        CompareJob::Work{.comparison = comparison_, .before = next_, .text = text, .found = {}}));
 }
 
 void LineChanges::finishJob(CompareJob& job, const Rope& text) {
@@ -138,6 +142,7 @@ void LineChanges::finishJob(CompareJob& job, const Rope& text) {
     }
     isJobRunning_ = false;
     needsJob_ = false;
+    before_ = next_;
     changes_.clear();
     changes_.reserve(job.work_->found.size());
     for (const LineChange& change : job.work_->found) {

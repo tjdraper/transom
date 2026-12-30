@@ -1,4 +1,4 @@
-# C12. Themes
+# C13. Themes
 
 **Phase C: The Mac app** · UI, 1 session, needs you
 
@@ -17,6 +17,6 @@ References like §3 point to [00-Info.md](00-Info.md).
   - **A file that isn't a font, or is a damaged one,** is left out, and Settings says which.
   - **One the device doesn't have** stays in the list, marked as missing here, with its settings. It's never dropped from a shared settings folder, and is used as soon as the device has it.
   - **Space between lines** keeps the text in the middle of its row, and the cursor and selection as tall as the row.
-  - C13's Settings window shows these. Until then, they're set from the View menu.
+  - C14's Settings window shows these. Until then, they're set from the View menu.
 
 **Done when:** you like both themes on PHP, TSX, Twig, CSS, and Swift, your own font looks right at the size and line spacing you want, taking it away falls back to the next one at its own size, and §6's targets still hold with it.

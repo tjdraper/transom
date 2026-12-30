@@ -121,7 +121,7 @@ The team ID and bundle ID prefix live only in a gitignored `.xcconfig`, with a t
 
 ## What Transom Isn't
 
-Transom is an editor. It never gets a terminal, a Git client, AI chat, or a plugin store (§2). It shows Git's change marks in the gutter, and nothing more of Git.
+Transom is an editor. It never gets a terminal, a Git client, AI chat, or a plugin store (§2). It shows Git's change marks in the gutter and the file tree, and nothing more of Git.
 
 The editor is native on every platform, never a web view.
 
@@ -236,7 +236,7 @@ These apply to the Apple app. Code in the editor takes its colors from the theme
 
 ## Tests
 
-- Tests never use a real project of the user's, and check by hand on a scratch copy until C10 is done.
+- Tests never use a real project of the user's, and check by hand on a scratch copy until C11 is done.
 - Tests never register the runner with launchd or systemd, never use the real Keychain, Secure Enclave, or Secret Service, and listen only on a Unix socket in a temporary folder or a loopback port the system chooses. Keep logic testable apart from those.
 - `Apple/TransomTests/` tests the Mac app's own logic, inside the app, which then starts no runner connections and shows no windows.
 - Tests never use the network. Language servers, linters, and debuggers are played back from fixtures, apart from a separate set, run on request, that uses the real ones.

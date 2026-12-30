@@ -89,6 +89,12 @@ extension OpenFile {
 
     /// Gives up on opening it, and closes its tabs.
     func stopOpening() {
+        if let picture, picture.isShown {
+            // Only what changed in it since is on its way.
+            picture.stop()
+            tellTabs()
+            return
+        }
         for tab in tabs {
             tab.part?.area?.close(tab)
         }

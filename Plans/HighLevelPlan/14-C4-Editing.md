@@ -70,6 +70,6 @@ On an M4 Mac with a 60 Hz display, in a Release build, in a PHP file of 25,000 l
 ## For the slices that build on this
 
 - **C7:** `SelectionSpans` and `selectSpans` set several selections at once, as for every match. `EditorConfigSettings` can give the ruler `max_line_length`, once it has a method for it.
-- **C9:** `Commands/EditingCommands.swift` has the editor's commands. `EditorShortcuts` lets one have the same shortcut as a command that works somewhere else.
+- **C10:** `Commands/EditingCommands.swift` has the editor's commands. `EditorShortcuts` lets one have the same shortcut as a command that works somewhere else.
 - **F2:** `EditorMouse`, `EditorServices`, and the text input are AppKit's. Every command is a call to `DocumentView`.
 - **G2:** the commands need only a call each, and `editorConfig/read` is in the protocol. `Linux/src/Protocol/TextChanges.cpp` joins changes one at a time, which is slow for commands that change thousands of lines. TransomKit's `ChangeComposition` does it in one pass.

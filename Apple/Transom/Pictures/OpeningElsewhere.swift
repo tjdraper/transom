@@ -75,11 +75,11 @@ struct OpeningElsewhere {
         let name = path.lastPathComponent
         if case .app = way, !isHere {
             return String(localized: """
-            “\(name)” isn’t text or an image. It’s on \(project.runner.name), so another app gets a copy that \
-            can’t be changed.
+            “\(name)” isn’t text, an image, or a PDF. It’s on \(project.runner.name), so another app gets a copy \
+            that can’t be changed.
             """)
         }
-        return String(localized: "“\(name)” isn’t text or an image.")
+        return String(localized: "“\(name)” isn’t text, an image, or a PDF.")
     }
 
     func open(over window: NSWindow?) {

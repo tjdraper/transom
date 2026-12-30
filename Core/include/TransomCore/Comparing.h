@@ -19,8 +19,8 @@ namespace transom {
 
 enum class LineChangeKind : std::uint8_t { Added, Modified, Removed };
 
-// Lines that differ from another text's, each with its newline. Text that ends with a newline has no line after
-// it here.
+// Lines that differ from another text's. Text that ends with a newline has no line after it here, and whether the
+// last line has one doesn't count.
 struct LineChange {
     // Empty when lines were removed, and then it's where they were.
     LineRange lines;

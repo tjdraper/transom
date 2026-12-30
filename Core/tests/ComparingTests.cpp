@@ -57,30 +57,36 @@ void expectChanges(const std::string& before, const std::string& text, std::stri
     check(described(opened) == expected, "expected " + std::string(expected) + ", found " + described(opened), where);
 }
 
-// Makes the changes to the text before, which has to give the text there is now.
+// Whether the texts are the same, apart from a newline that only one of them ends with.
+bool isSameButForTheEnd(const std::string& one, const std::string& other) {
+    return one == other || one + "\n" == other || one + "\r\n" == other || one == other + "\n" || one == other + "\r\n";
+}
+
+// Puts every change back, which has to give the text before. Only the newline at the end can still differ, when what
+// it ends has no change to be put back with.
 bool isRight(const OpenedText& opened, const std::string& before) {
     std::string made;
+    const std::string text = opened.document->string();
     std::int64_t from = 0;
-    const Rope old = Rope::fromText(before);
-    const auto oldStart = [&](LineIndex line) {
-        return line.value < old.lineCount() ? old.lineStart(line).value : old.byteCount();
-    };
     LineIndex last{-1};
+    LineIndex lastBefore{0};
     for (std::int64_t index = 0; index < opened.document->lineChangeCount(); ++index) {
         const LineChange change = opened.document->lineChange(index);
-        const std::int64_t start = oldStart(change.before.first);
+        const ByteRange bytes = opened.document->bytesOf(change);
         const bool isApart = change.lines.first > last || index == 0;
         const bool isEmpty = change.lines.first == change.lines.end && change.before.first == change.before.end;
-        if (start < from || !isApart || isEmpty) {
+        if (bytes.start.value < from || !isApart || isEmpty || change.before.first < lastBefore) {
             return false;
         }
-        made += before.substr(static_cast<std::size_t>(from), static_cast<std::size_t>(start - from));
-        made += opened.textIn(opened.document->bytesOf(change));
-        from = oldStart(change.before.end);
+        made += text.substr(static_cast<std::size_t>(from), static_cast<std::size_t>(bytes.start.value - from));
+        made += opened.document->textBefore(change).string();
+        from = bytes.end.value;
         last = change.lines.end;
+        lastBefore = change.before.end;
     }
-    made += before.substr(static_cast<std::size_t>(from));
-    return made == opened.document->string();
+    const bool reachesEnd = from == std::ssize(text) && opened.document->lineChangeCount() > 0;
+    made += text.substr(static_cast<std::size_t>(from));
+    return made == before || (!reachesEnd && isSameButForTheEnd(made, before));
 }
 
 void testWhatDiffers() {
@@ -94,8 +100,17 @@ void testWhatDiffers() {
     expectChanges("one\ntwo\n", "one\n", "-2<2-2");
     expectChanges("one\ntwo\nthree\n", "one\nTWO\nthree\n", "~2-2<2-2");
     expectChanges("one\ntwo\nthree\n", "one\n2\n2.5\nthree\n", "~2-3<2-2");
-    // A newline at the end, added or taken away, changes the line it ends.
-    expectChanges("one\ntwo", "one\ntwo\n", "~2-2<2-2");
+    // A newline at the end, added or taken away, has no mark.
+    expectChanges("one\ntwo", "one\ntwo\n", "");
+    expectChanges("one\ntwo\n", "one\ntwo", "");
+    expectChanges("one\r\ntwo\r\n", "one\r\ntwo", "");
+    expectChanges("one\ntwo", "one\ntwo\nthree\n", "+3-3");
+    expectChanges("one\ntwo", "one\ntwo\ntwo", "+3-3");
+    expectChanges("one\ntwo", "0\none\ntwo\n\n", "+1-1 +4-4");
+    expectChanges("one\r\ntwo", "0\r\none\r\ntwo\r\nthree", "+1-1 +4-4");
+    expectChanges("one\ntwo\nthree\n", "one\ntwo", "-3<3-3");
+    expectChanges("one\ntwo\nthree", "0\none\ntwo", "+1-1 -4<3-3");
+    expectChanges("two\n1\ntwo", "two\r\n1\ntwo", "~1-1<1-1");
     expectChanges("one\r\ntwo\r\n", "one\ntwo\r\n", "~1-1<1-1");
     expectChanges("a\nb\nc\nd\ne\n", "A\nb\nc\nnew\nd\n", "~1-1<1-1 +4-4 -6<5-5");
 }
@@ -143,6 +158,15 @@ void testANewCommit() {
     check(described(opened) == "~2-2<2-2", "the changes stay until they've been compared");
     compare(opened);
     check(described(opened).empty(), "a commit of what's there");
+
+    // One that's shorter, while the changes there are still those since the last one.
+    const OpenedText behind("one\ntwo\nthree\n4\n");
+    compare(behind, "one\ntwo\nthree\nfour");
+    behind.document->compareWith(Rope::fromText("one"));
+    check(behind.view->putBack(behind.document->lineChange(0)), "a change since the commit before");
+    check(behind.document->string() == "one\ntwo\nthree\nfour", "its own lines are put back");
+    compare(behind);
+    check(described(behind) == "+2-4", "and then it's compared with the new one: " + described(behind));
 }
 
 void testTypingDuringAJob() {
@@ -186,6 +210,43 @@ void testPuttingBack() {
     check(opened.document->lineChangeCount() == 0 && !opened.view->putBackAtCursors(), "nothing more to put back");
     opened.view->undo();
     check(opened.document->string() == text, "all of it is one step");
+}
+
+void testPuttingBackTheEnd() {
+    const auto expectBack = [](const std::string& before, const std::string& text) {
+        const OpenedText opened(text);
+        compare(opened, before);
+        opened.view->selectAll();
+        check(opened.view->putBackAtCursors() && opened.document->string() == before,
+              "every byte of the end is as it was: " + opened.document->string());
+        opened.view->undo();
+        check(opened.document->string() == text, "and undone");
+    };
+    expectBack("one\ntwo", "one\ntwo\nthree\n");
+    expectBack("one\r\ntwo", "one\r\ntwo\r\nthree");
+    expectBack("one\ntwo\nthree\n", "one\ntwo");
+    expectBack("one\ntwo\nthree", "one\ntwo");
+    expectBack("one\ntwo\r\nthree", "one\ntwo");
+    expectBack("one\ntwo", "one\n2\n");
+
+    const std::string before = "one\ntwo";
+    const OpenedText opened(before);
+    compare(opened, before);
+    opened.putCursor({7});
+    opened.view->insertText("\nthree\n");
+    check(described(opened) == "+3-3", "lines typed after a last one with no newline: " + described(opened));
+    opened.view->undo();
+    opened.view->insertText("\n");
+    check(described(opened).empty(), "only the newline");
+
+    const OpenedText shorter("one\ntwo");
+    compare(shorter, "one\ntwo\nthree\n");
+    const LineChange removed = shorter.document->lineChange(0);
+    check(shorter.document->markedLine(removed).value == 1, "lines removed from the end are marked at the last line");
+    shorter.view->goToLineChange(false);
+    check(shorter.view->primarySelection().head.value == 4, "and that's where it goes");
+    check(shorter.view->lineChangesAtCursors().size() == 1, "a cursor there is at them");
+    check(shorter.view->putBack(removed) && shorter.document->string() == "one\ntwo\nthree\n", "and puts them back");
 }
 
 void testGoingToChanges() {
@@ -254,7 +315,8 @@ void testRandomEdits() {
         }
         opened.view->selectAll();
         opened.view->putBackAtCursors();
-        check(opened.document->string() == before, "everything put back");
+        const std::string left = opened.document->string();
+        check(isSameButForTheEnd(left, before), "everything put back");
         check(opened.document->lineChangeCount() == 0, "nothing is different then");
     }
 }
@@ -286,6 +348,7 @@ void testLineChanges() {
     testANewCommit();
     testTypingDuringAJob();
     testPuttingBack();
+    testPuttingBackTheEnd();
     testGoingToChanges();
     testRandomEdits();
     testALargeEdit();

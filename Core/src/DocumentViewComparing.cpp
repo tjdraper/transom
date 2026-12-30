@@ -21,7 +21,7 @@ std::vector<std::int64_t> DocumentView::lineChangesAtCursors() const {
         const std::int64_t from =
             std::max(document_->firstLineChangeReaching(first), found.empty() ? std::int64_t{0} : found.back() + 1);
         for (std::int64_t index = from; index < document_->lineChangeCount(); ++index) {
-            if (document_->lineChange(index).lines.first > last) {
+            if (document_->markedLine(document_->lineChange(index)) > last) {
                 break;
             }
             found.push_back(index);
@@ -37,19 +37,20 @@ SearchStep DocumentView::goToLineChange(bool isBackward) {
         return SearchStep::NoneFound;
     }
     const LineIndex line = rope().line(primarySelection().head);
+    const auto marked = [&](std::int64_t index) { return document_->markedLine(document_->lineChange(index)); };
     std::int64_t index = document_->firstLineChangeReaching(line);
     if (isBackward) {
         // The one the cursor is in counts only from further down in it.
-        const bool isInside = index < count && document_->lineChange(index).lines.first < line;
+        const bool isInside = index < count && marked(index) < line;
         index = isInside ? index : index - 1;
-    } else if (index < count && document_->lineChange(index).lines.first <= line) {
+    } else if (index < count && marked(index) <= line) {
         ++index;
     }
     const bool isStartingOver = index < 0 || index >= count;
     if (isStartingOver) {
         index = isBackward ? count - 1 : 0;
     }
-    const ByteOffset start = rope().lineStart(document_->lineChange(index).lines.first);
+    const ByteOffset start = rope().lineStart(marked(index));
     setSelection(start, start);
     unfoldAround(start);
     return isStartingOver ? SearchStep::StartedOver : SearchStep::Found;

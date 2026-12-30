@@ -93,7 +93,7 @@ On an M4 Mac with a 60 Hz display, in a Release build.
 
 ## Limits
 
-- An app that switches windows with ⌥⇥, such as AltTab, takes that shortcut before Transom sees it. The menu still works, and C9 lets it be changed.
+- An app that switches windows with ⌥⇥, such as AltTab, takes that shortcut before Transom sees it. The menu still works, and C10 lets it be changed.
 - Windows left open by a build from before this slice don't come back once. Unsaved edits aren't affected.
 - Only each editor's main cursor comes back after a relaunch, not several.
 - Closing a project's window and opening it again still starts with no tabs.
@@ -103,7 +103,7 @@ On an M4 Mac with a 60 Hz display, in a Release build.
 - **C3:** highlighting belongs to the core's `Document`, since it's the same in every view. A `DocumentView`'s fragments are what carry the styles.
 - **C4 and C7:** cursors, selections, wrapping, and folding belong to `DocumentView`. A view hears of every change through `linesChanged` and `moveSelections`.
 - **C8:** `EditorPart` shows a tab's `EditorView`, and an image needs another kind of view there.
-- **C9:** a file tab's own menu is made from the command list. `FileTabMenu` says which tab a command is about.
-- **C10:** `OpenFile` is shared by every tab with the file, so a conflict's bar has to show in each of them.
-- **C11:** open a file with `EditorArea.open`, in the window being used.
+- **C10:** a file tab's own menu is made from the command list. `FileTabMenu` says which tab a command is about.
+- **C11:** `OpenFile` is shared by every tab with the file, so a conflict's bar has to show in each of them.
+- **C12:** open a file with `EditorArea.open`, in the window being used.
 - **F2:** `EditorArea` and its tabs are AppKit's. `EditorAreaRecord` isn't.

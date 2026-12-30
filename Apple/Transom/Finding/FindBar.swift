@@ -1,11 +1,31 @@
 #if os(macOS)
 import AppKit
 
-/// The bar above an editor's text for finding and replacing in it.
+/// What the find bar and the commands about finding work on: an editor, or a PDF.
+protocol Finding: AnyObject {
+    var bar: FindBar? { get }
+    /// Whether what's selected can be looked for.
+    var canUseSelection: Bool { get }
+    func open(replacing: Bool)
+    func close()
+    func setText(_ text: String)
+    func toggle(_ option: LastSearch.Option)
+    func isOn(_ option: LastSearch.Option) -> Bool
+    func goToNext(isBackward: Bool)
+    /// False when nothing that can be looked for is selected.
+    @discardableResult
+    func useSelection() -> Bool
+    func replaceNext()
+    /// Makes the commands, which go to the part being used, come to this one.
+    func becomeActive()
+}
+
+/// The bar above an editor's text for finding and replacing in it, or above a PDF for finding.
 final class FindBar: NSView {
     private static let rowHeight: CGFloat = 34
 
-    private unowned let finding: EditorFinding
+    private unowned let finding: any Finding
+    private let options: [LastSearch.Option]
     private let field = NSSearchField()
     private let replacement = NSTextField()
     private let result = NSTextField(labelWithString: "")
@@ -13,8 +33,10 @@ final class FindBar: NSView {
     private let findRow = NSStackView()
     private let replaceRow = NSStackView()
 
-    init(finding: EditorFinding) {
+    /// `options` are those there are buttons for.
+    init(finding: any Finding, options: [LastSearch.Option] = LastSearch.Option.allCases) {
         self.finding = finding
+        self.options = options
         super.init(frame: .zero)
         wantsLayer = true
         // The strip above the text cuts off what doesn't fit in a narrow part.
@@ -84,10 +106,11 @@ final class FindBar: NSView {
     }
 
     private func fillRows() {
-        let options: [(LastSearch.Option, String)] = [
+        let all: [(LastSearch.Option, String)] = [
             (.matchCase, "textformat"), (.wholeWords, "textformat.abc.dottedunderline"),
             (.regex, "asterisk"), (.selection, "text.redaction"),
         ]
+        let options = all.filter { self.options.contains($0.0) }
         for (option, symbol) in options {
             toggles[option] = button(for: "searchOption.\(option.rawValue)", symbol: symbol, isToggle: true)
         }
@@ -106,13 +129,13 @@ final class FindBar: NSView {
         findRow.setVisibilityPriority(.init(400), for: previous)
         findRow.setVisibilityPriority(.init(400), for: next)
 
-        let all = button(for: "replaceAll", title: String(localized: "Replace All"))
+        let replaceAll = button(for: "replaceAll", title: String(localized: "Replace All"))
         let selectAll = button(for: "selectMatches", title: String(localized: "Select All"))
         fill(replaceRow, with: [
-            replacement, button(for: "replaceNext", title: String(localized: "Replace")), all, selectAll,
+            replacement, button(for: "replaceNext", title: String(localized: "Replace")), replaceAll, selectAll,
         ])
         replaceRow.setVisibilityPriority(.init(300), for: selectAll)
-        replaceRow.setVisibilityPriority(.init(400), for: all)
+        replaceRow.setVisibilityPriority(.init(400), for: replaceAll)
         replaceRow.isHidden = true
     }
 

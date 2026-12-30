@@ -1,4 +1,4 @@
-# C10. Files changed by other programs
+# C11. Files changed by other programs
 
 **Phase C: The Mac app** · Mixed, 1–2 sessions
 

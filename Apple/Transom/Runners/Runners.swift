@@ -23,6 +23,7 @@ final class Runners {
     /// Why the paired runners couldn't be read, when they couldn't.
     private(set) var failure: String?
     @ObservationIgnored private var socketWatcher: SocketWatcher?
+    @ObservationIgnored private let outdated: OutdatedRunner
     @ObservationIgnored private let network = NWPathMonitor()
     @ObservationIgnored private var watching: [Task<Void, Never>] = []
 
@@ -32,6 +33,7 @@ final class Runners {
 
     init() {
         let socketPath = RunnerAddress.socketPath
+        outdated = OutdatedRunner(socketPath: socketPath)
         thisMac = Runner(
             id: Runner.thisMacID, name: String(localized: "This Mac"), paired: nil,
             client: RunnerClient(
@@ -48,6 +50,9 @@ final class Runners {
         } catch {
             Self.logger.error("the paired runners couldn't be read")
             failure = String(localized: "The runners this Mac is paired with couldn’t be read from the keychain.")
+        }
+        thisMac.onConnect = { [outdated] in
+            outdated.replaceIfNeeded()
         }
         socketWatcher = SocketWatcher(socketPath: socketPath) { [weak self] in
             guard let self, !thisMac.isConnected else {

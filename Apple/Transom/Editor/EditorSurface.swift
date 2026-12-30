@@ -26,6 +26,7 @@ final class EditorSurface {
     /// Whether what the search found is marked.
     var showsMatches = false
     var display = Settings.shared.display
+    var isNewToGit = false
     /// Nil when there's nowhere to put it.
     var rulerColumn: Int?
 
@@ -76,7 +77,7 @@ final class EditorSurface {
         if font.tabColumns != tabColumns {
             font = EditorFont(size: font.size, tabColumns: tabColumns)
         }
-        let digits = display[.lineNumbers] ? CGFloat(max(String(document.lines()).count, 3)) : 0
+        let digits = display[.lineNumbers] ? CGFloat(max(String(document.lines()).count, 2)) : 0
         gutterWidth = digits * font.cellWidth + (display[.lineNumbers] ? 12 : 0) + FoldMarks.gutterWidth
             + ChangeMarks.gutterWidth
         var metrics = transom.LayoutMetrics()
@@ -115,7 +116,7 @@ final class EditorSurface {
         topRow = textView.layoutViewport(requested, size.height / font.rowHeight, left, left + size.width + 100)
 
         root.backgroundColor = theme.background
-        gutter.backgroundColor = theme.background
+        gutter.backgroundColor = theme.gutter
         gutter.frame = CGRect(x: 0, y: 0, width: gutterWidth, height: size.height)
         textClip.frame = CGRect(x: gutterWidth, y: 0, width: max(size.width - gutterWidth, 0), height: size.height)
 

@@ -78,6 +78,7 @@ final class EditorView: NSView {
         let surface = canvas.surface
         surface.size = canvas.bounds.size
         surface.rulerColumn = canvas.file.rulerColumn(orElse: surface.display.rulerColumn)
+        surface.isNewToGit = canvas.file.isNewToGit
         if let offset {
             canvas.textView.unfoldAround(offset)
         }

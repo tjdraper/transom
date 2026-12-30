@@ -63,7 +63,7 @@ final class OldLinesPopover: NSPopover {
         }
         bar.widthAnchor.constraint(equalToConstant: width).isActive = true
         // A stack's own insets don't count in the size a popover gives it.
-        let view = NSView()
+        let view = OldLinesContent(canvas)
         stack.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(stack)
         NSLayoutConstraint.activate([
@@ -103,6 +103,25 @@ final class OldLinesPopover: NSPopover {
         scroll.borderType = .lineBorder
         scroll.heightAnchor.constraint(equalToConstant: min(size.height, mostHeight) + 2).isActive = true
         return (scroll, size.width + 2)
+    }
+}
+
+/// Sends the commands about changes to the editor, since the popover has the keyboard while it's open.
+private final class OldLinesContent: NSView {
+    private weak var canvas: EditorCanvas?
+
+    init(_ canvas: EditorCanvas) {
+        self.canvas = canvas
+        super.init(frame: .zero)
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        fatalError("Not used from a nib")
+    }
+
+    override func supplementalTarget(forAction action: Selector, sender: Any?) -> Any? {
+        canvas?.canChangeBack(action) == nil ? super.supplementalTarget(forAction: action, sender: sender) : canvas
     }
 }
 

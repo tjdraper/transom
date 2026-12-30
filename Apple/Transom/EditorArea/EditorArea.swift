@@ -189,7 +189,7 @@ final class EditorArea: NSViewController {
     }
 
     private func copy(of tab: FileTab) -> FileTab {
-        FileTab(tab.path, in: project, at: tab.position)
+        FileTab(tab.path, in: project, at: tab.position, showing: tab.previewMode)
     }
 
     private func makePart() -> EditorPart {
@@ -350,7 +350,7 @@ extension EditorArea {
             return .part(EditorAreaRecord.PartRecord())
         }
         return .part(EditorAreaRecord.PartRecord(
-            tabs: part.tabs.map { .init(path: $0.path, position: $0.position, isPinned: $0.isPinned) },
+            tabs: part.tabs.map(\.record),
             front: part.front.flatMap(part.index(of:)), isActive: part.isActive
         ))
     }
@@ -382,7 +382,8 @@ extension EditorArea {
             for tab in record.tabs {
                 part.insert(
                     FileTab(
-                        tab.path, in: project, at: tab.position, isPinned: tab.isPinned, isReturning: true
+                        tab.path, in: project, at: tab.position, isPinned: tab.isPinned,
+                        showing: tab.preview ?? .code, isReturning: true
                     ), at: part.tabs.count
                 )
             }

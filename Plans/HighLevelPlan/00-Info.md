@@ -33,50 +33,51 @@ Check off a slice here when its "done when" is true.
 - [x] [C5. Very large files](15-C5-VeryLargeFiles.md): Engine, 2 sessions
 - [x] [C6. Dragging files in and out](16-C6-DraggingFilesInAndOut.md): Mixed, 1–2 sessions
 - [x] [C7. Find, folding, and display](17-C7-FindFoldingAndDisplay.md): UI, 2 sessions
-- [ ] [C8. Git marks and images](18-C8-GitMarksAndImages.md): UI, 1 session
-- [ ] [C9. Commands, menus, shortcuts, and the command palette](19-C9-CommandsMenusAndThePalette.md): UI, 1–2 sessions
-- [ ] [C10. Files changed by other programs](20-C10-FilesChangedByOtherPrograms.md): Mixed, 1–2 sessions
-- [ ] [C11. Quick open and project-wide search and replace](21-C11-QuickOpenAndProjectSearch.md): UI, 1–2 sessions, needs you
-- [ ] [C12. Themes](22-C12-Themes.md): UI, 1 session, needs you
-- [ ] [C13. First run, release, and updates](23-C13-FirstRunReleaseAndUpdates.md): Mixed, 2–3 sessions, installed build, needs you
+- [x] [C8. Git marks and images](18-C8-GitMarksAndImages.md): UI, 1 session
+- [ ] [C9. Change marks in the file tree](19-C9-ChangeMarksInTheFileTree.md): Mixed, 1–2 sessions
+- [ ] [C10. Commands, menus, shortcuts, and the command palette](20-C10-CommandsMenusAndThePalette.md): UI, 1–2 sessions
+- [ ] [C11. Files changed by other programs](21-C11-FilesChangedByOtherPrograms.md): Mixed, 1–2 sessions
+- [ ] [C12. Quick open and project-wide search and replace](22-C12-QuickOpenAndProjectSearch.md): UI, 1–2 sessions, needs you
+- [ ] [C13. Themes](23-C13-Themes.md): UI, 1 session, needs you
+- [ ] [C14. First run, release, and updates](24-C14-FirstRunReleaseAndUpdates.md): Mixed, 2–3 sessions, installed build, needs you
 
 ### Phase D: Languages
 
-- [ ] [D1. Trust and installing tools](24-D1-TrustAndInstallingTools.md): Engine, 2–3 sessions
-- [ ] [D2. Running tools in containers](25-D2-RunningToolsInContainers.md): Engine, 2 sessions
-- [ ] [D3. Language servers and navigation](26-D3-LanguageServersAndNavigation.md): Mixed, 3–4 sessions, needs you
-- [ ] [D4. Completion, hover, rename, and quick fixes](27-D4-CompletionHoverRenameAndQuickFixes.md): UI, 2–3 sessions
-- [ ] [D5. Linters and fixers, with the problems list](28-D5-LintersFixersAndProblems.md): Mixed, 2–3 sessions
-- [ ] [D6. The other languages](29-D6-TheOtherLanguages.md): Engine, 2–3 sessions
+- [ ] [D1. Trust and installing tools](25-D1-TrustAndInstallingTools.md): Engine, 2–3 sessions
+- [ ] [D2. Running tools in containers](26-D2-RunningToolsInContainers.md): Engine, 2 sessions
+- [ ] [D3. Language servers and navigation](27-D3-LanguageServersAndNavigation.md): Mixed, 3–4 sessions, needs you
+- [ ] [D4. Completion, hover, rename, and quick fixes](28-D4-CompletionHoverRenameAndQuickFixes.md): UI, 2–3 sessions
+- [ ] [D5. Linters and fixers, with the problems list](29-D5-LintersFixersAndProblems.md): Mixed, 2–3 sessions
+- [ ] [D6. The other languages](30-D6-TheOtherLanguages.md): Engine, 2–3 sessions
 
 ### Phase E: Debugging
 
-- [ ] [E1. The debugger, with Xdebug in Docker](30-E1-TheDebuggerWithXdebug.md): Mixed, 3–4 sessions
-- [ ] [E2. Next.js and Node in Docker](31-E2-NextJSAndNode.md): Mixed, 1–2 sessions
+- [ ] [E1. The debugger, with Xdebug in Docker](31-E1-TheDebuggerWithXdebug.md): Mixed, 3–4 sessions
+- [ ] [E2. Next.js and Node in Docker](32-E2-NextJSAndNode.md): Mixed, 1–2 sessions
 
 ### Phase F: iPad and iPhone
 
-- [ ] [F1. First TestFlight build](32-F1-FirstTestFlightBuild.md): Engine, 1 session, needs you
-- [ ] [F2. Transom on iPad](33-F2-TransomOnIPad.md): UI, 2–3 sessions, TestFlight
-- [ ] [F3. Transom on iPhone](34-F3-TransomOnIPhone.md): UI, 2 sessions, TestFlight
+- [ ] [F1. First TestFlight build](33-F1-FirstTestFlightBuild.md): Engine, 1 session, needs you
+- [ ] [F2. Transom on iPad](34-F2-TransomOnIPad.md): UI, 2–3 sessions, TestFlight
+- [ ] [F3. Transom on iPhone](35-F3-TransomOnIPhone.md): UI, 2 sessions, TestFlight
 
 ### Phase G: The Linux app
 
-- [ ] [G1. The Linux app, runners, and pairing](35-G1-TheLinuxAppRunnersAndPairing.md): Mixed, 1–2 sessions
-- [ ] [G2. The Linux tree, tabs, and editor](36-G2-TheLinuxTreeTabsAndEditor.md): UI, 4 sessions
-- [ ] [G3. Linux commands, search, and themes](37-G3-LinuxCommandsSearchAndThemes.md): UI, 3 sessions, needs you
-- [ ] [G4. Languages and linting on Linux](38-G4-LanguagesAndLintingOnLinux.md): UI, 2 sessions
-- [ ] [G5. Debugging in the Linux app](39-G5-DebuggingOnLinux.md): UI, 1–2 sessions
-- [ ] [G6. Linux packages and updates](40-G6-LinuxPackagesAndUpdates.md): Engine, 1–2 sessions, needs you
+- [ ] [G1. The Linux app, runners, and pairing](36-G1-TheLinuxAppRunnersAndPairing.md): Mixed, 1–2 sessions
+- [ ] [G2. The Linux tree, tabs, and editor](37-G2-TheLinuxTreeTabsAndEditor.md): UI, 4 sessions
+- [ ] [G3. Linux commands, search, and themes](38-G3-LinuxCommandsSearchAndThemes.md): UI, 3 sessions, needs you
+- [ ] [G4. Languages and linting on Linux](39-G4-LanguagesAndLintingOnLinux.md): UI, 2 sessions
+- [ ] [G5. Debugging in the Linux app](40-G5-DebuggingOnLinux.md): UI, 1–2 sessions
+- [ ] [G6. Linux packages and updates](41-G6-LinuxPackagesAndUpdates.md): Engine, 1–2 sessions, needs you
 
 ### Phase H: Open source
 
-- [ ] [H1. README and a guide to language modules](41-H1-READMEAndModulesGuide.md): Mixed, 1–2 sessions, needs you
+- [ ] [H1. README and a guide to language modules](42-H1-READMEAndModulesGuide.md): Mixed, 1–2 sessions, needs you
 
 ### Phase I: Additions
 
-- [ ] [I1. Debugging code in the browser](42-I1-DebuggingCodeInTheBrowser.md): Mixed, 2 sessions
-- [ ] [I2. Following Omarchy's theme](43-I2-FollowingOmarchysTheme.md): UI, 1 session, needs you
+- [ ] [I1. Debugging code in the browser](43-I1-DebuggingCodeInTheBrowser.md): Mixed, 2 sessions
+- [ ] [I2. Following Omarchy's theme](44-I2-FollowingOmarchysTheme.md): UI, 1 session, needs you
 
 G1 to G4 can start once D5 is done, in parallel with E and F. G5 needs E2.
 
@@ -88,7 +89,7 @@ G1 to G4 can start once D5 is done, in parallel with E and F. G5 needs E2.
 | --- | --- | --- |
 | M1. It feels right | See the icon in the Dock, and type in the prototype on a Mac, an iPhone, and Omarchy | A1–A2 |
 | M2. A runner anywhere | Run the runner on a Mac, a Linux desktop, and a headless server, and pair with each | A3–A4, B1–B6 |
-| M3. An editor | Edit projects on any runner from the Mac app, with search, the palette, and themes | C1–C13 |
+| M3. An editor | Edit projects on any runner from the Mac app, with search, the palette, and themes | C1–C14 |
 | M4. An IDE | Navigate, complete, rename, lint, and fix | D1–D6 |
 | M5. Debugging | Debug PHP and Next.js in Docker | E1–E2 |
 | M6. iPad and iPhone | Use Transom from TestFlight | F1–F3 |
@@ -110,7 +111,7 @@ G1 to G4 can start once D5 is done, in parallel with E and F. G5 needs E2.
 
 ## §2. What Transom isn't
 
-No terminal, Git client, AI chat, or plugin store. Other apps already do the first three well. Transom shows Git change marks in the gutter, and nothing more of Git.
+No terminal, Git client, AI chat, or plugin store. Other apps already do the first three well. Transom shows Git change marks in the gutter and the file tree, and nothing more of Git.
 
 ## §3. Architecture
 
@@ -125,7 +126,7 @@ The editor is never a web view.
 
 **Headless servers.** The runner never needs a desktop, or the app on the same computer:
 
-- **Its own download:** a tarball for x86_64 and arm64 with the static `transom` binary and the language modules, separate from the app. It updates with `transom update` (C13).
+- **Its own download:** a tarball for x86_64 and arm64 with the static `transom` binary and the language modules, separate from the app. It updates with `transom update` (C14).
 - **Everything can be set up over SSH:** installing, choosing listen addresses, pairing, listing and revoking devices, and checking status.
 - **It starts at boot** as a `systemd --user` service with lingering, with its keys in `0600` files, since a server has no unlocked keyring.
 - **Questions go to the app.** Trusting a project (§4) and downloading a tool (§8) are asked on the connected device, never on the server's screen.
@@ -252,7 +253,7 @@ First choices for language servers: PHPantom for PHP, Transom's own copy of Type
 
 ## §12. Open source
 
-MIT, in a repository that's public from the start. Update feeds are served from GitHub Pages, and downloads are attached to GitHub releases (C13). Secrets, team IDs, and signing settings never go in the repository. Bundled parts need licenses compatible with MIT. Tools with others, such as ShellCheck (GPL), are downloaded and run as separate programs.
+MIT, in a repository that's public from the start. Update feeds are served from GitHub Pages, and downloads are attached to GitHub releases (C14). Secrets, team IDs, and signing settings never go in the repository. Bundled parts need licenses compatible with MIT. Tools with others, such as ShellCheck (GPL), are downloaded and run as separate programs.
 
 ## §13. Later
 
@@ -274,7 +275,7 @@ MIT, in a repository that's public from the start. Update feeds are served from 
 - [ ] Whether PHPantom finds enough in your projects to replace PHPStorm (D3).
 - [ ] Which bridge gives SourceKit-LSP the settings of an Xcode project (D6).
 - [ ] Whether TypeScript 7's language server covers everything D3 and D4 need, and checks older projects closely enough (D3).
-- [x] Where update feeds and downloads live: GitHub Pages and GitHub releases, from a repository that's public from the start (§12, C13)
+- [x] Where update feeds and downloads live: GitHub Pages and GitHub releases, from a repository that's public from the start (§12, C14)
 
 ---
 
@@ -285,6 +286,6 @@ MIT, in a repository that's public from the start. Update feeds are served from 
 - **A slice is done when its "done when" is true,** its tests pass with zero warnings, it's checked off above, and its decisions are written in its file.
 - **The apps have the same features.** A slice that adds one to the Mac app also adds it to the plans for Linux, iPad, and iPhone, done each platform's own way. One that a platform can't have is named in its slice, with the reason.
 - **Apple work happens on a Mac and Linux work on Omarchy.** The runner and core are checked on both.
-- **Checking by hand uses scratch copies** of projects until C10 is done. After that, your real ones are fine.
+- **Checking by hand uses scratch copies** of projects until C11 is done. After that, your real ones are fine.
 - **`Plans/Local.md` holds notes for this computer,** and Git ignores it: which existing code to copy and adapt for each slice, and which computers and projects to check on. Read it at the start of a session, if it's there. Nothing in it goes in the plan, code, comments, or commit messages.
 - **Features not in Part 1 go in §13** until you decide otherwise.

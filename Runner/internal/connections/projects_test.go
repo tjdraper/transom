@@ -388,7 +388,7 @@ func TestTheClientHearsOfANewCommit(t *testing.T) {
 	// Act and assert
 	git(t, folder, "init", "-q", "-b", "main")
 	hear(client, "git/changed", isIt)
-	expect("noRepository", "")
+	expect("new", "")
 	git(t, folder, "add", ".")
 	git(t, folder, "commit", "-qm", "One")
 	hear(client, "git/changed", isIt)

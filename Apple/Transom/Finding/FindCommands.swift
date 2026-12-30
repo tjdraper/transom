@@ -61,8 +61,12 @@ private extension LastSearch.Option {
 }
 
 extension EditorWindowController {
-    private var finding: EditorFinding? {
-        area.front?.editor?.finding
+    private var finding: (any Finding)? {
+        area.front?.finding
+    }
+
+    private var editorFinding: EditorFinding? {
+        finding as? EditorFinding
     }
 
     /// Whether a command about finding can run, or nil when it's about something else.
@@ -71,13 +75,13 @@ extension EditorWindowController {
         case #selector(find(_:)), #selector(findNext(_:)), #selector(findPrevious(_:)):
             return finding != nil
         case #selector(useSelectionForFind(_:)):
-            return area.front?.editor?.canvas.textView.copiesWholeLines() == false
+            return finding?.canUseSelection == true
         case #selector(replace(_:)):
-            return area.front?.file?.isReady == true && finding != nil
+            return area.front?.file?.isReady == true && editorFinding != nil
         case #selector(selectMatches(_:)):
-            return finding?.bar != nil
+            return editorFinding?.bar != nil
         case #selector(replaceNext(_:)), #selector(replaceAll(_:)):
-            return finding?.bar != nil && area.front?.file?.isReady == true
+            return editorFinding?.bar != nil && area.front?.file?.isReady == true
         case #selector(toggleSearchOption(_:)):
             let option = (item.representedObject as? String).flatMap(LastSearch.Option.init)
             item.state = option.map { finding?.isOn($0) == true } == true ? .on : .off
@@ -88,12 +92,12 @@ extension EditorWindowController {
     }
 
     @objc func find(_: Any?) { finding?.open(replacing: false) }
-    @objc func replace(_: Any?) { finding?.open(replacing: true) }
+    @objc func replace(_: Any?) { editorFinding?.open(replacing: true) }
     @objc func findNext(_: Any?) { finding?.goToNext(isBackward: false) }
     @objc func findPrevious(_: Any?) { finding?.goToNext(isBackward: true) }
-    @objc func selectMatches(_: Any?) { finding?.selectAll() }
-    @objc func replaceNext(_: Any?) { finding?.replaceNext() }
-    @objc func replaceAll(_: Any?) { finding?.replaceAll() }
+    @objc func selectMatches(_: Any?) { editorFinding?.selectAll() }
+    @objc func replaceNext(_: Any?) { editorFinding?.replaceNext() }
+    @objc func replaceAll(_: Any?) { editorFinding?.replaceAll() }
 
     @objc func useSelectionForFind(_: Any?) {
         if finding?.useSelection() != true {

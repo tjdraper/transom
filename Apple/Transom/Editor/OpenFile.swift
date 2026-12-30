@@ -238,7 +238,7 @@ final class OpenFile {
 
     private func close() {
         runner.files.closed(self)
-        picture?.close()
+        picture?.stop()
         following?.cancel()
         if let link {
             Task { [client = runner.client] in await client.close(link) }
@@ -315,6 +315,11 @@ final class OpenFile {
 // MARK: - The last commit
 
 extension OpenFile {
+    /// Whether Git has nothing of it yet, and doesn't ignore it.
+    var isNewToGit: Bool {
+        lastCommit.isNew
+    }
+
     /// Marks what's changed since the last commit, once all of the text is here.
     func readLastCommit() {
         if isReady {

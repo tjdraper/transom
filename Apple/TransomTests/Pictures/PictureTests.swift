@@ -29,9 +29,31 @@ struct PictureTests {
         #expect(shown.size == NSSize(width: 30, height: 20) && shown.bytes == data.count)
     }
 
+    @Test func nothingIsDrawnOutsideAnImage() throws {
+        // Arrange
+        let view = CheckeredView(frame: NSRect(x: 0, y: 0, width: 24, height: 24))
+        let bitmap = try #require(NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: 60, pixelsHigh: 60, bitsPerSample: 8, samplesPerPixel: 4,
+            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+        ))
+        let context = try #require(NSGraphicsContext(bitmapImageRep: bitmap))
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSGraphicsContext.current = context
+
+        // Act
+        view.draw(NSRect(x: 30, y: 30, width: 20, height: 20))
+        view.draw(.null)
+        let before = bitmap.colorAt(x: 10, y: 50)?.alphaComponent
+        view.draw(NSRect(x: -10, y: -10, width: 60, height: 60))
+
+        // Assert
+        #expect(before == 0 && bitmap.colorAt(x: 10, y: 50)?.alphaComponent == 1)
+    }
+
     @Test func anythingElseIsNotAnImage() async {
         for data in [Data(), Data([0, 1, 2, 3]), Data("%PDF-1.4\n\0".utf8)] {
-            guard case .notAnImage = await PictureReading.decoded(data, atMost: Self.plenty) else {
+            guard case .notShowable = await PictureReading.decoded(data, atMost: Self.plenty) else {
                 Issue.record("it's taken for an image")
                 return
             }

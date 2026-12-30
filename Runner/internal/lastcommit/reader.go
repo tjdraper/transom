@@ -83,15 +83,18 @@ func (r *Reader) read(repository repositories.Repository, path string) protocol.
 		return protocol.CommittedText{State: noRepository}
 	}
 	settings := r.User.Of(repository)
-	head, err := repository.Head(settings)
-	if errors.Is(err, repositories.ErrNoCommit) {
-		return protocol.CommittedText{State: noRepository}
-	}
-	if err != nil {
-		return protocol.CommittedText{State: unavailable}
-	}
 	relative := strings.TrimPrefix(path[len(repository.Top):], "/")
-	data, state := committedFile(repository, settings, head, relative)
+	head, err := repository.Head(settings)
+	var data []byte
+	var state string
+	switch {
+	case errors.Is(err, repositories.ErrNoCommit):
+		state = isNew
+	case err != nil:
+		state = unavailable
+	default:
+		data, state = committedFile(repository, settings, head, relative)
+	}
 	if state == isNew && r.Rules.For(filepath.Dir(path)).Ignores(filepath.Base(path), false) {
 		state = ignored
 	}

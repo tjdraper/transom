@@ -65,6 +65,9 @@ final class EditorCanvas: NSView {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         // Leaving a window, as when its splits change, takes the keyboard without saying so.
+        if window == nil, surface.showsCarets {
+            MainMenu.showSharedShortcuts(inEditor: false)
+        }
         surface.showsCarets = window?.firstResponder === self
         updateAppearance()
     }

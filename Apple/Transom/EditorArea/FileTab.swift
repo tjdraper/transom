@@ -11,8 +11,11 @@ final class FileTab {
     weak var part: EditorPart?
     private(set) var file: OpenFile?
     private(set) var editor: EditorView?
-    /// For a file that's an image.
-    private(set) var pictureView: PictureView?
+    /// For a file that's an image or a PDF.
+    private(set) var viewer: (any ZoomableView)?
+    /// For a file that has a preview, while that shows.
+    private(set) var preview: SVGPreview?
+    private(set) var previewMode: PreviewMode
     var isPinned: Bool
 
     // A tab opens its file the first time it's looked at, so a window that comes back with many is quick.
@@ -21,18 +24,19 @@ final class FileTab {
     private var waitingPosition: EditorPosition?
     // Whether its lines are on screen, and only the cursor has to wait.
     private var isShowingPosition = false
-    private var wantsFocus = false
+    fileprivate var wantsFocus = false
     // Whether it came back with its window, so whoever opened it has said to already.
     private let isReturning: Bool
 
     init(
         _ path: String, in project: OpenProject, at position: EditorPosition? = nil, isPinned: Bool = false,
-        isReturning: Bool = false
+        showing previewMode: PreviewMode = .code, isReturning: Bool = false
     ) {
         self.project = project
         waitingPath = path
         waitingPosition = position
         self.isPinned = isPinned
+        self.previewMode = previewMode
         self.isReturning = isReturning
     }
 
@@ -50,12 +54,34 @@ final class FileTab {
 
     /// What it shows, once there's something to.
     var content: NSView? {
-        editor ?? pictureView
+        preview ?? editor ?? viewer
     }
 
     /// What takes the keyboard.
     var keyView: NSView? {
-        editor?.canvas ?? pictureView
+        if previewMode == .preview, let preview {
+            return preview.picture
+        }
+        return editor?.canvas ?? (viewer as? PDFTabView)?.pages ?? viewer
+    }
+
+    /// What the zoom commands work on.
+    var zoomable: (any ZoomableView)? {
+        preview?.picture ?? viewer
+    }
+
+    /// What the commands about finding work on.
+    var finding: (any Finding)? {
+        if previewMode == .preview, preview != nil {
+            return nil
+        }
+        return editor?.finding ?? (viewer as? PDFTabView)?.finding
+    }
+
+    var record: EditorAreaRecord.TabRecord {
+        .init(
+            path: path, position: position, isPinned: isPinned, preview: previewMode == .code ? nil : previewMode
+        )
     }
 
     var window: NSWindow? {
@@ -91,7 +117,8 @@ final class FileTab {
         waitingPath = path
         content?.removeFromSuperview()
         editor = nil
-        pictureView = nil
+        viewer = nil
+        preview = nil
         file?.leave(self)
         file = nil
     }
@@ -136,6 +163,7 @@ final class FileTab {
             makeEditor()
         } else {
             editor?.textChanged()
+            preview?.drawIfNeeded()
         }
         part?.cursorMoved(in: self)
     }
@@ -149,6 +177,9 @@ final class FileTab {
 
     func statusChanged() {
         showPicture()
+        if preview != nil, !canPreview {
+            switchPreview(to: .code)
+        }
         part?.tabChanged(self)
     }
 
@@ -191,57 +222,29 @@ final class FileTab {
         restorePosition()
     }
 
-    // MARK: An image
-
-    private func showPicture() {
-        guard editor == nil, let shown = file?.picture?.shown else {
-            return
-        }
-        if let pictureView {
-            pictureView.show(shown)
-            return
-        }
-        guard part?.front === self else {
-            return
-        }
-        let view = PictureView(shown)
-        pictureView = view
-        view.onFocus = { [weak self] in
-            self?.part?.becomeActive()
-        }
-        view.onZoom = { [weak self] in
-            guard let self else {
-                return
-            }
-            part?.cursorMoved(in: self)
-        }
-        part?.show(self)
-        if wantsFocus {
-            focus()
-        }
-    }
-
     // MARK: The editor
 
     private func makeEditor() {
         guard let file else {
             return
         }
-        pictureView?.removeFromSuperview()
-        pictureView = nil
+        viewer?.removeFromSuperview()
+        viewer = nil
         let editor = EditorView(file: file)
         self.editor = editor
         editor.onMove = { [weak self] in
             guard let self else {
                 return
             }
-            part?.cursorMoved(in: self)
+            preview?.drawIfNeeded()
+            moved()
         }
         editor.onFocus = { [weak self] in
             self?.part?.becomeActive()
         }
         showPosition()
         restorePosition()
+        arrangePreview()
         part?.show(self)
         if wantsFocus {
             focus()
@@ -256,6 +259,110 @@ final class FileTab {
         }
         wantsFocus = false
         window.makeFirstResponder(keyView)
+    }
+}
+
+// MARK: - An image or a PDF
+
+extension FileTab {
+    fileprivate func showPicture() {
+        guard editor == nil, let picture = file?.picture, picture.isShown else {
+            return
+        }
+        switch (picture.state, viewer) {
+        case let (.shown(shown), view as PictureView):
+            view.show(shown)
+            return
+        case let (.pdf(file), view as PDFTabView):
+            view.show(file)
+            return
+        default:
+            break
+        }
+        guard part?.front === self else {
+            return
+        }
+        // The file can have become another kind.
+        viewer?.removeFromSuperview()
+        viewer = makeViewer(picture.state)
+        part?.show(self)
+        if wantsFocus {
+            focus()
+        }
+    }
+
+    private func makeViewer(_ state: Picture.State) -> (any ZoomableView)? {
+        let onFocus: () -> Void = { [weak self] in
+            self?.part?.becomeActive()
+        }
+        let onMove: () -> Void = { [weak self] in
+            self?.moved()
+        }
+        switch state {
+        case let .shown(shown):
+            let view = PictureView()
+            view.show(shown)
+            view.onFocus = onFocus
+            view.onZoom = onMove
+            return view
+        case let .pdf(file):
+            let view = PDFTabView(file)
+            view.onFocus = onFocus
+            view.onZoom = onMove
+            view.onMove = onMove
+            return view
+        case .loading, .notShowable, .failed:
+            return nil
+        }
+    }
+
+    fileprivate func moved() {
+        part?.cursorMoved(in: self)
+    }
+}
+
+// MARK: - A preview
+
+extension FileTab {
+    var canPreview: Bool {
+        file?.hasText == true && path.lowercased().hasSuffix(".svg")
+    }
+
+    /// Shows the code, what it draws, or both.
+    func show(_ mode: PreviewMode) {
+        guard mode != previewMode, mode == .code || canPreview else {
+            return
+        }
+        switchPreview(to: mode)
+        part?.tabChanged(self)
+        focus()
+    }
+
+    fileprivate func switchPreview(to mode: PreviewMode) {
+        content?.removeFromSuperview()
+        previewMode = mode
+        arrangePreview()
+        if part?.front === self {
+            part?.show(self)
+        }
+    }
+
+    fileprivate func arrangePreview() {
+        guard let editor, let file, previewMode != .code, canPreview else {
+            editor?.removeFromSuperview()
+            preview = nil
+            return
+        }
+        let preview = preview ?? SVGPreview(of: file)
+        self.preview = preview
+        preview.onFocus = { [weak self] in
+            self?.part?.becomeActive()
+        }
+        preview.onZoom = { [weak self] in
+            self?.moved()
+        }
+        editor.removeFromSuperview()
+        preview.arrange(beside: previewMode == .both ? editor : nil)
     }
 }
 #endif

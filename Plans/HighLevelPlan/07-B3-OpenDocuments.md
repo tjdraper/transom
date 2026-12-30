@@ -65,5 +65,5 @@ References like §3 point to [00-Info.md](00-Info.md).
 
 - **B4:** `documents.Store.NewClient` takes the device's name, which others see beside its changes and conflicts. Every client on the Unix socket has the computer's name.
 - **B5:** search has to read unsaved edits from `documents.Store`, which doesn't give out texts yet. `files.RevisionOf` is the `revision` that `documents/changeTogether` compares.
-- **C10:** two conflicts can cover the same lines, one with the file and one with a device. Use the File's has to settle them one at a time.
+- **C11:** two conflicts can cover the same lines, one with the file and one with a device. Use the File's has to settle them one at a time.
 - **D2:** move `saveInPlace` to its own settings.
