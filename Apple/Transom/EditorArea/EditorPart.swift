@@ -12,6 +12,7 @@ final class EditorPart: NSView {
     private(set) var front: FileTab?
     let tabBar = FileTabBar()
     let breadcrumbs = BreadcrumbBar()
+    private let changeBar = FileChangeBar()
     private let notice = EditorNotice()
     private let dropMark = EditorDropMark()
 
@@ -20,7 +21,9 @@ final class EditorPart: NSView {
         super.init(frame: .zero)
         tabBar.part = self
         breadcrumbs.part = self
+        changeBar.part = self
         addSubview(notice)
+        addSubview(changeBar)
         addSubview(breadcrumbs)
         addSubview(tabBar)
         registerForDraggedTypes([.transomFileTab, .transomTreeFile])
@@ -53,8 +56,12 @@ final class EditorPart: NSView {
         layOutContent()
     }
 
+    private var barsHeight: CGFloat {
+        tabs.isEmpty ? 0 : FileTabBar.height + (showsBreadcrumbs ? BreadcrumbBar.height : 0)
+    }
+
     private var contentFrame: NSRect {
-        let top = tabs.isEmpty ? 0 : FileTabBar.height + (showsBreadcrumbs ? BreadcrumbBar.height : 0)
+        let top = barsHeight + (changeBar.isNeeded ? FileChangeBar.height : 0)
         return NSRect(x: 0, y: top, width: bounds.width, height: max(bounds.height - top, 0))
     }
 
@@ -73,28 +80,13 @@ final class EditorPart: NSView {
     private func layOutContent() {
         breadcrumbs.isHidden = !showsBreadcrumbs
         breadcrumbs.frame = NSRect(x: 0, y: FileTabBar.height, width: bounds.width, height: BreadcrumbBar.height)
+        changeBar.isHidden = !changeBar.isNeeded
+        changeBar.frame = NSRect(x: 0, y: barsHeight, width: bounds.width, height: FileChangeBar.height)
         tabBar.isHidden = tabs.isEmpty
         tabBar.frame = NSRect(x: 0, y: 0, width: bounds.width, height: FileTabBar.height)
         notice.frame = contentFrame
         front?.content?.frame = contentFrame
         dropMark.frame = dropMark.edge?.half(of: contentFrame) ?? contentFrame
-    }
-
-    /// The least room a part needs, or a split of several.
-    static func smallest(_ view: NSView, isWidth: Bool) -> CGFloat {
-        guard let split = view as? EditorSplit else {
-            return isWidth ? smallestSize.width : smallestSize.height
-        }
-        let each = split.arrangedSubviews.map { smallest($0, isWidth: isWidth) }
-        guard split.isSideBySide == isWidth else {
-            return each.max() ?? 0
-        }
-        return each.reduce(0, +) + split.dividerThickness * CGFloat(each.count - 1)
-    }
-
-    func hasRoomToSplit(to edge: EditorEdge) -> Bool {
-        edge.isSideBySide
-            ? bounds.width >= 2 * Self.smallestSize.width : bounds.height >= 2 * Self.smallestSize.height
     }
 
     // MARK: Tabs
@@ -153,6 +145,7 @@ final class EditorPart: NSView {
         }
         tabsChanged()
         if tabs.isEmpty {
+            updateChangeBar(isSameTab: false)
             showNotice()
             area?.emptied(self)
         }
@@ -178,6 +171,7 @@ final class EditorPart: NSView {
             if hadFocus {
                 tab.focus()
             }
+            updateChangeBar(isSameTab: false)
             tabBar.showFront()
             breadcrumbs.update()
             area?.frontChanged(in: self)
@@ -212,6 +206,7 @@ final class EditorPart: NSView {
         if tab === front {
             breadcrumbs.update()
             showNotice()
+            updateChangeBar(isSameTab: true)
         }
         area?.changed(tab)
     }
@@ -298,6 +293,51 @@ final class EditorPart: NSView {
         if dropMark.superview == nil {
             addSubview(dropMark, positioned: .above, relativeTo: nil)
         }
+    }
+}
+
+// MARK: - Room to split
+
+extension EditorPart {
+    /// The least room a part needs, or a split of several.
+    static func smallest(_ view: NSView, isWidth: Bool) -> CGFloat {
+        guard let split = view as? EditorSplit else {
+            return isWidth ? smallestSize.width : smallestSize.height
+        }
+        let each = split.arrangedSubviews.map { smallest($0, isWidth: isWidth) }
+        guard split.isSideBySide == isWidth else {
+            return each.max() ?? 0
+        }
+        return each.reduce(0, +) + split.dividerThickness * CGFloat(each.count - 1)
+    }
+
+    func hasRoomToSplit(to edge: EditorEdge) -> Bool {
+        edge.isSideBySide
+            ? bounds.width >= 2 * Self.smallestSize.width : bounds.height >= 2 * Self.smallestSize.height
+    }
+}
+
+// MARK: - The bar about a change from elsewhere
+
+extension EditorPart {
+    /// Says what else changed about the file in front. The text stays where it is on screen when the bar comes or
+    /// goes, for whoever is typing in it.
+    fileprivate func updateChangeBar(isSameTab: Bool) {
+        let wasNeeded = changeBar.isNeeded
+        changeBar.show(front)
+        guard changeBar.isNeeded != wasNeeded else {
+            return
+        }
+        layOutContent()
+        if isSameTab, let editor = front?.editor, editor.superview === self {
+            editor.layoutSubtreeIfNeeded()
+            editor.scroll(by: CGSize(width: 0, height: wasNeeded ? -FileChangeBar.height : FileChangeBar.height))
+        }
+    }
+
+    /// Draws the eye to the bar over the editor.
+    func pointOutChange() {
+        changeBar.flash()
     }
 }
 

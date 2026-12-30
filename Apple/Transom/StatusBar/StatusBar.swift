@@ -211,7 +211,14 @@ final class StatusBar: NSView {
         case .encoding: pop(encodingMenu(), from: button)
         case .picture: pop(MainMenu.menu(of: .picture), from: button)
         case .language: pop(MainMenu.menu(of: .language), from: button)
-        case .trouble, .linting, .indexing, .problems, .newFile: break
+        case .trouble: openTrouble()
+        case .linting, .indexing, .problems, .newFile: break
+        }
+    }
+
+    private func openTrouble() {
+        if file?.settling != nil, tab?.comparison == nil {
+            NSApp.sendAction(#selector(EditorWindowController.compareVersions(_:)), to: nil, from: self)
         }
     }
 
@@ -221,11 +228,21 @@ final class StatusBar: NSView {
 
     private func unsavedMenu() -> NSMenu {
         let menu = NSMenu()
+        let conflicted = Set(project.conflictedPaths)
         for path in unsaved {
             let title = path.relative(to: project.project.path)
             let item = NSMenuItem(title: title, action: #selector(openUnsaved(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = path
+            if conflicted.contains(path) {
+                item.image = NSImage(
+                    systemSymbolName: "exclamationmark.triangle",
+                    accessibilityDescription: String(localized: "Changed in two places")
+                )
+                if #available(macOS 27, *) {
+                    item.preferredImageVisibility = .visible
+                }
+            }
             menu.addItem(item)
         }
         if let save = Command.withID("saveAll") {

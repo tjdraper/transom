@@ -36,7 +36,7 @@ Check off a slice here when its "done when" is true.
 - [x] [C8. Git marks and images](18-C8-GitMarksAndImages.md): UI, 1 session
 - [ ] [C9. Change marks in the file tree](19-C9-ChangeMarksInTheFileTree.md): Mixed, 1–2 sessions
 - [x] [C10. Commands, menus, shortcuts, and the command palette](20-C10-CommandsMenusAndThePalette.md): UI, 1–2 sessions
-- [ ] [C11. Files changed by other programs](21-C11-FilesChangedByOtherPrograms.md): Mixed, 1–2 sessions
+- [x] [C11. Files changed by other programs](21-C11-FilesChangedByOtherPrograms.md): Mixed, 1–2 sessions
 - [ ] [C12. Quick open and project-wide search and replace](22-C12-QuickOpenAndProjectSearch.md): UI, 1–2 sessions, needs you
 - [ ] [C13. Themes](23-C13-Themes.md): UI, 1 session, needs you
 - [ ] [C14. First run, release, and updates](24-C14-FirstRunReleaseAndUpdates.md): Mixed, 2–3 sessions, installed build, needs you

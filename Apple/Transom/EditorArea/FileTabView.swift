@@ -10,8 +10,10 @@ final class FileTabView: NSView {
     private let closeButton = NSButton()
     private let pin = FileTabView.mark("pin.fill", size: 9, color: .secondaryLabelColor)
     private let dot = FileTabView.mark("circle.fill", size: 9, color: .systemOrange)
+    private let conflict = FileTabView.mark("exclamationmark.triangle.fill", size: 10, color: .systemOrange)
     private var isFront = false
     private var isInUse = true
+    private var name = ""
     private var isHovered = false
     private var pressedAt: NSPoint?
 
@@ -27,7 +29,7 @@ final class FileTabView: NSView {
         closeButton.refusesFirstResponder = true
         closeButton.target = self
         closeButton.action = #selector(closeClicked)
-        for view in [label, closeButton, pin, dot] {
+        for view in [label, closeButton, pin, dot, conflict] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
@@ -41,6 +43,8 @@ final class FileTabView: NSView {
             label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -28),
             dot.centerXAnchor.constraint(equalTo: closeButton.centerXAnchor),
             dot.centerYAnchor.constraint(equalTo: centerYAnchor),
+            conflict.centerXAnchor.constraint(equalTo: closeButton.centerXAnchor),
+            conflict.centerYAnchor.constraint(equalTo: centerYAnchor),
             pin.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -9),
             pin.centerYAnchor.constraint(equalTo: centerYAnchor),
         ])
@@ -62,8 +66,9 @@ final class FileTabView: NSView {
     }
 
     func show(_ name: String, isFront: Bool, isInUse: Bool) {
-        label.stringValue = name
-        toolTip = tab.path.relative(to: tab.project.project.path)
+        self.name = name
+        let path = tab.path.relative(to: tab.project.project.path)
+        toolTip = tab.isDeleted ? String(localized: "\(path) was deleted") : path
         self.isFront = isFront
         self.isInUse = isInUse
         pin.isHidden = !tab.isPinned
@@ -87,10 +92,10 @@ final class FileTabView: NSView {
     }
 
     private func showState() {
-        label.textColor = isFront && isInUse ? .labelColor : .secondaryLabelColor
-        label.font = .systemFont(ofSize: 12, weight: isFront ? .medium : .regular)
+        showName()
         closeButton.isHidden = !isHovered
-        dot.isHidden = isHovered || !tab.isUnsaved
+        dot.isHidden = isHovered || !tab.isUnsaved || tab.hasConflict
+        conflict.isHidden = isHovered || !tab.hasConflict
         showCloseButton()
         needsDisplay = true
     }
@@ -262,6 +267,12 @@ final class FileTabView: NSView {
         if tab.isUnsaved {
             label += ", " + String(localized: "unsaved")
         }
+        if tab.hasConflict {
+            label += ", " + String(localized: "changed in two places")
+        }
+        if tab.isDeleted {
+            label += ", " + String(localized: "deleted")
+        }
         setAccessibilityLabel(label)
         setAccessibilityValue(isFront ? 1 : 0)
         setAccessibilityCustomActions([
@@ -279,6 +290,21 @@ final class FileTabView: NSView {
 
     override func accessibilityPerformShowMenu() -> Bool {
         showMenu()
+    }
+}
+
+extension FileTabView {
+    /// With a line through it once the file is gone.
+    fileprivate func showName() {
+        let style = NSMutableParagraphStyle()
+        style.alignment = .center
+        style.lineBreakMode = .byTruncatingMiddle
+        label.attributedStringValue = NSAttributedString(string: name, attributes: [
+            .font: NSFont.systemFont(ofSize: 12, weight: isFront ? .medium : .regular),
+            .foregroundColor: isFront && isInUse ? NSColor.labelColor : .secondaryLabelColor,
+            .strikethroughStyle: tab.isDeleted ? NSUnderlineStyle.single.rawValue : 0,
+            .paragraphStyle: style,
+        ])
     }
 }
 

@@ -21,6 +21,7 @@ ByteRange randomRange(std::mt19937& random, std::string_view text, unsigned long
 
 void testArriving();
 void testLineChanges();
+void testConflicts();
 void testDocuments();
 void testEditing();
 void testEditorConfig();

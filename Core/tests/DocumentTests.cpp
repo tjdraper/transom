@@ -1,4 +1,5 @@
 #include "Checks.h"
+#include "OpenedText.h"
 #include "TransomCore/ArrivingText.h"
 #include "TransomCore/Document.h"
 #include "TransomCore/DocumentView.h"
@@ -150,6 +151,53 @@ void testACursorStaysWithItsText() {
     check(document.view->primarySelection().head == ByteOffset{1}, "the cursor before the change stays");
     document.view->undo();
     check(document.document->string() == "first\ntwo\n3\n", "undone in one step");
+}
+
+void testAReloadKeepsItsPlace() {
+    std::string text;
+    for (int function = 0; function < 40; ++function) {
+        text += "function f" + std::to_string(function) + "() {\n    one();\n    two();\n}\n";
+    }
+    const OpenedText opened(text, "javascript");
+    opened.view->toggleFold({40}, false);
+    opened.view->scrollTo({80}, 0.25);
+    opened.putCursor(opened.document->startOf({101}) + 6);
+    const std::string onTop =
+        opened.textIn({.start = opened.document->startOf({80}), .end = opened.document->endOf({80})});
+
+    opened.document->addArriving({.start = {0}, .end = {0}}, "// Two lines\n// at the top\n");
+    const ByteOffset sameLine = opened.document->startOf({101}) + 9;
+    opened.document->addArriving({.start = sameLine, .end = sameLine}, "1");
+    opened.document->addArriving({.start = opened.document->startOf({140}), .end = opened.document->startOf({144})},
+                                 "");
+    opened.document->applyArriving();
+    opened.layOut();
+
+    const LineIndex top = opened.view->topLine();
+    check(opened.textIn({.start = opened.document->startOf(top), .end = opened.document->endOf(top)}) == onTop &&
+              opened.view->rowInTopLine() == 0.25,
+          "the same text is at the top");
+    check(opened.view->isFolded({42}), "what was folded still is");
+    check(opened.view->primarySelection().head == opened.document->startOf({103}) + 6,
+          "the cursor stays in a line that changed after it");
+    opened.view->undo();
+    check(opened.document->string() == text, "one step takes all of it back");
+    check(!opened.document->canUndo(), "and there's no other");
+}
+
+void testAReloadCanChangeLineEndings() {
+    const Opened document = documentWith("one\r\ntwo\r\n");
+    document.document->readFormat();
+    document.document->addArriving({.start = {3}, .end = {4}}, "");
+    document.document->addArriving({.start = {8}, .end = {9}}, "");
+    document.document->applyArriving();
+    check(document.document->string() == "one\ntwo\n", "every ending changed");
+    check(document.document->lineEnding() == LineEnding::Lf, "and what's typed next has the new one");
+    document.document->replaceFromElsewhere(Rope::fromText("one\r\ntwo\r\n"));
+    check(document.document->lineEnding() == LineEnding::CrLf, "and the old one again");
+    document.document->addArriving({.start = {5}, .end = {5}}, "new\n");
+    document.document->applyArriving();
+    check(document.document->lineEnding() == LineEnding::CrLf, "one line that differs changes nothing");
 }
 
 void testANewTextOfWholeCharacters() {
@@ -480,6 +528,8 @@ void testDocuments() {
     testEditsUndoAndPendingChanges();
     testChangesFromElsewhere();
     testACursorStaysWithItsText();
+    testAReloadKeepsItsPlace();
+    testAReloadCanChangeLineEndings();
     testANewTextOfWholeCharacters();
     testATextThatArrivesInPieces();
     testLineEndings();

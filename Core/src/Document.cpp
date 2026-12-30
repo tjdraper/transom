@@ -20,6 +20,24 @@
 
 namespace transom {
 
+namespace {
+
+// Enough of a text to tell how the rest of it is written.
+constexpr std::int64_t kLinesRead = 5000;
+
+bool contains(const Rope& text, char character) {
+    for (ByteOffset offset{0}; offset < text.endOffset();) {
+        const std::string_view chunk = text.chunk(offset).text;
+        if (chunk.find(character) != std::string_view::npos) {
+            return true;
+        }
+        offset = offset + static_cast<std::int64_t>(chunk.size());
+    }
+    return false;
+}
+
+} // namespace
+
 std::string_view Document::lineBreak(LineEnding ending) {
     return ending == LineEnding::CrLf ? "\r\n" : "\n";
 }
@@ -74,20 +92,27 @@ void Document::takeArrived(const Rope& text, ByteRange range) {
     }
 }
 
-void Document::readFormat() {
-    constexpr std::int64_t kLinesRead = 5000;
-    constexpr std::int64_t kLongestIndent = 256;
+void Document::readLineEnding() {
     std::int64_t windowsEndings = 0;
+    const std::int64_t ended = std::min(text_.lineCount() - 1, kLinesRead);
+    for (std::int64_t index = 0; index < ended; ++index) {
+        const ByteRange line = lineRange({index});
+        if (!line.isEmpty() && characterBefore(text_, line.end).character == '\r') {
+            ++windowsEndings;
+        }
+    }
+    lineEnding_ = windowsEndings * 2 > ended ? LineEnding::CrLf : LineEnding::Lf;
+}
+
+void Document::readFormat() {
+    constexpr std::int64_t kLongestIndent = 256;
+    readLineEnding();
     std::int64_t tabbed = 0;
     std::int64_t previous = 0;
     std::array<std::int64_t, 9> steps{};
     const std::int64_t lines = std::min(text_.lineCount(), kLinesRead);
     for (std::int64_t index = 0; index < lines; ++index) {
         const ByteRange line = lineRange({index});
-        const bool isEnded = index + 1 < text_.lineCount();
-        if (isEnded && !line.isEmpty() && characterBefore(text_, line.end).character == '\r') {
-            ++windowsEndings;
-        }
         const std::string start =
             text_.string({.start = line.start, .end = std::min(line.end, line.start + kLongestIndent)});
         const std::size_t indent = start.find_first_not_of(' ');
@@ -102,7 +127,6 @@ void Document::readFormat() {
             previous = static_cast<std::int64_t>(indent);
         }
     }
-    lineEnding_ = windowsEndings * 2 > std::min(lines, text_.lineCount() - 1) ? LineEnding::CrLf : LineEnding::Lf;
     const auto* const commonest = std::ranges::max_element(steps);
     if (tabbed > *commonest) {
         indentation_ = {.usesTabs = true};
@@ -517,14 +541,22 @@ void Document::applyArriving() {
     }
     Transaction transaction;
     std::int64_t shift = 0;
+    bool changesEndings = false;
     for (const LoggedChange& change : changes) {
         const ByteRange current{.start = change.range.start + shift, .end = change.range.end + shift};
         transaction.changes.push_back(
             {.start = current.start, .removed = text_.slice(current), .inserted = change.text});
         applyChange(current, change.text, nullptr);
         shift += change.text.byteCount() - change.range.length();
+        changesEndings = changesEndings || contains(change.text, '\r') ||
+                         contains(transaction.changes.back().removed, '\r') ||
+                         (lineEnding_ == LineEnding::CrLf && contains(change.text, '\n'));
     }
     settleViews();
+    // Another program can write the whole file with other line endings, and what's typed next has to match.
+    if (changesEndings && text_.lineCount() > 1) {
+        readLineEnding();
+    }
     record(std::move(transaction));
 }
 

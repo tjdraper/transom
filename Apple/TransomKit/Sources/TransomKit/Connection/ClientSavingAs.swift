@@ -41,7 +41,7 @@ extension RunnerClient {
         }
     }
 
-    private func settled(_ link: DocumentLink) async throws -> OpenDocument {
+    func settled(_ link: DocumentLink) async throws -> OpenDocument {
         pump()
         guard let document = document(of: link), session.isReady else {
             throw NotConnected()

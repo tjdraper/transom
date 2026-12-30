@@ -8,7 +8,7 @@ enum CommandActions {
         all[id.split(separator: ".").first.map(String.init) ?? id]
     }
 
-    private static let all = [app, file, edit, selection, view, navigate, code, window]
+    private static let all = [app, file, conflict, edit, selection, view, navigate, code, window]
         .reduce(into: [:]) { $0.merge($1) { first, _ in first } }
 
     private static let app: [String: Selector] = [
@@ -50,6 +50,16 @@ enum CommandActions {
         "lineEndings": #selector(EditorWindowController.convertLineEndings(_:)),
         "encoding": #selector(EditorWindowController.setEncoding(_:)),
         "rereadAs": #selector(EditorWindowController.readAgain(_:)),
+    ]
+
+    private static let conflict: [String: Selector] = [
+        "compareVersions": #selector(EditorWindowController.compareVersions(_:)),
+        "keepMine": #selector(EditorWindowController.keepMine(_:)),
+        "useTheirs": #selector(EditorWindowController.useTheirs(_:)),
+        "chooseMine": #selector(EditorWindowController.chooseMine(_:)),
+        "chooseTheirs": #selector(EditorWindowController.chooseTheirs(_:)),
+        "chooseBoth": #selector(EditorWindowController.chooseBoth(_:)),
+        "finishComparing": #selector(EditorWindowController.finishComparing(_:)),
     ]
 
     private static let edit: [String: Selector] = [

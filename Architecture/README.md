@@ -82,6 +82,14 @@ What's typed passes through these, and what other programs and devices change co
 3. **`LineChanges`** has the lines that differ, and keeps them right as the text is edited. A `CompareJob` compares whole texts on another thread.
 4. **`ChangeMarks`** draws them in the gutter, and `OldLinesPopover` shows what was there.
 
+## Changes from other programs and devices
+
+1. **The runner** merges them, and says which lines conflict. It only ever asks for a choice, and never makes one.
+2. **The core's `applyArriving`** makes the changes as one undo step. Cursors, folds, and the scroll position move with the text.
+3. **`FileChangeBar`** is over the editor while there's something to choose, or when the file was deleted. Its buttons are the commands in `ConflictCommands`.
+4. **`ConflictComparison`,** in the core, has both whole texts, what differs between them, and what each choice makes of it. `ComparisonView` shows that in place of the editor.
+5. **`RunnerClient.settle`** sends what was chosen, and only when the text is still the one it was chosen in. The answer arrives as any change from elsewhere does.
+
 ## Files that aren't text
 
 The runner refuses to open one as a document. `FileReading` then reads its beginning, and the rest only if that's an image or a PDF. `Picture` has what came of it, which `PictureView` or `PDFTabView` shows. `OpeningElsewhere` decides whether another app may open anything else.

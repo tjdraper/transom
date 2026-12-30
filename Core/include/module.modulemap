@@ -3,6 +3,7 @@ module TransomCore {
     header "TransomCore/ArrivingText.h"
     header "TransomCore/Characters.h"
     header "TransomCore/Comparing.h"
+    header "TransomCore/ConflictComparison.h"
     header "TransomCore/Document.h"
     header "TransomCore/DocumentView.h"
     header "TransomCore/EditorConfig.h"

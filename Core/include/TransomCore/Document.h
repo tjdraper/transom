@@ -263,6 +263,7 @@ private:
     [[nodiscard]] bool hasCurrentTree() const;
 
     [[nodiscard]] ByteRange lineRange(LineIndex line) const { return {text_.lineStart(line), text_.lineEnd(line)}; }
+    void readLineEnding();
     void replaceKeepingLines(const Rope& text);
     [[nodiscard]] bool isInString(ByteOffset offset);
 

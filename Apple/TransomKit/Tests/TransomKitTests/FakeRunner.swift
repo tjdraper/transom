@@ -29,11 +29,13 @@ final class FakeRunner: Sendable {
         var refusals = ["refused": ErrorCode.notFound]
         var saves = 0
         var methods: [String] = []
+        var conflicts: [Conflict] = []
 
         var state: JSONValue {
             .object([
                 "path": .string("/a"), "file": .string("present"), "writable": .bool(true),
-                "encoding": encoding, "unsaved": .bool(true), "conflicts": .array([]),
+                "encoding": encoding, "unsaved": .bool(true),
+                "conflicts": (try? JSONValue(encoding: conflicts)) ?? .null,
             ])
         }
     }
@@ -111,6 +113,23 @@ final class FakeRunner: Sendable {
         contents.withLock { $0.refusals["document/saveAs"] = .outOfDate }
     }
 
+    /// Says that some lines of the text conflict, as after a change on disk that made none to it.
+    func add(_ conflicts: [Conflict]) throws {
+        let (connection, params) = contents.withLock { contents in
+            contents.conflicts = conflicts
+            let version = JSONValue.integer(Int64(contents.versions.count))
+            return (contents.connection, JSONValue.object([
+                "documentId": .string("doc_1"), "from": version, "version": version, "changes": .array([]),
+                "by": .object(["kind": .string("file")]), "state": contents.state,
+            ]))
+        }
+        try connection?.give(Envelope(method: "document/changed", params: params))
+    }
+
+    func refuseToSettle() {
+        contents.withLock { $0.refusals["document/resolve"] = .outOfDate }
+    }
+
     func addAtStart(_ added: String) throws {
         try change(.atStart(added))
     }
@@ -156,8 +175,9 @@ final class FakeRunner: Sendable {
             case "document/open", "document/read":
                 let give = request.method == "document/open" ? Self.open : Self.read
                 return Envelope(id: request.id, result: try give(params, contents))
-            case "document/edit":
-                return Envelope(id: request.id, result: try Self.edit(params, in: &contents))
+            case "document/edit", "document/resolve":
+                let change = request.method == "document/edit" ? Self.edit : Self.resolve
+                return Envelope(id: request.id, result: try change(params, &contents))
             case "document/setEncoding":
                 contents.encoding = params.members["encoding"] ?? .null
                 return Envelope(id: request.id, result: .object([
@@ -248,6 +268,21 @@ final class FakeRunner: Sendable {
             ])
         }
         return .object(result)
+    }
+
+    private static func resolve(_ params: JSONValue, in contents: inout Contents) throws -> JSONValue {
+        let resolution = try params.decode(as: ConflictResolution.self)
+        let own = contents.versions.count
+        precondition(Int(resolution.version.rawValue) == own, "it was settled in an old text")
+        contents.conflicts.removeAll { resolution.conflictIDs.contains($0.conflictID) }
+        let text = try Change.apply(resolution.changes, to: contents.versions[own - 1].text)
+        contents.versions.append((text, nil))
+        return .object([
+            "version": .integer(Int64(own)), "state": contents.state,
+            "merged": .object([
+                "version": .integer(Int64(own + 1)), "changes": try JSONValue(encoding: resolution.changes),
+            ]),
+        ])
     }
 
     private static func changes(from before: String, to after: String) throws -> JSONValue {

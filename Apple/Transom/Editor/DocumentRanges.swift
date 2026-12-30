@@ -2,10 +2,19 @@
 import CxxStdlib
 import Foundation
 import TransomCore
+import TransomKit
 
 // Swift doesn't see the `<` that C++ gets from `<=>`.
 nonisolated extension transom.ByteOffset: @retroactive Comparable {
     public static func < (left: Self, right: Self) -> Bool { left.value < right.value }
+}
+
+extension transom.ByteRange {
+    init(start: TransomKit.ByteOffset, end: TransomKit.ByteOffset) {
+        self.init(
+            start: transom.ByteOffset(value: Int64(start.bytes)), end: transom.ByteOffset(value: Int64(end.bytes))
+        )
+    }
 }
 
 extension transom.Document {

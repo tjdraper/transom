@@ -140,6 +140,7 @@ int main(int count, char** values) {
         testComparing();
         testArriving();
         testLineChanges();
+        testConflicts();
         testDocuments();
         testEditing();
         testEditorConfig();

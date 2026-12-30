@@ -35,7 +35,22 @@
       [
         {"id": "save", "title": "Save", "apple": ["cmd+s"]},
         {"id": "saveAs", "title": "Save As…", "apple": ["shift+cmd+s"], "in": ["fileTab"]},
-        {"id": "saveAll", "title": "Save All", "apple": ["alt+cmd+s"]}
+        {"id": "saveAll", "title": "Save All", "apple": ["alt+cmd+s"]},
+        {"submenu": "conflict", "title": "Conflict", "groups": [
+          [
+            {"id": "compareVersions", "title": "Compare Versions"},
+            {"id": "keepMine", "title": "Keep Mine"},
+            {"id": "useTheirs", "title": "Use the File’s"}
+          ],
+          [
+            {"id": "chooseMine", "title": "Choose Mine for This Change"},
+            {"id": "chooseTheirs", "title": "Choose the File’s for This Change"},
+            {"id": "chooseBoth", "title": "Choose Both for This Change"}
+          ],
+          [
+            {"id": "finishComparing", "title": "Finish Comparing"}
+          ]
+        ]}
       ],
       [
         {"id": "closeTab", "title": "Close File Tab", "apple": ["cmd+w"], "in": ["fileTab"]},

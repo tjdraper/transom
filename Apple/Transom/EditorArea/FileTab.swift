@@ -16,6 +16,8 @@ final class FileTab {
     /// For a file that has a preview, while that shows.
     private(set) var preview: SVGPreview?
     private(set) var previewMode: PreviewMode
+    /// While both versions of a file with conflicts show, in place of its editor.
+    var comparison: ComparisonView?
     var isPinned: Bool
 
     // A tab opens its file the first time it's looked at, so a window that comes back with many is quick.
@@ -54,11 +56,14 @@ final class FileTab {
 
     /// What it shows, once there's something to.
     var content: NSView? {
-        preview ?? editor ?? viewer
+        comparison ?? preview ?? editor ?? viewer
     }
 
     /// What takes the keyboard.
     var keyView: NSView? {
+        if let comparison {
+            return comparison
+        }
         if previewMode == .preview, let preview {
             return preview.picture
         }
@@ -67,12 +72,12 @@ final class FileTab {
 
     /// What the zoom commands work on.
     var zoomable: (any ZoomableView)? {
-        preview?.picture ?? viewer
+        comparison == nil ? preview?.picture ?? viewer : nil
     }
 
     /// What the commands about finding work on.
     var finding: (any Finding)? {
-        if previewMode == .preview, preview != nil {
+        if comparison != nil || (previewMode == .preview && preview != nil) {
             return nil
         }
         return editor?.finding ?? (viewer as? PDFTabView)?.finding
@@ -116,6 +121,7 @@ final class FileTab {
         waitingPosition = position
         waitingPath = path
         content?.removeFromSuperview()
+        comparison = nil
         editor = nil
         viewer = nil
         preview = nil
@@ -164,6 +170,7 @@ final class FileTab {
         } else {
             editor?.textChanged()
             preview?.drawIfNeeded()
+            comparison?.update()
         }
         part?.cursorMoved(in: self)
     }
@@ -177,6 +184,7 @@ final class FileTab {
 
     func statusChanged() {
         showPicture()
+        comparison?.update()
         if preview != nil, !canPreview {
             switchPreview(to: .code)
         }
@@ -333,6 +341,7 @@ extension FileTab {
         guard mode != previewMode, mode == .code || canPreview else {
             return
         }
+        stopComparing()
         switchPreview(to: mode)
         part?.tabChanged(self)
         focus()

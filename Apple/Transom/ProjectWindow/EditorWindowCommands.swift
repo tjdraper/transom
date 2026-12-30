@@ -35,7 +35,7 @@ extension EditorWindowController: NSMenuItemValidation {
         }
         item.state = isChosen(action, item.representedObject as? String) ? .on : .off
         let tab = tab(for: item)
-        if let isPossible = canView(item, tab) {
+        if let isPossible = canSettle(item) ?? canView(item, tab) {
             return isPossible
         }
         if Self.needingAReadyFile.contains(action) {
@@ -120,6 +120,10 @@ extension EditorWindowController: NSMenuItemValidation {
         guard let file, canSave() else {
             return
         }
+        guard file.settling == nil else {
+            area.front?.part?.pointOutChange()
+            return
+        }
         Task.immediate { [client = project.runner.client] in
             await client.save([file.prepareToSave()].compactMap(\.self))
         }
@@ -131,18 +135,22 @@ extension EditorWindowController: NSMenuItemValidation {
             return
         }
         let files = project.openFiles
+        let conflicted = project.conflictedPaths
         for file in files {
             file.commitComposing()
         }
         Task.immediate { [client = project.runner.client, id = project.project.id] in
             var prepared: [DocumentToSave] = []
-            for file in files where file.isUnsaved {
+            for file in files where file.isUnsaved && file.settling == nil {
                 await file.prepareToSave().map { prepared.append($0) }
             }
             await client.save(prepared)
             do {
                 let refused = try await client.saveOthers(inProject: id, except: files.compactMap(\.link))
-                if let first = refused.first {
+                // A file that isn't open can turn out to have a conflict only as it's saved.
+                let found = refused.filter { $0.error.code == .hasConflicts }.map(\.path)
+                showConflicted(conflicted + found.filter { !conflicted.contains($0) })
+                if let first = refused.first(where: { $0.error.code != .hasConflicts }) {
                     let title = String(localized: "“\(first.path.lastPathComponent)” couldn’t be saved")
                     FailureAlert.show(title, first.error, on: project.runner, over: window)
                 }

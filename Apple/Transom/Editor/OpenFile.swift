@@ -30,6 +30,9 @@ final class OpenFile {
     /// What it is instead, when it isn't text.
     var picture: Picture?
 
+    /// Whether a choice about its conflicts is on its way to the runner.
+    var isSettling = false
+
     private(set) var link: DocumentLink?
     private let parsing: BackgroundParsing
     private let lastCommit: LastCommit
@@ -115,7 +118,7 @@ final class OpenFile {
         showText()
     }
 
-    private func highlight() {
+    fileprivate func highlight() {
         document.highlight(chosenLanguage ?? transom.Language(ofFileAt: path, document))
     }
 
@@ -147,7 +150,7 @@ final class OpenFile {
         }
     }
 
-    private func applyEditorConfig() {
+    fileprivate func applyEditorConfig() {
         guard isReady else {
             return
         }
@@ -309,7 +312,6 @@ final class OpenFile {
         }
         shownRefusal = status.saveRefusal
     }
-
 }
 
 // MARK: - The last commit
@@ -349,48 +351,46 @@ extension OpenFile {
         for arrival in arrivals {
             switch arrival {
             case let .start(text):
-                for tab in tabs {
-                    tab.keepPosition()
-                }
+                tabs.forEach { $0.keepPosition() }
                 lastCommit.stop()
                 document.showText(text.rope)
                 hasText = true
                 isReady = false
-                for tab in tabs {
-                    tab.showPosition()
-                }
+                tabs.forEach { $0.showPosition() }
             case let .more(text, arrived):
                 document.takeArrived(text.rope, transom.ByteRange(start: arrived.lowerBound, end: arrived.upperBound))
             case .finish:
-                document.readFormat()
-                foundIndentation = document.indentation()
-                highlight()
                 isReady = true
-                applyEditorConfig()
+                readFormat()
                 readLastCommit()
                 let milliseconds = Int((ContinuousClock.now - started) / .milliseconds(1))
                 Self.logger.info("opened a file in \(milliseconds, privacy: .public) ms")
-                for tab in tabs {
-                    tab.restorePosition()
-                }
-            case let .changes(changes):
-                for change in changes {
-                    let range = transom.ByteRange(start: change.start, end: change.end)
-                    document.addArriving(range, std.string(change.text))
-                }
-                document.applyArriving()
+                tabs.forEach { $0.restorePosition() }
+            case let .changes(changes): make(changes)
             case let .replacement(text):
                 document.replaceFromElsewhere(text.rope)
             }
         }
     }
-}
 
-private extension transom.ByteRange {
-    init(start: TransomKit.ByteOffset, end: TransomKit.ByteOffset) {
-        self.init(
-            start: transom.ByteOffset(value: Int64(start.bytes)), end: transom.ByteOffset(value: Int64(end.bytes))
-        )
+    private func make(_ changes: [Change]) {
+        let wasEmpty = document.byteCount() == 0
+        for change in changes {
+            let range = transom.ByteRange(start: change.start, end: change.end)
+            document.addArriving(range, std.string(change.text))
+        }
+        document.applyArriving()
+        if wasEmpty {
+            readFormat()
+        }
+    }
+
+    /// Takes the indentation, line endings, and language from the text, once there's some.
+    private func readFormat() {
+        document.readFormat()
+        foundIndentation = document.indentation()
+        highlight()
+        applyEditorConfig()
     }
 }
 #endif

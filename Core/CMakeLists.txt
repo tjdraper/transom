@@ -17,6 +17,7 @@ add_subdirectory(../RE2 RE2)
 add_library(TransomCore STATIC
     src/ArrivingText.cpp
     src/Characters.cpp
+    src/Comparing/ConflictComparison.cpp
     src/Comparing/LineChanges.cpp
     src/Comparing/LineComparison.cpp
     src/Document.cpp
@@ -56,7 +57,7 @@ target_include_directories(TransomCore PRIVATE src)
 transom_strict(TransomCore)
 
 enable_testing()
-add_executable(CoreTests tests/ArrivingTests.cpp tests/Checks.cpp tests/ComparingTests.cpp tests/CoreTests.cpp tests/DocumentTests.cpp tests/EditingTests.cpp tests/EditorConfigTests.cpp tests/FindingTests.cpp tests/FoldingTests.cpp tests/HighlightingTests.cpp tests/NameQueryTests.cpp tests/Samples/SampleChecks.cpp)
+add_executable(CoreTests tests/ArrivingTests.cpp tests/Checks.cpp tests/ComparingTests.cpp tests/ConflictTests.cpp tests/CoreTests.cpp tests/DocumentTests.cpp tests/EditingTests.cpp tests/EditorConfigTests.cpp tests/FindingTests.cpp tests/FoldingTests.cpp tests/HighlightingTests.cpp tests/NameQueryTests.cpp tests/Samples/SampleChecks.cpp)
 target_include_directories(CoreTests PRIVATE tests/Samples/include)
 target_link_libraries(CoreTests PRIVATE TransomCore TransomGrammars)
 transom_strict(CoreTests)

@@ -75,6 +75,16 @@ final class OpenProject {
         return open.filter(\.isUnsaved).map(\.path) + unsaved.map(\.path).filter { !openPaths.contains($0) }
     }
 
+    /// Its files whose changes conflict, open here or not.
+    var conflictedPaths: [String] {
+        let open = openFiles
+        let openPaths = Set(open.map(\.path))
+        let others = unsaved.filter { $0.conflicts > 0 && !openPaths.contains($0.path) }.map(\.path)
+        return (open.filter { $0.settling != nil }.map(\.path) + others).sorted {
+            $0.localizedStandardCompare($1) == .orderedAscending
+        }
+    }
+
     var hasUnsaved: Bool {
         !unsavedPaths.isEmpty
     }
