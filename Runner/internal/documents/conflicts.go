@@ -1,12 +1,13 @@
 package documents
 
 import (
+	"cmp"
 	"crypto/rand"
 	"slices"
-	"strings"
 
 	"github.com/tjdraper/transom/Runner/internal/merging"
 	"github.com/tjdraper/transom/Runner/internal/protocol"
+	"github.com/tjdraper/transom/Runner/internal/rope"
 )
 
 func newConflict(start, end protocol.ByteOffset, other string, from protocol.Source) conflict {
@@ -15,7 +16,7 @@ func newConflict(start, end protocol.ByteOffset, other string, from protocol.Sou
 
 // moveConflicts takes conflicts along with changes to the document's text, and drops the ones that
 // both sides agree on now.
-func moveConflicts(conflicts []conflict, changes []protocol.Change, text string) []conflict {
+func moveConflicts(conflicts []conflict, changes []protocol.Change, text rope.Rope) []conflict {
 	moved := make([]conflict, 0, len(conflicts))
 	for _, conflict := range conflicts {
 		conflict.Start, conflict.End = moveLines(conflict.Start, conflict.End, changes, text)
@@ -24,13 +25,15 @@ func moveConflicts(conflicts []conflict, changes []protocol.Change, text string)
 	return withoutSettled(moved, text)
 }
 
-func withoutSettled(conflicts []conflict, text string) []conflict {
-	return slices.DeleteFunc(conflicts, func(c conflict) bool { return text[c.Start:c.End] == *c.Other })
+func withoutSettled(conflicts []conflict, text rope.Rope) []conflict {
+	return slices.DeleteFunc(conflicts, func(c conflict) bool {
+		return int64(c.End-c.Start) == int64(len(*c.Other)) && between(text, c.Start, c.End) == *c.Other
+	})
 }
 
 // moveLines finds where whole lines are once changes are made, in the text they make. It takes in all
 // of any line that's partly theirs now.
-func moveLines(start, end protocol.ByteOffset, changes []protocol.Change, text string) (protocol.ByteOffset, protocol.ByteOffset) {
+func moveLines(start, end protocol.ByteOffset, changes []protocol.Change, text rope.Rope) (protocol.ByteOffset, protocol.ByteOffset) {
 	isEmpty := start == end
 	newStart, newEnd := start, end
 	moved := protocol.ByteOffset(0)
@@ -59,28 +62,27 @@ func moveLines(start, end protocol.ByteOffset, changes []protocol.Change, text s
 	return newStart, max(newStart, lineEnd(text, newStart, newEnd))
 }
 
-func lineStart(text string, at protocol.ByteOffset) protocol.ByteOffset {
-	at = max(0, min(at, protocol.ByteOffset(len(text))))
-	return protocol.ByteOffset(strings.LastIndexByte(text[:at], '\n') + 1)
+func between(text rope.Rope, start, end protocol.ByteOffset) string {
+	return text.Slice(int64(start), int64(end)).String()
+}
+
+func lineStart(text rope.Rope, at protocol.ByteOffset) protocol.ByteOffset {
+	return protocol.ByteOffset(text.LineStart(text.Line(max(0, int64(at)))))
 }
 
 // lineEnd is the first end of a line at or after at.
-func lineEnd(text string, start, at protocol.ByteOffset) protocol.ByteOffset {
-	at = max(start, min(at, protocol.ByteOffset(len(text))))
-	if at == start || text[at-1] == '\n' {
+func lineEnd(text rope.Rope, start, at protocol.ByteOffset) protocol.ByteOffset {
+	at = max(start, min(at, protocol.ByteOffset(text.Size())))
+	if at == start || lineStart(text, at) == at {
 		return at
 	}
-	next := strings.IndexByte(text[at:], '\n')
-	if next < 0 {
-		return protocol.ByteOffset(len(text))
-	}
-	return at + protocol.ByteOffset(next) + 1
+	return protocol.ByteOffset(text.LineStart(text.Line(int64(at)) + 1))
 }
 
 // conflictWith makes a conflict with the lines from start to end of the text before, which are still
 // kept as the file's when that's what they are.
-func (i *image) conflictWith(at merging.Conflict, before string, who string) conflict {
-	other := before[at.TheirStart:at.TheirEnd]
+func (i *image) conflictWith(at merging.Conflict, before rope.Rope, who string) conflict {
+	other := between(before, at.TheirStart, at.TheirEnd)
 	if i.HasBase && !i.IsMissing {
 		if start, end, ok := merging.Unchanged(i.Base, before, at.TheirStart, at.TheirEnd); ok {
 			made := newConflict(at.Start, at.End, other, protocol.Source{Kind: "file"})
@@ -124,7 +126,7 @@ func (i *image) whoChanged(start, end protocol.ByteOffset, since protocol.Versio
 }
 
 // takeFile merges the file's new text into the document, and gives the changes that made to it.
-func (d *draft) takeFile(text string) (changes []protocol.Change, err error) {
+func (d *draft) takeFile(text rope.Rope) (changes []protocol.Change, err error) {
 	var merged merging.Merged
 	var known []merging.Known
 	var knownAt []int
@@ -155,7 +157,7 @@ func (d *draft) takeFile(text string) (changes []protocol.Change, err error) {
 		}
 	}
 	for _, at := range merged.Conflicts {
-		made := newConflict(at.Start, at.End, text[at.TheirStart:at.TheirEnd], protocol.Source{Kind: "file"})
+		made := newConflict(at.Start, at.End, between(text, at.TheirStart, at.TheirEnd), protocol.Source{Kind: "file"})
 		made.FileStart, made.FileEnd = at.TheirStart, at.TheirEnd
 		conflicts = append(conflicts, made)
 	}
@@ -171,6 +173,6 @@ func (d *draft) takeFile(text string) (changes []protocol.Change, err error) {
 }
 
 func inOrder(conflicts []conflict) []conflict {
-	slices.SortStableFunc(conflicts, func(a, b conflict) int { return int(a.Start - b.Start) })
+	slices.SortStableFunc(conflicts, func(a, b conflict) int { return cmp.Compare(a.Start, b.Start) })
 	return conflicts
 }

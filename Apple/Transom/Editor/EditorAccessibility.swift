@@ -18,7 +18,11 @@ extension EditorCanvas {
 
     override func accessibilityNumberOfCharacters() -> Int { Int(document.utf16Count()) }
     override func accessibilitySelectedTextRange() -> NSRange { selectedRange() }
-    override func accessibilitySelectedText() -> String? { document.string(in: selectedRange()) }
+    override func accessibilitySelectedText() -> String? {
+        var selected = selectedRange()
+        selected.length = min(selected.length, Self.longestValue)
+        return document.string(in: selected)
+    }
 
     override func setAccessibilitySelectedTextRange(_ range: NSRange) {
         let bytes = document.byteRange(range)

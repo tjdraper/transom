@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/tjdraper/transom/Runner/internal/rope"
 )
 
 // These are access lists as the kernel has them: a version, then a tag, permissions, and an ID each.
@@ -32,7 +34,7 @@ func TestReplacingKeepsAnAccessListAndTakesNoneFromTheFolder(t *testing.T) {
 		}
 
 		// Act
-		_, _, err := Replace(path, []byte("new\n"), identityAt(t, path), unclaimed)
+		_, _, err := Replace(path, rope.New("new\n"), identityAt(t, path), unclaimed)
 
 		// Assert
 		must(t, err)

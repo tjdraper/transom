@@ -67,15 +67,9 @@ void DocumentView::settleSelections() {
     if (!std::exchange(isUnsettled_, false)) {
         return;
     }
-    const auto wholeCharacter = [&](ByteOffset offset) {
-        while (offset > ByteOffset{0} && document_->isInsideCharacter(offset)) {
-            offset = offset - 1;
-        }
-        return offset;
-    };
     for (Selection& selection : selections_) {
-        selection.anchor = wholeCharacter(selection.anchor);
-        selection.head = wholeCharacter(selection.head);
+        selection.anchor = rope().boundary(selection.anchor);
+        selection.head = rope().boundary(selection.head);
     }
     normalizeSelections();
 }
@@ -153,7 +147,7 @@ void DocumentView::keepOnlyPrimary() {
 }
 
 void DocumentView::selectWord(ByteOffset offset) {
-    const ByteRange line = lineRange(rope().line(offset));
+    const ByteRange line = document_->lineRange(rope().line(offset));
     if (line.isEmpty()) {
         setSelection(offset, offset);
         return;
@@ -199,7 +193,7 @@ ByteOffset DocumentView::moved(const Selection& selection, Motion motion) {
         return nextWordBoundary(rope(), head);
     case Motion::RowStart: {
         const ByteOffset rowStart = offsetAt(position(head).row, 0);
-        const ByteRange line = lineRange(rope().line(head));
+        const ByteRange line = document_->lineRange(rope().line(head));
         if (rowStart != line.start) {
             return rowStart;
         }

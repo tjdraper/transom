@@ -15,10 +15,8 @@ LineTable::LineTable() {
 
 void LineTable::Block::summarize() {
     rows = 0;
-    longest = 0;
     for (const LineInfo& line : lines) {
         rows += line.rows;
-        longest = std::max(longest, line.length);
     }
 }
 
@@ -70,15 +68,9 @@ void LineTable::update(LineIndex line, const LineInfo& info) {
     const std::size_t index = blockHolding(line);
     Block& block = blocks_[index];
     LineInfo& existing = block.lines[static_cast<std::size_t>(line.value - totals_[index].lines)];
-    const std::int64_t rowChange = std::int64_t{info.rows} - existing.rows;
-    const bool mayShrink = existing.length == block.longest && info.length < existing.length;
+    const std::int64_t rowChange = info.rows - existing.rows;
     existing = info;
-    if (mayShrink) {
-        block.summarize();
-    } else {
-        block.rows += rowChange;
-        block.longest = std::max(block.longest, info.length);
-    }
+    block.rows += rowChange;
     if (rowChange != 0) {
         invalidateTotals(index);
     }
@@ -139,14 +131,6 @@ std::int64_t LineTable::rowCount() const {
     return totals_.back().rows;
 }
 
-std::int64_t LineTable::longestLine() const {
-    std::uint32_t longest = 0;
-    for (const Block& block : blocks_) {
-        longest = std::max(longest, block.longest);
-    }
-    return longest;
-}
-
 std::int64_t LineTable::firstRow(LineIndex line) const {
     const std::size_t index = blockHolding(line);
     std::int64_t row = totals_[index].rows;
@@ -167,7 +151,7 @@ LineTable::Location LineTable::locate(std::int64_t row) const {
     std::int64_t remaining = row - totals_[index].rows;
     std::int64_t line = totals_[index].lines;
     for (const LineInfo& info : blocks_[index].lines) {
-        if (std::cmp_less(remaining, info.rows)) {
+        if (remaining < info.rows) {
             return {.line = {line}, .rowInLine = remaining};
         }
         remaining -= info.rows;

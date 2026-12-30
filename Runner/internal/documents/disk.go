@@ -14,14 +14,12 @@ import (
 	"github.com/tjdraper/transom/Runner/internal/access"
 	"github.com/tjdraper/transom/Runner/internal/files"
 	"github.com/tjdraper/transom/Runner/internal/protocol"
+	"github.com/tjdraper/transom/Runner/internal/rope"
 	"github.com/tjdraper/transom/Runner/internal/saving"
 	"github.com/tjdraper/transom/Runner/internal/textencoding"
 )
 
 const (
-	// LargestFile is the most the runner holds of one file.
-	LargestFile = 256 << 20
-
 	// A file is read once nothing has written to it for quiet, or for quietIfEmpty when it has just been
 	// emptied, since many programs empty a file before writing it. settlesWithin is for one that never
 	// stops being written.
@@ -37,7 +35,7 @@ type reading struct {
 	// isSame is whether it's as it was the last time, so its text wasn't read.
 	isSame     bool
 	isWritable bool
-	text       string
+	text       rope.Rope
 	encoding   string
 	identity   saving.Identity
 	revision   string
@@ -47,12 +45,12 @@ type reading struct {
 
 // read finds a document's file, wherever it is now. It mustn't use the document itself, since it can
 // go on after its caller has given up.
-func (s *Store) read(ctx context.Context, last details) (reading, *protocol.Error) {
+func (s *Store) read(ctx context.Context, last details, limit sizeLimit) (reading, *protocol.Error) {
 	return access.Read(ctx, s.access, last.Path, func() (reading, error) {
 		if last.HasText && last.Revision != "" {
 			settle(last.Path, last)
 		}
-		return readNow(last)
+		return readNow(last, limit)
 	})
 }
 
@@ -86,7 +84,7 @@ func settle(path string, last details) {
 	}
 }
 
-func readNow(last details) (reading, error) {
+func readNow(last details, limit sizeLimit) (reading, error) {
 	found := reading{path: last.Path}
 	info, err := os.Lstat(last.Path)
 	if err == nil && info.Mode()&fs.ModeSymlink != 0 {
@@ -121,7 +119,7 @@ func readNow(last details) (reading, error) {
 		found.isSame = true
 		return found, nil
 	}
-	data, info, err := readWhole(found.path)
+	data, info, err := readWhole(found.path, limit)
 	if err != nil {
 		return found, err
 	}
@@ -141,18 +139,21 @@ func readNow(last details) (reading, error) {
 	return found, nil
 }
 
+// sizeLimit refuses a file that's too large to read.
+type sizeLimit func(size int64) *protocol.Error
+
 // readWhole reads all of a file, as it was at one moment.
-func readWhole(path string) ([]byte, fs.FileInfo, error) {
+func readWhole(path string, limit sizeLimit) (rope.Rope, fs.FileInfo, error) {
 	const tries = 5
 	for try := 1; ; try++ {
 		file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0) //nolint:gosec // G304: a client can read any file its user can.
 		if err != nil {
-			return nil, nil, err //nolint:wrapcheck // Refusal reads it.
+			return rope.Rope{}, nil, err //nolint:wrapcheck // Refusal reads it.
 		}
-		data, before, after, err := readOpened(file)
+		data, before, after, err := readOpened(file, limit)
 		_ = file.Close()
 		if err != nil {
-			return nil, nil, err
+			return rope.Rope{}, nil, err
 		}
 		if files.RevisionOf(before) == files.RevisionOf(after) || try == tries {
 			// The older one, so a change meanwhile still looks like one.
@@ -161,29 +162,36 @@ func readWhole(path string) ([]byte, fs.FileInfo, error) {
 	}
 }
 
-func readOpened(file *os.File) (data []byte, before, after fs.FileInfo, err error) {
+func readOpened(file *os.File, limit sizeLimit) (data rope.Rope, before, after fs.FileInfo, err error) {
 	if before, err = file.Stat(); err != nil {
-		return nil, nil, nil, err //nolint:wrapcheck // The same.
+		return rope.Rope{}, nil, nil, err //nolint:wrapcheck // The same.
 	}
-	if before.Size() > LargestFile {
-		return nil, nil, nil, protocol.Unreadable("tooLarge", "The file is too large to open.")
+	if limit != nil {
+		if refusal := limit(before.Size()); refusal != nil {
+			return rope.Rope{}, nil, nil, refusal
+		}
 	}
-	data = make([]byte, 0, before.Size()+1)
-	for len(data) <= LargestFile {
-		if len(data) == cap(data) {
-			data = append(data, 0)[:len(data)]
-		}
-		count, err := file.Read(data[len(data):cap(data)])
-		data = data[:len(data)+count]
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		if err != nil {
-			return nil, nil, nil, err //nolint:wrapcheck // The same.
-		}
+	if data, err = readAll(file); err != nil {
+		return rope.Rope{}, nil, nil, err
 	}
 	after, err = file.Stat()
 	return data, before, after, err //nolint:wrapcheck // The same.
+}
+
+func readAll(from io.Reader) (rope.Rope, error) {
+	const atOnce = 1 << 20
+	var data rope.Builder
+	buffer := make([]byte, atOnce)
+	for {
+		count, err := io.ReadFull(from, buffer)
+		data.Add(string(buffer[:count]))
+		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+			return data.Rope(), nil
+		}
+		if err != nil {
+			return rope.Rope{}, err //nolint:wrapcheck // The same.
+		}
+	}
 }
 
 // isBackup is for a program that renames the file and writes a new one with its name. The new one is
@@ -200,10 +208,30 @@ func isBackup(moved, path string) bool {
 // refresh brings a document up to date with its file. It's refused when the file can't be read, and
 // the document is then as it was. It needs the document's lock.
 func (s *Store) refresh(ctx context.Context, d *document) *protocol.Error {
+	return s.refreshWithin(ctx, d, s.limit(d, false, 0))
+}
+
+// limit refuses a file that's more than this computer can hold, or than a client's own limit, if it has
+// one.
+func (s *Store) limit(d *document, isLocal bool, largest int64) sizeLimit {
+	most := s.mostFor(d, isLocal)
+	return func(size int64) *protocol.Error {
+		switch {
+		case size > most:
+			return protocol.TooLarge(size, most)
+		case largest > 0 && size > largest:
+			return protocol.OverLargest(size)
+		default:
+			return nil
+		}
+	}
+}
+
+func (s *Store) refreshWithin(ctx context.Context, d *document, limit sizeLimit) *protocol.Error {
 	if refusal := s.finishWriting(ctx, d); refusal != nil {
 		return refusal
 	}
-	found, refusal := s.read(ctx, d.image.details)
+	found, refusal := s.read(ctx, d.image.details, limit)
 	if refusal != nil {
 		return refusal
 	}
@@ -222,26 +250,28 @@ func (s *Store) refresh(ctx context.Context, d *document) *protocol.Error {
 	switch {
 	case found.isMissing:
 		// A version that had a text can't come to mean that there's none, once the text is let go of.
-		meansNoText := before.Version > 0 && before.Hash == ""
+		meansNoText := before.Version > 0 && before.Hash == "" && !before.HasUnknownHash
 		if before.IsMissing && (before.HasText || meansNoText) {
 			return nil
 		}
 		next.IsMissing = true
 		if !before.HasText {
 			next.Version = before.Highest + 1
-			next.Highest, next.Hash, next.isWhole = next.Version, "", true
+			next.Highest, next.Hash, next.HasUnknownHash, next.isWhole = next.Version, "", false, true
 			if next.FileEncoding == "" {
 				next.Encoding, next.FileEncoding = textencoding.UTF8, textencoding.UTF8
 			}
 		}
 	case !before.HasText:
-		next.start(found)
-		changes = []protocol.Change{{Start: 0, End: 0, Text: found.text}}
+		next.start(found, s.small)
+		if len(d.followers) > 0 {
+			changes = []protocol.Change{{Start: 0, End: 0, Text: found.text.String()}}
+		}
 	default:
 		if next.Encoding == next.FileEncoding || !next.HasBase {
 			next.Encoding = found.encoding
 		}
-		if !next.HasBase || found.text != next.Base {
+		if !next.HasBase || !rope.Equal(found.text, next.Base) {
 			var err error
 			if changes, err = next.takeFile(found.text); err != nil {
 				s.log.Error("a file's change couldn't be merged", "error", err)
@@ -260,6 +290,9 @@ func (s *Store) refresh(ctx context.Context, d *document) *protocol.Error {
 		}
 		return refusal
 	}
+	if !d.image.isSmall(s.small) && !before.HasText {
+		s.changedSize(false)
+	}
 	if isTold(&before, &d.image) {
 		if changes == nil || before.Version == d.image.Version {
 			changes = []protocol.Change{}
@@ -270,15 +303,21 @@ func (s *Store) refresh(ctx context.Context, d *document) *protocol.Error {
 }
 
 // start is for a document whose text nobody had.
-func (d *draft) start(found reading) {
-	hash := hashOf(found.text)
-	if d.Version == 0 || d.Hash != hash {
+func (d *draft) start(found reading, small int64) {
+	// Reading all of a large one again is worth it only to find that a client's text is still right.
+	hash := ""
+	if d.Hash != "" || found.text.Size() <= small {
+		hash = hashOf(found.text)
+	}
+	// The same file as it was, read the same way, has the same text.
+	isSame := d.HasUnknownHash && d.Revision != "" && d.Revision == found.revision && d.FileEncoding == found.encoding
+	if d.Version == 0 || (!isSame && (d.HasUnknownHash || d.Hash != hash)) {
 		d.Version = d.Highest + 1
 		d.Highest = d.Version
 		d.ChangedAt = time.Now().UTC()
 	}
 	d.texts = texts{Text: found.text, Base: found.text}
-	d.HasText, d.HasBase, d.IsMissing, d.Hash, d.isWhole = true, true, false, hash, true
+	d.HasText, d.HasBase, d.IsMissing, d.Hash, d.HasUnknownHash, d.isWhole = true, true, false, hash, hash == "", true
 	d.Encoding, d.FileEncoding = found.encoding, found.encoding
 }
 

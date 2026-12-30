@@ -112,8 +112,8 @@ extension EditorWindowController: NSMenuItemValidation {
         guard let file, canSave() else {
             return
         }
-        if let prepared = file.prepareToSave() {
-            Task { [client = project.runner.client] in await client.save([prepared]) }
+        Task.immediate { [client = project.runner.client] in
+            await client.save([file.prepareToSave()].compactMap(\.self))
         }
     }
 
@@ -126,12 +126,14 @@ extension EditorWindowController: NSMenuItemValidation {
         for file in files {
             file.commitComposing()
         }
-        let prepared = files.filter(\.isUnsaved).compactMap { $0.prepareToSave() }
-        let open = files.compactMap(\.link)
-        Task { [client = project.runner.client, id = project.project.id] in
+        Task.immediate { [client = project.runner.client, id = project.project.id] in
+            var prepared: [DocumentToSave] = []
+            for file in files where file.isUnsaved {
+                await file.prepareToSave().map { prepared.append($0) }
+            }
             await client.save(prepared)
             do {
-                let refused = try await client.saveOthers(inProject: id, except: open)
+                let refused = try await client.saveOthers(inProject: id, except: files.compactMap(\.link))
                 if let first = refused.first {
                     let title = String(localized: "“\(first.path.lastPathComponent)” couldn’t be saved")
                     FailureAlert.show(title, first.error, over: window)

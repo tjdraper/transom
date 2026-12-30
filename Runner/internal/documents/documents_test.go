@@ -19,6 +19,7 @@ import (
 	"github.com/tjdraper/transom/Runner/internal/files"
 	"github.com/tjdraper/transom/Runner/internal/journal"
 	"github.com/tjdraper/transom/Runner/internal/protocol"
+	"github.com/tjdraper/transom/Runner/internal/rope"
 	"github.com/tjdraper/transom/Runner/internal/saving"
 	"github.com/tjdraper/transom/Runner/internal/watching"
 )
@@ -36,13 +37,21 @@ type desk struct {
 	data   string
 	folder string
 	store  *Store
+	// small is how large a small document is, or 0 for the usual.
+	small int64
 }
 
 func newDesk(t *testing.T) *desk {
 	t.Helper()
+	return newDeskOf(t, 0)
+}
+
+// newDeskOf is for keeping short texts as large ones are.
+func newDeskOf(t *testing.T, small int64) *desk {
+	t.Helper()
 	folder, err := filepath.EvalSymlinks(t.TempDir())
 	must(t, err)
-	d := &desk{t: t, data: t.TempDir(), folder: folder}
+	d := &desk{t: t, data: t.TempDir(), folder: folder, small: small}
 	d.store = d.load(d.data)
 	return d
 }
@@ -50,7 +59,7 @@ func newDesk(t *testing.T) *desk {
 func (d *desk) load(data string) *Store {
 	d.t.Helper()
 	store, err := Load(Options{
-		DataFolder: data, Access: access.New("/home/sam"), Watcher: watching.New(), Log: slog.New(slog.DiscardHandler), Name: "Desk",
+		DataFolder: data, Access: access.New("/home/sam"), Watcher: watching.New(), Log: slog.New(slog.DiscardHandler), Name: "Desk", SmallAtMost: d.small,
 	})
 	must(d.t, err)
 	d.t.Cleanup(func() { _ = store.Close() })
@@ -61,9 +70,11 @@ func (d *desk) load(data string) *Store {
 func (d *desk) killed() *Store {
 	d.t.Helper()
 	data := d.t.TempDir()
-	body, err := os.ReadFile(filepath.Join(d.data, "documents.journal"))
+	// The disk is as it is at one moment.
+	d.store.keeping.Lock()
+	err := os.CopyFS(data, os.DirFS(d.data))
+	d.store.keeping.Unlock()
 	must(d.t, err)
-	must(d.t, os.WriteFile(filepath.Join(data, "documents.journal"), body, 0o600)) //nolint:gosec // G703: the test's own file.
 	return d.load(data)
 }
 
@@ -74,14 +85,17 @@ func (d *desk) journaled(id string) image {
 	must(d.t, err)
 	path := filepath.Join(d.t.TempDir(), "documents.journal")
 	must(d.t, os.WriteFile(path, body, 0o600)) //nolint:gosec // G703: the same.
-	replayed := &Store{byID: map[string]*document{}}
-	opened, isDamaged, err := journal.Open(path, replayed.take)
+	replayed := &Store{folder: d.data}
+	histories := map[string]history{}
+	opened, isDamaged, err := journal.Open(path, func(body []byte) error { return replayed.take(histories, body) })
 	must(d.t, err)
 	must(d.t, opened.Close())
 	if isDamaged {
 		d.t.Fatal("the journal is damaged")
 	}
-	return replayed.byID[id].image
+	image, err := replayed.restored(histories[id])
+	must(d.t, err)
+	return image
 }
 
 func (d *desk) path(name string) string {
@@ -114,7 +128,7 @@ type device struct {
 func newDevice(t *testing.T, store *Store, name string) *device {
 	t.Helper()
 	d := &device{t: t, told: make(chan protocol.DocumentChanged, 1000)}
-	d.Client = store.NewClient(name, func(_ string, params any) {
+	d.Client = store.NewClient(name, false, func(_ string, params any) {
 		if changed, ok := params.(protocol.DocumentChanged); ok {
 			d.told <- changed
 		}
@@ -243,9 +257,17 @@ func TestAnEditSentAgainIsMadeOnceEvenByAnotherRunner(t *testing.T) {
 
 // Every image has to be the same once it's read back, whatever happened to it.
 func TestTheJournalSaysWhatMemoryDoes(t *testing.T) {
-	t.Parallel()
+	for name, small := range map[string]int64{"kept whole": 0, "kept as parts": 1} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			theJournalSaysWhatMemoryDoes(t, newDeskOf(t, small))
+		})
+	}
+}
+
+func theJournalSaysWhatMemoryDoes(t *testing.T, desk *desk) {
+	t.Helper()
 	random := rand.New(rand.NewPCG(1, 2)) //nolint:gosec // G404: only made-up edits come from it.
-	desk := newDesk(t)
 	path := desk.write("notes.txt", "one\ntwo\nthree\nfour\n")
 	mac, ipad := newDevice(t, desk.store, "Mac"), newDevice(t, desk.store, "iPad")
 	id := mac.open(path).DocumentID
@@ -267,7 +289,9 @@ func TestTheJournalSaysWhatMemoryDoes(t *testing.T) {
 				change = protocol.Change{Start: 0, End: 1, Text: "z"}
 			}
 			by := []*device{mac, ipad}[random.IntN(2)]
-			known[by.edit(id, version, change).Version], _ = protocol.Apply(text, []protocol.Change{change})
+			after, err := protocol.Apply(rope.New(text), []protocol.Change{change})
+			must(t, err)
+			known[by.edit(id, version, change).Version] = after.String()
 		case action == 8:
 			_ = mac.save(id, current)
 		case action == 9:
@@ -290,15 +314,15 @@ func TestTheJournalSaysWhatMemoryDoes(t *testing.T) {
 		if image.hasSomethingToLose() && !isSame(t, kept, image) {
 			t.Fatalf("after %d steps, the journal has\n%+v\nand memory\n%+v", i, kept, image)
 		}
-		known[image.Version] = image.Text
+		known[image.Version] = image.Text.String()
 		for version, text := range known {
-			if got, ok := image.at(version); ok && got != text {
-				t.Fatalf("version %d was %q, and is %q", version, text, got)
+			if got, ok := image.at(version); ok && got.String() != text {
+				t.Fatalf("version %d was %q, and is %q", version, text, got.String())
 			}
 		}
 		for _, conflict := range image.Conflicts {
-			if conflict.isFromFile() && image.Base[conflict.FileStart:conflict.FileEnd] != *conflict.Other {
-				t.Fatalf("a conflict has %q, and the file %q", *conflict.Other, image.Base[conflict.FileStart:conflict.FileEnd])
+			if conflict.isFromFile() && between(image.Base, conflict.FileStart, conflict.FileEnd) != *conflict.Other {
+				t.Fatalf("a conflict has %q, and the file %q", *conflict.Other, between(image.Base, conflict.FileStart, conflict.FileEnd))
 			}
 		}
 	}
@@ -309,9 +333,12 @@ func isSame(t *testing.T, one, other image) bool {
 	var bodies [2]string
 	for i, image := range []image{one, other} {
 		body, err := json.Marshal(struct {
-			Details details
-			Texts   texts
-		}{image.details, image.texts})
+			Details    details
+			Text, Base string
+			Writing    *writing
+			Past       []past
+			Edits      []madeEdit
+		}{image.details, image.Text.String(), image.Base.String(), image.Writing, image.Past, image.Edits})
 		must(t, err)
 		bodies[i] = string(body)
 	}
@@ -618,7 +645,7 @@ func TestManyFilesThatWereNotAllSavedAreByTheNextRunner(t *testing.T) {
 		next := document.image.draft()
 		changes := []protocol.Change{{Start: 0, End: 5, Text: "sum"}}
 		must(t, next.advance(2, changes, protocol.Source{Kind: "command"}))
-		g.Files = append(g.Files, groupFile{DocumentID: next.ID, Path: next.Path, Version: 2, Undo: inverse("total\n", changes)})
+		g.Files = append(g.Files, groupFile{DocumentID: next.ID, Path: next.Path, Version: 2, Undo: inverse(rope.New("total\n"), changes)})
 		steps = append(steps, step{document: document, draft: next})
 	}
 	must(t, desk.store.commit(steps, nil, g))
@@ -749,7 +776,7 @@ func TestADeletedFilesOldVersionNeverMeansNoText(t *testing.T) {
 			// Act
 			again := accepted(t, func(a Answer[protocol.OpenDocumentResult]) {
 				back.Open(t.Context(), protocol.OpenDocument{
-					Path: path, Have: &protocol.Have{DocumentID: opened.DocumentID, Version: opened.Version, Hash: hashOf(*opened.Text.Text)},
+					Path: path, Have: &protocol.Have{DocumentID: opened.DocumentID, Version: opened.Version, Hash: hashOf(rope.New(*opened.Text.Text))},
 				}, a)
 			})
 			given := accepted(t, func(a Answer[protocol.UploadDocumentResult]) {
@@ -779,7 +806,7 @@ func TestARunnerWithAnOlderCopyGivesTheDocumentANewID(t *testing.T) {
 	older := desk.killed()
 
 	// Act
-	ahead := protocol.OpenDocument{Path: path, Have: &protocol.Have{DocumentID: id, Version: 9, Hash: hashOf("one!?\n")}}
+	ahead := protocol.OpenDocument{Path: path, Have: &protocol.Have{DocumentID: id, Version: 9, Hash: hashOf(rope.New("one!?\n"))}}
 	opened := accepted(t, func(a Answer[protocol.OpenDocumentResult]) { newDevice(t, older, "Mac").Open(t.Context(), ahead, a) })
 
 	// Assert
@@ -802,8 +829,9 @@ func TestALargeTextArrivesInPieces(t *testing.T) {
 
 	// Act
 	for len(got) < len(text) {
+		at := protocol.ByteOffset(len(got))
 		piece, refusal := mac.Read(protocol.ReadDocument{
-			DocumentID: opened.DocumentID, Version: opened.Version, Offset: protocol.ByteOffset(len(got)), Length: 300_001,
+			DocumentID: opened.DocumentID, Version: opened.Version, Offset: &at, Length: 300_001,
 		})
 		if refusal != nil || piece.Line != int64(strings.Count(got, "\n")) {
 			t.Fatalf("got the line %d, %v", piece.Line, refusal)
@@ -815,9 +843,12 @@ func TestALargeTextArrivesInPieces(t *testing.T) {
 	if got != text || len(*opened.Text.Text) > firstPiece || opened.Size != int64(len(text)) {
 		t.Errorf("got %d of %d bytes", len(got), len(text))
 	}
-	if _, refusal := mac.Read(protocol.ReadDocument{DocumentID: opened.DocumentID, Version: 1, Offset: 1, Length: 9}); refusal == nil || refusal.Code != protocol.CodeInvalidParams {
-		t.Errorf("a piece from inside a letter got %v", refusal)
+	inside := protocol.ByteOffset(1)
+	piece, refusal := mac.Read(protocol.ReadDocument{DocumentID: opened.DocumentID, Version: 1, Offset: &inside, Length: 9})
+	if refusal != nil || piece.Offset != 0 || piece.Text != "\u20ac2345678" {
+		t.Errorf("from inside a character, it got %q at %d, %v", piece.Text, piece.Offset, refusal)
 	}
+
 }
 
 func TestAnEditThatCannotBeKeptIsRefused(t *testing.T) {

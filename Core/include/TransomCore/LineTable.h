@@ -10,13 +10,14 @@
 namespace transom {
 
 struct LineInfo {
-    std::uint32_t length = 0;
+    std::int64_t length = 0;
     // An estimate until `isExact`, so a long log can be wrapped without reading all of it.
-    std::uint32_t rows = 1;
+    std::int64_t rows = 1;
     bool isExact = false;
 };
 
-// The visual rows each line takes up, for turning a scroll position into a line and back.
+// The visual rows each line takes up when lines are wrapped, for turning a scroll position into a line and
+// back.
 class LineTable {
 public:
     struct Location {
@@ -33,7 +34,6 @@ public:
     [[nodiscard]] LineInfo at(LineIndex line) const;
     [[nodiscard]] std::int64_t lineCount() const;
     [[nodiscard]] std::int64_t rowCount() const;
-    [[nodiscard]] std::int64_t longestLine() const;
     [[nodiscard]] std::int64_t firstRow(LineIndex line) const;
     [[nodiscard]] Location locate(std::int64_t row) const;
 
@@ -41,7 +41,6 @@ private:
     struct Block {
         std::vector<LineInfo> lines;
         std::int64_t rows = 0;
-        std::uint32_t longest = 0;
         void summarize();
     };
     struct Totals {

@@ -42,17 +42,17 @@ void RunnerSession::cancel(qint64 id) {
     asked_.push_back({.method = QStringLiteral("cancel"), .params = QJsonObject{{QStringLiteral("id"), id}}});
 }
 
-std::shared_ptr<OpenDocument> RunnerSession::open(const QString& path) {
+std::shared_ptr<OpenDocument> RunnerSession::open(const QString& path, qint64 largest) {
     for (const auto& document : documents_) {
         if (document->path() == path && !document->isLeaving()) {
             document->keepOpen();
             if (document->isStopped()) {
-                document->disconnected();
+                document->openAgain(largest);
             }
             return document;
         }
     }
-    documents_.push_back(std::make_shared<OpenDocument>(path, options_.newId));
+    documents_.push_back(std::make_shared<OpenDocument>(path, options_.newId, largest));
     return documents_.back();
 }
 

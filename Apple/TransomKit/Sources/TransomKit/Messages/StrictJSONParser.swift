@@ -15,9 +15,7 @@ struct StrictJSONParser {
     private var depth = 0
 
     static func parse(_ data: Data) throws -> JSONValue {
-        guard String(validating: data, as: UTF8.self) != nil else {
-            throw MalformedMessage()
-        }
+        // Only strings can have more than ASCII, and each is checked as it's read.
         var parser = StrictJSONParser(bytes: Array(data))
         let value = try parser.value()
         parser.skipSpace()
@@ -139,31 +137,41 @@ struct StrictJSONParser {
         position += 1
         var text: [UInt8] = []
         while true {
-            let byte = try take()
-            switch byte {
-            case UInt8(ascii: "\""):
-                return try Self.text(text)
-            case UInt8(ascii: "\\"):
-                try text.append(contentsOf: escaped())
-            case ..<0x20:
-                throw MalformedMessage()
-            default:
-                text.append(byte)
+            // Most of a string is copied as it is, many bytes at once, since a large file comes as long ones.
+            let end = endOfPlainText()
+            text.append(contentsOf: bytes[position ..< end])
+            position = end
+            switch try take() {
+            case UInt8(ascii: "\""): return try Self.text(text)
+            case UInt8(ascii: "\\"): try takeEscaped(into: &text)
+            default: throw MalformedMessage()
             }
         }
     }
 
-    private mutating func escaped() throws -> [UInt8] {
+    /// Where the next byte is that ends a string, starts an escape, or can't be in one.
+    private func endOfPlainText() -> Int {
+        bytes.withUnsafeBufferPointer { bytes in
+            var end = position
+            while end < bytes.count, bytes[end] >= 0x20, bytes[end] != UInt8(ascii: "\""),
+                  bytes[end] != UInt8(ascii: "\\") {
+                end += 1
+            }
+            return end
+        }
+    }
+
+    private mutating func takeEscaped(into text: inout [UInt8]) throws {
         switch try take() {
-        case UInt8(ascii: "\""): return [UInt8(ascii: "\"")]
-        case UInt8(ascii: "\\"): return [UInt8(ascii: "\\")]
-        case UInt8(ascii: "/"): return [UInt8(ascii: "/")]
-        case UInt8(ascii: "b"): return [0x08]
-        case UInt8(ascii: "f"): return [0x0C]
-        case UInt8(ascii: "n"): return [0x0A]
-        case UInt8(ascii: "r"): return [0x0D]
-        case UInt8(ascii: "t"): return [0x09]
-        case UInt8(ascii: "u"): return Array(String(try escapedScalar()).utf8)
+        case UInt8(ascii: "\""): text.append(UInt8(ascii: "\""))
+        case UInt8(ascii: "\\"): text.append(UInt8(ascii: "\\"))
+        case UInt8(ascii: "/"): text.append(UInt8(ascii: "/"))
+        case UInt8(ascii: "b"): text.append(0x08)
+        case UInt8(ascii: "f"): text.append(0x0C)
+        case UInt8(ascii: "n"): text.append(0x0A)
+        case UInt8(ascii: "r"): text.append(0x0D)
+        case UInt8(ascii: "t"): text.append(0x09)
+        case UInt8(ascii: "u"): text.append(contentsOf: String(try escapedScalar()).utf8)
         default: throw MalformedMessage()
         }
     }

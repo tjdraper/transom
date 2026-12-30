@@ -26,7 +26,7 @@ public:
     [[nodiscard]] std::string encoding() const { return encoding_; }
     [[nodiscard]] SaveRules saveRules() const;
     // The encoding to change a file to when it's saved, or empty to leave it, as when it can't hold the text.
-    [[nodiscard]] std::string encodingToSaveIn(const Document& document, const std::string& current) const;
+    [[nodiscard]] std::string encodingToSaveIn(const Rope& text, const std::string& current) const;
 
 private:
     [[nodiscard]] std::optional<int> number(const std::string& name) const;

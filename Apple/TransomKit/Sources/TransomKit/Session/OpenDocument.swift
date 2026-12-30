@@ -25,7 +25,7 @@ public final class OpenDocument {
     }
 
     /// What to show: the shared text with everything typed since.
-    public internal(set) var text = ""
+    public internal(set) var text: DocumentText = ""
     /// Why the runner refused an edit, if it did. What was typed is still kept.
     public internal(set) var refusal: RunnerError?
     /// Why the last save was refused, if it was.
@@ -52,6 +52,13 @@ public final class OpenDocument {
     var typed: [Change] = []
     // False until the first text has all arrived.
     var isLoaded = false
+    // How large the shared text is when only the runner still has it, so that edits to it can be sent,
+    // and nothing else can be done.
+    var missingText: ByteOffset?
+    // True for edits to a text that neither has any more. They stay on disk.
+    var isLost = false
+    // The most bytes to open without asking a person.
+    var largest: Int?
     // True once a change was ignored that no answer is about to bring.
     var isBehind = false
     var reading: ArrivingText?
@@ -66,6 +73,8 @@ public final class OpenDocument {
     var isClosed = false
     // What the text kept on disk needs to become the shared text, or nil when it has to be written anew.
     var sinceKept: [Change]?
+    // The shared text's hash, once it's been worked out for the text as it is.
+    var sharedHash: String?
 
     init(path: String, newID: @escaping () -> String) {
         self.path = path
@@ -79,8 +88,11 @@ public final class OpenDocument {
         waiting = kept.waiting
         typed = kept.typed
         isLoaded = true
-        // Kept edits are checked when they're read, so the fallback is never expected.
-        text = (try? kept.text()) ?? kept.shared.text
+        missingText = kept.missingText
+        if missingText == nil {
+            // Kept edits are checked when they're read, so the fallback is never expected.
+            text = (try? kept.text()) ?? kept.shared.text
+        }
     }
 
     public var documentID: String {
@@ -94,10 +106,10 @@ public final class OpenDocument {
 
     /// Changes the text. It never waits, and what it changed is sent by the session's `next()`.
     public func type(_ changes: [Change]) throws {
-        guard isLoaded else {
+        guard isReady else {
             throw DocumentNotReady()
         }
-        text = try Change.apply(changes, to: text)
+        text = try text.applying(changes)
         typed = Change.compose(typed, changes)
         if reading != nil {
             reading = nil
@@ -129,6 +141,20 @@ public final class OpenDocument {
         isClosing = true
     }
 
+    /// Says that someone is looking at a line. If it hasn't arrived, it's asked for next.
+    public func want(line: Int64) {
+        reading?.want(line: line)
+    }
+
+    /// How much of the text has arrived, in percent, while it does.
+    var progress: Int? {
+        isLoaded ? nil : reading?.progress
+    }
+
+    var isReady: Bool {
+        isLoaded && missingText == nil
+    }
+
     var current: DocumentVersion {
         DocumentVersion(documentID: shared.documentID, version: shared.version)
     }
@@ -139,7 +165,7 @@ public final class OpenDocument {
 
     // Whether the text on screen is the newest the client has been told of.
     var isSettled: Bool {
-        !isScreenAhead && step == .follow && isLoaded && waiting == nil && typed.isEmpty && !isBehind && reading == nil
+        !isScreenAhead && step == .follow && isReady && waiting == nil && typed.isEmpty && !isBehind && reading == nil
             && !isChoosing
     }
 
@@ -148,10 +174,13 @@ public final class OpenDocument {
     }
 
     var kept: KeptDocument {
-        KeptDocument(path: path, shared: shared, waiting: waiting, typed: typed)
+        KeptDocument(path: path, shared: shared, waiting: waiting, typed: typed, missingText: missingText)
     }
 
     func disconnected() {
+        guard !isLost else {
+            return
+        }
         step = .open
         isClosed = isClosed || ((isClosing || isLeaving) && !hasUnanswered)
         isLeaving = false

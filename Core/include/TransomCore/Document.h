@@ -48,6 +48,25 @@ struct SaveRules {
     LineEnding lineEnding = LineEnding::Lf;
 };
 
+// What saving has to change in a text. Finding that reads all of it, which can be done on any thread.
+class SaveScan {
+public:
+    static SaveScan of(const Rope& text, const SaveRules& rules);
+
+private:
+    friend class Document;
+
+    [[nodiscard]] static bool hasOnlyEndings(const Rope& text, LineEnding ending);
+    [[nodiscard]] static std::vector<ByteRange> trailingSpaces(const Rope& text);
+
+    Rope text_;
+    SaveRules rules_;
+    // The whole text with the right line endings, when it hadn't.
+    std::optional<Rope> converted_;
+    // In that text.
+    std::vector<ByteRange> trailingSpaces_;
+};
+
 // Replaces `range` of the text as it was just before.
 struct TextChange {
     ByteRange range;
@@ -77,12 +96,16 @@ public:
 
     // Starts over, with nothing to undo.
     void setText(std::string text);
-    // Adds the next part of a text that's still arriving.
-    void append(const std::string& text);
+    // The same. Some of it can still be missing.
+    void showText(const Rope& text);
+    // The same text again, with more of it here, from one place to another.
+    void takeArrived(const Rope& text, ByteRange range);
     // Reads the line endings and indentation the text uses, once all of it is here.
     void readFormat();
     [[nodiscard]] std::string string() const { return text_.string(); }
     [[nodiscard]] const Rope& text() const { return text_; }
+    // The same for Swift, which can't take a reference.
+    [[nodiscard]] Rope currentText() const { return text_; }
 
     // What was typed, undone, and redone in any view since the list was last cleared, in the order it
     // happened.
@@ -95,14 +118,19 @@ public:
     void addArriving(ByteRange range, const std::string& text);
     void applyArriving();
     // The same, for a whole new text.
-    void replaceFromElsewhere(const std::string& text);
+    void replaceFromElsewhere(const Rope& text);
 
     [[nodiscard]] LineEnding lineEnding() const { return lineEnding_; }
     void convertLineEndings(LineEnding ending);
     [[nodiscard]] Indentation indentation() const { return indentation_; }
     void setIndentation(Indentation indentation) { indentation_ = indentation; }
     // Makes the text as it should be saved. Undo takes it back along with the edit before it.
-    void prepareToSave(const SaveRules& rules);
+    void prepareToSave(const SaveRules& rules) {
+        commitMarkedText();
+        prepareToSave(SaveScan::of(text_, rules));
+    }
+    // The same, from a scan of its text. False when the text has changed since, and then nothing is done.
+    bool prepareToSave(const SaveScan& scan);
 
     // Colors the text as this language, from the start. Call it once all of the text is here.
     void highlight(Language language);
@@ -124,6 +152,7 @@ public:
     [[nodiscard]] std::optional<ByteOffset> matchingBracket(ByteOffset offset);
     [[nodiscard]] bool isBetweenJsxTags(ByteOffset offset);
 
+    [[nodiscard]] std::int64_t byteCount() const { return text_.byteCount(); }
     [[nodiscard]] std::int64_t lines() const { return text_.lineCount(); }
     [[nodiscard]] LineIndex lineOf(ByteOffset offset) const { return text_.line(offset); }
     [[nodiscard]] ByteOffset startOf(LineIndex line) const { return text_.lineStart(line); }
@@ -147,6 +176,7 @@ public:
 
 private:
     friend class DocumentView;
+    friend class SaveScan;
     friend void ::transomRetainDocument(Document* document);
     friend void ::transomReleaseDocument(Document* document);
 
@@ -200,9 +230,8 @@ private:
     [[nodiscard]] std::vector<StyleSpan> preparedStyles(LineIndex line) const;
 
     [[nodiscard]] ByteRange lineRange(LineIndex line) const { return {text_.lineStart(line), text_.lineEnd(line)}; }
-    [[nodiscard]] std::vector<ByteRange> trailingSpaces() const;
+    void replaceKeepingLines(const Rope& text);
     [[nodiscard]] bool isInString(ByteOffset offset);
-    [[nodiscard]] bool isInsideCharacter(ByteOffset offset) const;
 
     std::atomic<int> references_{1};
     Rope text_;

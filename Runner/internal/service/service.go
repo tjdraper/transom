@@ -24,6 +24,7 @@ import (
 	"github.com/tjdraper/transom/Runner/internal/ignoring"
 	"github.com/tjdraper/transom/Runner/internal/lastcommit"
 	"github.com/tjdraper/transom/Runner/internal/listening"
+	"github.com/tjdraper/transom/Runner/internal/memory"
 	"github.com/tjdraper/transom/Runner/internal/presence"
 	"github.com/tjdraper/transom/Runner/internal/projects"
 	"github.com/tjdraper/transom/Runner/internal/protocol"
@@ -84,7 +85,7 @@ func Run(ctx context.Context, options Options) error {
 	}
 	open, err := documents.Load(documents.Options{
 		DataFolder: options.DataFolder, Access: reached, Watcher: watcher, Log: options.Log, Name: ComputerName(),
-		ContainerSockets: saving.ContainerSockets(home),
+		ContainerSockets: saving.ContainerSockets(home), Memory: memory.Total(),
 	})
 	if err != nil {
 		return err //nolint:wrapcheck // It says what failed.

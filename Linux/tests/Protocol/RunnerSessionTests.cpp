@@ -39,6 +39,7 @@ QJsonObject opened() {
     return {{QStringLiteral("documentId"), QStringLiteral("doc_1")},
             {QStringLiteral("version"), 1},
             {QStringLiteral("size"), 1},
+            {QStringLiteral("lines"), 1},
             {QStringLiteral("text"), QStringLiteral("a")},
             {QStringLiteral("state"), state.toJson()}};
 }

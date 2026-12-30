@@ -1,5 +1,4 @@
-import CryptoKit
-import Foundation
+import TransomCore
 
 extension OpenDocument {
     private static let pieceSize = ByteOffset(1 << 20)
@@ -22,11 +21,13 @@ extension OpenDocument {
     }
 
     private func nextWhileFollowing(canClose: Bool) throws -> DueRequest? {
-        if let reading, !reading.isAsked {
-            return try nextPiece(of: reading)
-        }
-        if let first = unread.first, !first.isAsked {
-            return try nextPiece(of: first)
+        let isLeft = isClosing && canClose && !hasUnanswered
+        if !isLeft {
+            for text in [reading, unread.first] {
+                if let text, let piece = text.next() {
+                    return try read(piece, of: text)
+                }
+            }
         }
         if let edit = try nextEdit() {
             return edit
@@ -35,7 +36,7 @@ extension OpenDocument {
             choice = nil
             return try DueRequest(chosen.method, chosen.params, .choice)
         }
-        if isClosing, canClose, !hasUnanswered {
+        if isLeft {
             isClosing = false
             isLeaving = true
             return try DueRequest("document/close", DocumentReference(documentID: followedID), .close)
@@ -64,10 +65,15 @@ extension OpenDocument {
         step = .opening
         var have: HeldText?
         if isLoaded {
-            let hash = Data(SHA256.hash(data: Data(shared.text.utf8))).base64EncodedString()
-            have = HeldText(documentID: shared.documentID, version: shared.version, hash: hash)
+            if missingText == nil, sharedHash == nil {
+                sharedHash = shared.text.hash()
+            }
+            have = HeldText(
+                documentID: shared.documentID, version: shared.version, hash: sharedHash, size: missingText
+            )
         }
-        return try DueRequest("document/open", DocumentOpenRequest(path: path, have: have), .open)
+        let request = DocumentOpenRequest(path: path, have: have, largest: isLoaded ? nil : largest)
+        return try DueRequest("document/open", request, .open)
     }
 
     private func nextUpload() throws -> DueRequest? {
@@ -76,17 +82,14 @@ extension OpenDocument {
         }
         upload.isAsked = true
         let start = upload.offset
-        let end = pieceEnd(of: shared.text, from: start)
-        let bytes = shared.text.utf8
-        let lower = bytes.index(bytes.startIndex, offsetBy: start.bytes)
-        let upper = bytes.index(lower, offsetBy: (end - start).bytes)
+        let end = shared.text.boundary(min(start + Self.pieceSize, shared.text.end))
         var params = DocumentUpload(
             documentID: upload.documentID, uploadID: upload.uploadID,
-            text: String(Substring(bytes[lower ..< upper]))
+            text: shared.text.string(from: start, to: end)
         )
         upload.offset = end
         self.upload = upload
-        if end == ByteOffset(endOf: shared.text) {
+        if end == shared.text.end {
             params.done = true
             if upload.keep {
                 params.keep = true
@@ -97,23 +100,13 @@ extension OpenDocument {
         return try DueRequest("document/upload", params, .upload)
     }
 
-    private func pieceEnd(of text: String, from start: ByteOffset) -> ByteOffset {
-        let bytes = text.utf8
-        var end = min(start + Self.pieceSize, ByteOffset(endOf: text)).bytes
-        var index = bytes.index(bytes.startIndex, offsetBy: end)
-        while index < bytes.endIndex, UTF8.isContinuation(bytes[index]) {
-            bytes.formIndex(before: &index)
-            end -= 1
-        }
-        return ByteOffset(end)
-    }
-
-    private func nextPiece(of piece: ArrivingText) throws -> DueRequest {
-        piece.isAsked = true
+    private func read(_ piece: transom.TextPiece, of text: ArrivingText) throws -> DueRequest {
         let params = DocumentReadRequest(
-            documentID: followedID, version: piece.version, conflictID: piece.conflictID,
-            offset: ByteOffset(endOf: piece.text), length: Self.pieceSize
+            documentID: followedID, version: text.version, conflictID: text.conflictID,
+            offset: piece.isByLine ? nil : ByteOffset(Int(piece.start.value)),
+            line: piece.isByLine ? piece.line.value : nil,
+            length: ByteOffset(Int(piece.length))
         )
-        return try DueRequest("document/read", params, .read(piece))
+        return try DueRequest("document/read", params, .read(text, piece))
     }
 }

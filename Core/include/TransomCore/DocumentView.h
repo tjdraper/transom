@@ -10,6 +10,7 @@
 #include <atomic>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -69,6 +70,8 @@ struct Fragment {
     std::uint64_t key = 0;
     bool startsLine = false;
     bool endsLine = false;
+    // Whether more of the line comes after it, and hasn't arrived.
+    bool isCut = false;
 };
 
 struct RowPosition {
@@ -89,7 +92,7 @@ public:
 
     // Layout. Rows count from the top of the document, and one row is one line of text on screen.
     void setLayoutMetrics(const LayoutMetrics& metrics);
-    [[nodiscard]] std::int64_t rowCount() const { return lines_.rowCount(); }
+    [[nodiscard]] std::int64_t rowCount() const { return isWrapped() ? lines_.rowCount() : rope().lineCount(); }
     [[nodiscard]] double contentWidth() const;
     // Where the last top row is now, after edits or a new width moved it.
     [[nodiscard]] double anchoredTopRow() const;
@@ -136,6 +139,8 @@ public:
     void move(Motion motion, bool isExtending);
     void moveByRows(std::int64_t rows, bool isExtending);
     [[nodiscard]] std::string selectedText() const;
+    // Whether some of what would be copied hasn't arrived.
+    [[nodiscard]] bool isSelectionMissing() const;
     // The bracket by the cursor, and the one that belongs with it.
     [[nodiscard]] BracketPair bracketsAtCursor() const;
     void moveToMatchingBracket(bool isExtending);
@@ -203,7 +208,9 @@ private:
     struct LongLine {
         LineIndex line;
         std::vector<PieceStart> pieces;
-        bool hasTabs = false;
+        // False while only its beginning is laid out, which is all that's needed until someone scrolls
+        // to the right.
+        bool isWhole = false;
     };
     struct Marked {
         ByteRange range;
@@ -224,12 +231,16 @@ private:
     ~DocumentView();
 
     [[nodiscard]] const Rope& rope() const { return document_->text(); }
-    [[nodiscard]] ByteRange lineRange(LineIndex line) const { return document_->lineRange(line); }
+    // What's here of a line.
+    [[nodiscard]] ArrivedLine arrivedLine(LineIndex line) const { return rope().arrivedLine(line); }
+    [[nodiscard]] bool isWrapped() const { return metrics_.wrapWidth > 0; }
 
     // What the document tells it of a change. Selections can be left between a character's bytes, or
     // out of order, until `settleSelections`.
     void readLines();
     void startOver();
+    // More of the text is here, from one place to another.
+    void textArrived(ByteRange range);
     void linesChanged(LineIndex first, std::int64_t removedNewlines, std::int64_t insertedNewlines,
                       const LineEdit& edit);
     void moveSelections(ByteRange removed, std::int64_t inserted);
@@ -241,8 +252,11 @@ private:
     void updateLines(LineIndex first, std::int64_t removedNewlines, std::int64_t insertedNewlines);
     void updateLongLines(LineIndex first, std::int64_t removedNewlines, std::int64_t insertedNewlines,
                          const LineEdit& edit);
-    [[nodiscard]] std::uint32_t estimatedRows(std::uint32_t length) const;
-    std::vector<PieceStart> piecesOf(LineIndex line);
+    [[nodiscard]] std::int64_t estimatedRows(std::int64_t length) const;
+    [[nodiscard]] std::int64_t firstRow(LineIndex line) const;
+    [[nodiscard]] LineTable::Location locate(std::int64_t row) const;
+    // Until one that starts past `until`, when the line isn't wrapped. They're valid until the next call.
+    std::span<const PieceStart> piecesOf(LineIndex line, const PieceStart& until);
     bool makeExact(LineIndex line);
     void rebuildFragments(double topRow, double rowsShown, double left, double right);
     void addFragment(LineIndex line, ByteRange bytes, std::int64_t row, double x, ByteOffset lineStart);
@@ -313,9 +327,11 @@ private:
     std::atomic<int> references_{1};
     Document* document_;
 
+    // Only for wrapped lines. Otherwise each is a row, and the text says the rest.
     LineTable lines_;
     LayoutMetrics metrics_;
     std::vector<LongLine> longLines_;
+    std::vector<PieceStart> shortLine_;
     std::vector<FragmentStorage> fragments_;
     ScrollAnchor anchor_;
 

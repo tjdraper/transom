@@ -15,6 +15,7 @@ import (
 	"github.com/tjdraper/transom/Runner/internal/ignoring"
 	"github.com/tjdraper/transom/Runner/internal/protocol"
 	"github.com/tjdraper/transom/Runner/internal/repositories"
+	"github.com/tjdraper/transom/Runner/internal/rope"
 	"github.com/tjdraper/transom/Runner/internal/textencoding"
 	"github.com/tjdraper/transom/Runner/internal/watching"
 )
@@ -131,8 +132,8 @@ func TestPlacesCountInTheTextADocumentWouldHave(t *testing.T) {
 		for _, query := range []string{"total", "TOTAL", "\u00e9 total"} {
 			t.Run(encoding+" "+query, func(t *testing.T) {
 				// Arrange
-				data, _, _ := textencoding.Encode(text, encoding)
-				p := projectWith(t, map[string]string{"a.txt": string(data)})
+				data, _, _ := textencoding.Encode(rope.New(text), encoding)
+				p := projectWith(t, map[string]string{"a.txt": data.String()})
 
 				// Act
 				found, _ := p.search(protocol.SearchText{Query: query})

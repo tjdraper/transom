@@ -14,7 +14,7 @@ extension EditorCanvas: @preconcurrency NSServicesMenuRequestor {
     }
 
     func writeSelection(to pasteboard: NSPasteboard, types: [NSPasteboard.PasteboardType]) -> Bool {
-        guard types.contains(.string), !textView.copiesWholeLines() else {
+        guard types.contains(.string), !textView.copiesWholeLines(), !textView.isSelectionMissing() else {
             return false
         }
         pasteboard.clearContents()

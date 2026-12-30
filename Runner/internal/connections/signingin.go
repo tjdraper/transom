@@ -54,7 +54,7 @@ func (c *connection) signIn(id int64, envelope protocol.Envelope) bool {
 	}
 	c.server.visitors.leave(c.visit)
 	c.outbox.allow(c.server.waitingAtMost)
-	c.documents = c.server.Documents.NewClient(device.Name, c.notify)
+	c.documents = c.server.Documents.NewClient(device.Name, false, c.notify)
 	c.answer(id, protocol.SignInResult{Runner: c.server.Runner}, nil)
 	c.signedIn.Store(true)
 	c.server.Devices.Seen(device.ID)

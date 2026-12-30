@@ -1,7 +1,6 @@
 package saving
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"net"
@@ -15,6 +14,8 @@ import (
 	"time"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/tjdraper/transom/Runner/internal/rope"
 )
 
 func must(t *testing.T, err error) {
@@ -66,7 +67,7 @@ func TestReplacingKeepsEverythingElseAboutAFile(t *testing.T) {
 	must(t, os.Chmod(path, 0o751)) //nolint:gosec // G302: an unusual mode is the point.
 
 	// Act
-	_, _, err = Replace(path, []byte("new\n"), identityAt(t, path), unclaimed)
+	_, _, err = Replace(path, rope.New("new\n"), identityAt(t, path), unclaimed)
 
 	// Assert
 	must(t, err)
@@ -92,7 +93,7 @@ func TestReplacingAsRootKeepsTheOwner(t *testing.T) {
 	must(t, os.Chown(path, 1234, 2345))
 
 	// Act
-	_, _, err := Replace(path, []byte("new\n"), identityAt(t, path), unclaimed)
+	_, _, err := Replace(path, rope.New("new\n"), identityAt(t, path), unclaimed)
 
 	// Assert
 	must(t, err)
@@ -121,7 +122,7 @@ func TestAFileThatChangedIsNeverReplaced(t *testing.T) {
 			}
 
 			// Act
-			_, _, err := Replace(path, []byte("mine\n"), asRead, claim)
+			_, _, err := Replace(path, rope.New("mine\n"), asRead, claim)
 
 			// Assert
 			if !errors.Is(err, ErrChanged) {
@@ -144,9 +145,9 @@ func TestAFileThatOthersWouldMissIsNotReplaced(t *testing.T) {
 	lockedAsRead := identityAt(t, locked)
 
 	// Act
-	_, _, throughLink := Replace(linked, []byte("new\n"), linkedAsRead, unclaimed)
-	_, _, inFolder := Replace(enclosed, []byte("new\n"), enclosedAsRead, unclaimed)
-	_, _, readOnly := Replace(locked, []byte("new\n"), lockedAsRead, unclaimed)
+	_, _, throughLink := Replace(linked, rope.New("new\n"), linkedAsRead, unclaimed)
+	_, _, inFolder := Replace(enclosed, rope.New("new\n"), enclosedAsRead, unclaimed)
+	_, _, readOnly := Replace(locked, rope.New("new\n"), lockedAsRead, unclaimed)
 
 	// Assert
 	if !errors.Is(throughLink, ErrInPlace) {
@@ -163,8 +164,8 @@ func TestMakingAFileNeverReplacesOne(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "new", "folder", "notes.txt")
 
 	// Act
-	_, made := Make(path, []byte("one\n"), unclaimed)
-	_, again := Make(path, []byte("two\n"), unclaimed)
+	_, made := Make(path, rope.New("one\n"), unclaimed)
+	_, again := Make(path, rope.New("two\n"), unclaimed)
 
 	// Assert
 	if made != nil || !errors.Is(again, ErrChanged) {
@@ -180,8 +181,8 @@ func TestWritingInPlaceKeepsTheFileItself(t *testing.T) {
 		must(t, os.Link(path, path+"-too"))
 
 		// Act
-		_, err := InPlace(path, []byte(texts[0]), []byte(texts[1]), asRead)
-		_, changed := InPlace(path, []byte(texts[1]), []byte("late"), asRead)
+		_, err := InPlace(path, rope.New(texts[0]), rope.New(texts[1]), asRead)
+		_, changed := InPlace(path, rope.New(texts[1]), rope.New("late"), asRead)
 
 		// Assert
 		must(t, err)
@@ -211,7 +212,7 @@ func TestAWriteInPlaceThatWasCutOffIsFinished(t *testing.T) {
 			path, _ := fileWith(t, string(left))
 
 			// Act
-			isDone, err := Finish(path, old, data)
+			isDone, err := Finish(path, rope.New(texts[0]), rope.New(texts[1]))
 
 			// Assert
 			if err != nil || !isDone {
@@ -228,7 +229,7 @@ func TestFinishingLeavesAnotherProgramsTextAlone(t *testing.T) {
 		path, _ := fileWith(t, left)
 
 		// Act
-		isDone, err := Finish(path, []byte("abcd"), []byte("ABCDEFGH"))
+		isDone, err := Finish(path, rope.New("abcd"), rope.New("ABCDEFGH"))
 
 		// Assert
 		if err != nil || isDone {
@@ -266,12 +267,12 @@ func TestContainersSayWhatTheyHaveMounted(t *testing.T) {
 func TestATextThatIsLargeIsWrittenWhole(t *testing.T) {
 	// Arrange
 	path, asRead := fileWith(t, "old")
-	data := bytes.Repeat([]byte(strings.Repeat("x", 99)+"\n"), 1<<16)
+	data := strings.Repeat(strings.Repeat("x", 99)+"\n", 1<<16)
 
 	// Act
-	_, _, err := Replace(path, data, asRead, unclaimed)
+	_, _, err := Replace(path, rope.New(data), asRead, unclaimed)
 
 	// Assert
 	must(t, err)
-	expect(t, path, string(data))
+	expect(t, path, data)
 }

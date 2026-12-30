@@ -13,6 +13,7 @@ import (
 
 	"github.com/tjdraper/transom/Runner/internal/protocol"
 	"github.com/tjdraper/transom/Runner/internal/protocoltest"
+	"github.com/tjdraper/transom/Runner/internal/rope"
 )
 
 // One connection, as the spec's rules see it.
@@ -233,11 +234,11 @@ func (x texts) follow(
 	t.Helper()
 	text, ok := x[protocol.DocumentVersion{DocumentID: id, Version: from}]
 	if ok && (changes != nil || from == version) {
-		changed, err := protocol.Apply(text, changes)
+		changed, err := protocol.Apply(rope.New(text), changes)
 		if err != nil {
 			t.Fatalf("step %d: %v", i, err)
 		}
-		x.learn(t, i, id, version, changed)
+		x.learn(t, i, id, version, changed.String())
 	}
 	text, ok = x[protocol.DocumentVersion{DocumentID: id, Version: version}]
 	if !ok || state == nil {

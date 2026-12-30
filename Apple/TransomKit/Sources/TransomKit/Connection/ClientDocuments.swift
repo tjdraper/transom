@@ -1,9 +1,11 @@
 /// Opening, editing, and saving documents through a client.
 extension RunnerClient {
     /// Follows a file. Its text comes through the link, now or once there's a connection.
-    public func open(_ path: String) -> DocumentLink {
+    ///
+    /// A file with more bytes than `largest` is refused, if there's a limit, and its size is in the refusal.
+    public func open(_ path: String, largest: Int? = nil) -> DocumentLink {
         takeTyped()
-        let document = session.open(path)
+        let document = session.open(path, largest: largest)
         followers.removeAll { follower in
             if follower.document === document {
                 follower.link.finish()
@@ -16,7 +18,7 @@ extension RunnerClient {
         }
         document.screen = link
         followers.append(Follower(document: document, link: link))
-        if document.isLoaded {
+        if document.isReady {
             _ = link.show(.start(document.text))
             _ = link.show(.finish)
         }
@@ -38,10 +40,10 @@ extension RunnerClient {
     }
 
     /// Tries again to open a file that was refused.
-    public func openAgain(_ link: DocumentLink) {
+    public func openAgain(_ link: DocumentLink, largest: Int? = nil) {
         takeTyped()
         if let document = document(of: link) {
-            _ = session.open(document.path)
+            _ = session.open(document.path, largest: largest)
         }
         pump()
     }
@@ -104,6 +106,9 @@ extension RunnerClient {
 
     func takeTyped() {
         for follower in followers {
+            if let line = follower.link.takeWanted() {
+                follower.document.want(line: line)
+            }
             let changes = follower.link.takeTyped()
             if !changes.isEmpty {
                 do {
@@ -134,6 +139,7 @@ extension RunnerClient {
         status.refusal = document.refusal
         status.saveRefusal = document.saveRefusal
         status.isWaiting = document.hasUnanswered
+        status.progress = document.progress
         if let same = document.sameAs {
             status.sameAs = followers.first { $0.document === same }?.link
         }

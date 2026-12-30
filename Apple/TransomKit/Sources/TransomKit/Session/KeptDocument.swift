@@ -9,7 +9,7 @@ public struct SharedText: Codable, Equatable, Sendable {
 
     public internal(set) var documentID = ""
     public internal(set) var version: Version = 0
-    public internal(set) var text = ""
+    public internal(set) var text: DocumentText = ""
     public internal(set) var state = DocumentState()
 }
 
@@ -27,19 +27,22 @@ public struct WaitingEdit: Codable, Equatable, Sendable {
 /// A document with something typed that the runner hasn't answered.
 public struct KeptDocument: Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
-        case path, shared, waiting, typed
+        case path, shared, waiting, typed, missingText
     }
 
     public let path: String
     public let shared: SharedText
     public let waiting: WaitingEdit?
     public let typed: [Change]
+    /// How large the shared text is, when it isn't here and only the runner has it.
+    let missingText: ByteOffset?
 
-    init(path: String, shared: SharedText, waiting: WaitingEdit?, typed: [Change]) {
+    init(path: String, shared: SharedText, waiting: WaitingEdit?, typed: [Change], missingText: ByteOffset? = nil) {
         self.path = path
         self.shared = shared
         self.waiting = waiting
         self.typed = typed
+        self.missingText = missingText
     }
 
     /// Refuses edits that don't fit their text.
@@ -49,13 +52,15 @@ public struct KeptDocument: Codable, Equatable, Sendable {
         shared = try container.decode(SharedText.self, forKey: .shared)
         waiting = try container.decodeIfPresent(WaitingEdit.self, forKey: .waiting)
         typed = try container.decodeIfPresent([Change].self, forKey: .typed) ?? []
-        _ = try text()
+        missingText = try container.decodeIfPresent(ByteOffset.self, forKey: .missingText)
+        if missingText == nil {
+            _ = try text()
+        }
     }
 
     /// The shared text with everything typed since.
-    func text() throws -> String {
-        let sent = try Change.apply(waiting?.changes ?? [], to: shared.text)
-        return try Change.apply(typed, to: sent)
+    func text() throws -> DocumentText {
+        try shared.text.applying(waiting?.changes ?? []).applying(typed)
     }
 
     /// Writes what `RunnerSession.kept()` returned.

@@ -1,4 +1,9 @@
 extension Change {
+    /// How much longer changes make a text.
+    static func growth(_ changes: [Change]) -> ByteOffset {
+        changes.reduce(0) { $0 + ByteOffset(endOf: $1.text) - ($1.end - $1.start) }
+    }
+
     /// Joins two lists of changes into one that does the same, where `next` counts in the text that
     /// `first` makes. Both have to fit their texts.
     public static func compose(_ first: [Change], _ next: [Change]) -> [Change] {

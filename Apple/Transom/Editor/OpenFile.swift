@@ -9,6 +9,9 @@ import TransomKit
 /// runner's the same.
 final class OpenFile {
     private static let logger = Logger(subsystem: "transom.app", category: "files")
+    /// How large a file is that can't be read between two frames.
+    private static let largeToRead = 4 << 20
+    private static let preparingAtMost = 5
 
     let runner: Runner
     let document: transom.Document
@@ -19,6 +22,11 @@ final class OpenFile {
     private(set) var hasText = false
     /// Every tab that shows it, in any window and any of the runner's projects.
     private(set) var tabs: [FileTab] = []
+
+    /// Whether it's taking long enough to open for that to be shown.
+    private(set) var isSlow = false
+    /// Why it isn't open, if the runner or this Mac refused it.
+    var refusal: OpeningRefusal?
 
     private(set) var link: DocumentLink?
     private let parsing: BackgroundParsing
@@ -32,15 +40,18 @@ final class OpenFile {
     private var hasChosenEncoding = false
     private var hasTyped = false
     private var following: Task<Void, Never>?
-    private let started = ContinuousClock.now
+    var started = ContinuousClock.now
 
-    init(path: String, on runner: Runner) {
+    /// `isAsked` is for a file that a person has said to open, however large it is.
+    init(path: String, on runner: Runner, isAsked: Bool) {
         self.runner = runner
         status = DocumentStatus(path: path)
         document = transom.Document.create()
         parsing = BackgroundParsing(of: document)
+        let most = LargeFiles.most(withOpen: runner.files.size)
+        let largest = isAsked ? most : min(most, LargeFiles.askedOver)
         following = Task { [weak self, client = runner.client] in
-            let link = await client.open(path)
+            let link = await client.open(path, largest: largest)
             if Task.isCancelled {
                 await client.close(link)
                 return
@@ -51,6 +62,17 @@ final class OpenFile {
             }
         }
         readEditorConfig()
+        Task { [weak self] in
+            // A file that's here before anyone could read it only makes the status bar flicker.
+            try? await Task.sleep(for: .milliseconds(300))
+            self?.isSlow = true
+            self?.tellTabs()
+        }
+    }
+
+    /// How many bytes of text it has, or will have.
+    var size: Int {
+        Int(document.byteCount())
     }
 
     var path: String {
@@ -148,7 +170,7 @@ final class OpenFile {
 
     /// Makes the text as its `.editorconfig` files say it should be saved. A file that nobody has edited
     /// is left as it is.
-    func prepareToSave() -> DocumentToSave? {
+    func prepareToSave() async -> DocumentToSave? {
         commitComposing()
         guard let link else {
             return nil
@@ -156,11 +178,22 @@ final class OpenFile {
         guard isReady, isUnsaved || hasTyped else {
             return DocumentToSave(link)
         }
-        edit { document.prepareToSave(editorConfig.saveRules()) }
+        var encoding = ""
+        var isPrepared = false
+        for attempt in 0 ..< Self.preparingAtMost where !isPrepared {
+            let reading = SaveReading(
+                text: DocumentText(document.currentText()), settings: editorConfig, encoding: status.state.encoding
+            )
+            // Reading a large file takes longer than a frame. Someone can type meanwhile, and then it's read
+            // again, though not for as long as they do.
+            let isApart = size > Self.largeToRead && attempt < Self.preparingAtMost - 1
+            let found = isApart ? await reading.doneApart() : reading.done()
+            edit { isPrepared = document.prepareToSave(found.scan) }
+            encoding = String(found.encoding)
+        }
         showText()
         hasTyped = false
-        let encoding = editorConfig.encodingToSaveIn(document, std.string(status.state.encoding))
-        return DocumentToSave(link, encoding: hasChosenEncoding || encoding.empty() ? nil : String(encoding))
+        return DocumentToSave(link, encoding: hasChosenEncoding || encoding.isEmpty ? nil : encoding)
     }
 
     // MARK: Editing
@@ -201,12 +234,6 @@ final class OpenFile {
         }
     }
 
-    func openAgain() {
-        if let link {
-            Task { [client = runner.client] in await client.openAgain(link) }
-        }
-    }
-
     // While an input method is composing, everything typed is held back, and so are changes from
     // elsewhere, which would move the text under it.
     private func finishTyping() {
@@ -241,7 +268,11 @@ final class OpenFile {
         if newStatus != status {
             let isRenamed = newStatus.path.lastPathComponent != path.lastPathComponent
             let isMoved = newStatus.path != path
+            let isRefusalNew = newStatus.refusal != status.refusal
             status = newStatus
+            if isRefusalNew {
+                takeRefusal()
+            }
             if isMoved {
                 readEditorConfig()
             }
@@ -253,9 +284,7 @@ final class OpenFile {
                 runner.files.join(self, to: same)
                 return
             }
-            for tab in tabs {
-                tab.statusChanged()
-            }
+            tellTabs()
             showSaveRefusal()
         }
     }
@@ -270,18 +299,26 @@ final class OpenFile {
         shownRefusal = status.saveRefusal
     }
 
-    private func take(_ arrivals: [TextArrival]) {
+}
+
+// MARK: - What arrives
+
+extension OpenFile {
+    fileprivate func take(_ arrivals: [TextArrival]) {
         for arrival in arrivals {
             switch arrival {
             case let .start(text):
                 for tab in tabs {
                     tab.keepPosition()
                 }
-                document.setText(std.string(text))
+                document.showText(text.rope)
                 hasText = true
                 isReady = false
-            case let .more(text):
-                document.append(std.string(text))
+                for tab in tabs {
+                    tab.showPosition()
+                }
+            case let .more(text, arrived):
+                document.takeArrived(text.rope, transom.ByteRange(start: arrived.lowerBound, end: arrived.upperBound))
             case .finish:
                 document.readFormat()
                 foundIndentation = document.indentation()
@@ -295,17 +332,22 @@ final class OpenFile {
                 }
             case let .changes(changes):
                 for change in changes {
-                    let range = transom.ByteRange(
-                        start: transom.ByteOffset(value: Int64(change.start.bytes)),
-                        end: transom.ByteOffset(value: Int64(change.end.bytes))
-                    )
+                    let range = transom.ByteRange(start: change.start, end: change.end)
                     document.addArriving(range, std.string(change.text))
                 }
                 document.applyArriving()
             case let .replacement(text):
-                document.replaceFromElsewhere(std.string(text))
+                document.replaceFromElsewhere(text.rope)
             }
         }
+    }
+}
+
+private extension transom.ByteRange {
+    init(start: TransomKit.ByteOffset, end: TransomKit.ByteOffset) {
+        self.init(
+            start: transom.ByteOffset(value: Int64(start.bytes)), end: transom.ByteOffset(value: Int64(end.bytes))
+        )
     }
 }
 #endif

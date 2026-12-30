@@ -3,8 +3,9 @@ package protocol
 import (
 	"errors"
 	"slices"
-	"strings"
 	"unicode/utf8"
+
+	"github.com/tjdraper/transom/Runner/internal/rope"
 )
 
 // ByteOffset counts bytes of UTF-8 from the start of a document's text.
@@ -21,24 +22,20 @@ type Change struct {
 var ErrBadChanges = errors.New("the changes don't fit the text")
 
 // Apply makes changes to text. All of them count in the text before any is made.
-func Apply(text string, changes []Change) (string, error) {
-	var result strings.Builder
+func Apply(text rope.Rope, changes []Change) (rope.Rope, error) {
 	position := ByteOffset(0)
 	for _, change := range changes {
-		if change.Start < position || change.End < change.Start || change.End > ByteOffset(len(text)) ||
-			!isBoundary(text, change.Start) || !isBoundary(text, change.End) || !utf8.ValidString(change.Text) {
-			return "", ErrBadChanges
+		if change.Start < position || change.End < change.Start || change.End > ByteOffset(text.Size()) ||
+			!text.IsBoundary(int64(change.Start)) || !text.IsBoundary(int64(change.End)) || !utf8.ValidString(change.Text) {
+			return rope.Rope{}, ErrBadChanges
 		}
-		result.WriteString(text[position:change.Start])
-		result.WriteString(change.Text)
 		position = change.End
 	}
-	result.WriteString(text[position:])
-	return result.String(), nil
-}
-
-func isBoundary(text string, offset ByteOffset) bool {
-	return offset == ByteOffset(len(text)) || utf8.RuneStart(text[offset])
+	// From the last, so the offsets of the ones still to come stay right.
+	for _, change := range slices.Backward(changes) {
+		text = text.Replace(int64(change.Start), int64(change.End), rope.New(change.Text))
+	}
+	return text, nil
 }
 
 // Compose joins two lists of changes into one that does the same, where next counts in the text

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/tjdraper/transom/Runner/internal/protocol"
+	"github.com/tjdraper/transom/Runner/internal/rope"
 )
 
 var letters = []string{"a", "é", "😀", "\n", ""}
@@ -37,17 +38,21 @@ func randomChanges(random *rand.Rand, text string) []protocol.Change {
 	return changes
 }
 
+func applied(text string, changes []protocol.Change) string {
+	return mustApply(rope.New(text), changes).String()
+}
+
 func TestComposingAndSplittingKeepTheText(t *testing.T) {
 	random := rand.New(rand.NewPCG(1, 2)) //nolint:gosec // G404: the same texts every time, not a secret.
 	for range 50_000 {
 		text := randomText(random, 12)
 		first := randomChanges(random, text)
-		middle := mustApply(text, first)
+		middle := applied(text, first)
 		next := randomChanges(random, middle)
-		want := mustApply(middle, next)
+		want := applied(middle, next)
 
 		composed := protocol.Compose(first, next)
-		if got := mustApply(text, composed); got != want {
+		if got := applied(text, composed); got != want {
 			t.Fatalf("%q with %v then %v joined into %v, which gives %q, not %q", text, first, next, composed, got, want)
 		}
 
@@ -55,7 +60,7 @@ func TestComposingAndSplittingKeepTheText(t *testing.T) {
 		for len(rest) > 0 {
 			var cut []protocol.Change
 			cut, rest = splitChanges(rest, changeWeight+byteWeight*(4+random.IntN(8)))
-			got = mustApply(got, cut)
+			got = applied(got, cut)
 		}
 		if got != want {
 			t.Fatalf("%q with %v split, which gives %q, not %q", text, composed, got, want)
@@ -64,7 +69,7 @@ func TestComposingAndSplittingKeepTheText(t *testing.T) {
 }
 
 func TestKeptEditsThatDontFitAreRefused(t *testing.T) {
-	kept := []KeptDocument{{Shared: Shared{Text: "ab"}, Typed: []protocol.Change{{Start: 5, End: 6}}}}
+	kept := []KeptDocument{{Shared: Shared{Text: rope.New("ab")}, Typed: []protocol.Change{{Start: 5, End: 6}}}}
 	body, err := MarshalKept(kept)
 	if err != nil {
 		t.Fatal(err)
@@ -77,7 +82,7 @@ func TestKeptEditsThatDontFitAreRefused(t *testing.T) {
 func TestUploadingInPieces(t *testing.T) {
 	// The last letter of the first piece would be cut in half.
 	text := strings.Repeat("a", pieceSize-1) + "é" + strings.Repeat("b", 10)
-	document := restoredDocument(KeptDocument{Shared: Shared{DocumentID: "doc_1", Version: 1, Text: text}}, nil)
+	document := restoredDocument(KeptDocument{Shared: Shared{DocumentID: "doc_1", Version: 1, Text: rope.New(text)}}, nil)
 	document.step = stepUpload
 	document.upload = &upload{documentID: "doc_2"}
 
@@ -177,7 +182,7 @@ func TestAClosedDocumentStaysClosedWhenTheConnectionDrops(t *testing.T) {
 
 func TestAnAnswerWithNoVersionIsRefused(t *testing.T) {
 	document := restoredDocument(KeptDocument{
-		Shared: Shared{DocumentID: "doc_1", Version: 1, Text: "a"}, Typed: []protocol.Change{{Start: 1, End: 1, Text: "b"}},
+		Shared: Shared{DocumentID: "doc_1", Version: 1, Text: rope.New("a")}, Typed: []protocol.Change{{Start: 1, End: 1, Text: "b"}},
 	}, func() string { return "e_1" })
 	document.step = stepFollow
 	_, _, answer := document.next(true)

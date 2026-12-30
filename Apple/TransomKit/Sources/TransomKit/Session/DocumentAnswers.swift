@@ -1,9 +1,11 @@
+import TransomCore
+
 extension OpenDocument {
     func answered(_ request: DocumentRequest, with envelope: Envelope) throws {
         switch request {
         case .open: try opened(envelope)
         case .upload: try uploaded(envelope)
-        case let .read(piece): try read(piece, envelope)
+        case let .read(text, piece): try read(piece, of: text, envelope)
         case .edit: try edited(envelope)
         case .choice: try chosen(envelope)
         case .close: isClosed = true
@@ -28,6 +30,11 @@ extension OpenDocument {
         let isNew = result.documentID != shared.documentID
         let isGone = result.text == .null
         let needsBase = result.from == nil && hasUnanswered
+        if missingText != nil, isGone || needsBase {
+            step = .stopped
+            isLost = true
+            return
+        }
         if isGone || (isNew && hadUnsaved) || needsBase {
             step = .upload
             upload = Upload(documentID: result.documentID, keep: isGone || (isNew && hadUnsaved))
@@ -77,7 +84,12 @@ extension OpenDocument {
         guard let waiting else {
             return
         }
-        shared.text = try Change.apply(waiting.changes, to: shared.text)
+        if let missingText {
+            self.missingText = missingText + Change.growth(waiting.changes)
+        } else {
+            shared.text = try shared.text.applying(waiting.changes)
+            sharedHash = nil
+        }
         sinceKept = sinceKept.map { Change.compose($0, waiting.changes) }
         shared.version = result.version
         self.waiting = nil
@@ -117,6 +129,10 @@ extension OpenDocument {
 
     // Makes changes from elsewhere, or ignores them when there's something typed on top.
     private func take(_ merged: Merged?) throws {
+        guard missingText == nil else {
+            openAfresh()
+            return
+        }
         guard let merged else {
             isBehind = false
             return
@@ -134,20 +150,29 @@ extension OpenDocument {
             return
         }
         let changes = merged.changes ?? []
-        let changedText = try Change.apply(changes, to: shared.text)
+        let changedText = try shared.text.applying(changes)
         guard changes.isEmpty || show(.changes(changes)) else {
             isBehind = true
             return
         }
         sinceKept = sinceKept.map { Change.compose($0, changes) }
         shared.text = changedText
+        sharedHash = changes.isEmpty ? sharedHash : nil
         shared.version = merged.version
         text = changedText
     }
 
+    // Once the runner has every edit to a text that only it has, whoever has the file open gets it whole.
+    private func openAfresh() {
+        if !hasUnanswered, screen != nil {
+            missingText = nil
+            isLoaded = false
+            step = .open
+        }
+    }
+
     private func startReading(_ result: DocumentOpenResult) {
-        let arriving = ArrivingText(version: result.version, size: result.size)
-        arriving.text = result.text.text ?? ""
+        let arriving = ArrivingText(result)
         reading = arriving
         if !isLoaded {
             text = arriving.text
@@ -166,41 +191,44 @@ extension OpenDocument {
         guard let reading, reading.isWhole else {
             return
         }
-        guard show(isLoaded ? .replacement(reading.text) : .finish) else {
+        let arrived = reading.text
+        guard show(isLoaded ? .replacement(arrived) : .finish) else {
             self.reading = nil
             isBehind = true
             return
         }
         sinceKept = nil
         shared.documentID = followedID
-        shared.text = reading.text
+        shared.text = arrived
+        sharedHash = nil
         shared.version = reading.version ?? 0
-        text = reading.text
+        text = arrived
         self.reading = nil
         isLoaded = true
     }
 
-    private func read(_ piece: ArrivingText, _ envelope: Envelope) throws {
-        if let error = envelope.error {
-            pieceRefused(piece, error)
+    private func read(_ asked: transom.TextPiece, of text: ArrivingText, _ envelope: Envelope) throws {
+        let isReading = reading === text
+        guard isReading || unread.first === text else {
+            // Something was typed since, or another piece was refused.
             return
         }
-        let result = try envelope.answer(as: DocumentReadResult.self)
-        if result.text.isEmpty, ByteOffset(endOf: piece.text) < result.size {
-            throw SessionError.emptyPiece
+        if let error = envelope.error {
+            pieceRefused(text, error)
+            return
         }
-        piece.isAsked = false
-        piece.text += result.text
-        piece.size = result.size
-        if reading === piece {
+        let result = try DocumentReadResult(envelope.result ?? .null)
+        try text.take(result, for: asked)
+        if isReading {
             if !isLoaded {
-                text = piece.text
-                _ = show(.more(result.text))
+                self.text = text.text
+                let end = result.offset + ByteOffset(endOf: result.text)
+                _ = show(.more(self.text, arrived: result.offset ..< end))
             }
             finishReading()
-        } else if unread.first === piece, piece.isWhole, let conflictID = piece.conflictID {
+        } else if text.isWhole, let conflictID = text.conflictID {
             unread.removeFirst()
-            others[conflictID] = .text(piece.text)
+            others[conflictID] = .text(text.text.string)
             fillConflicts()
         }
     }

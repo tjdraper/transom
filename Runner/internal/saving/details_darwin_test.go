@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/tjdraper/transom/Runner/internal/rope"
 )
 
 func accessList(t *testing.T, path string) string {
@@ -34,7 +36,7 @@ func TestReplacingKeepsAnAccessListAndTakesNoneFromTheFolder(t *testing.T) {
 		must(t, os.Chtimes(path, time.Time{}, time.Now().Add(-time.Hour)))
 
 		// Act
-		_, _, err := Replace(path, []byte("new\n"), identityAt(t, path), unclaimed)
+		_, _, err := Replace(path, rope.New("new\n"), identityAt(t, path), unclaimed)
 
 		// Assert
 		must(t, err)

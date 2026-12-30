@@ -22,6 +22,20 @@ type Envelope struct {
 // it came on is closed without an answer.
 var ErrMalformed = errors.New("malformed message")
 
+// EncodeResult writes an answer. It has the envelope around the result without reading the result again,
+// which encoding an Envelope does, and which takes most of the time that a large piece of a text does.
+func EncodeResult(id int64, result any) ([]byte, error) {
+	var body bytes.Buffer
+	fmt.Fprintf(&body, `{"jsonrpc":"2.0","id":%d,"result":`, id)
+	encoder := json.NewEncoder(&body)
+	encoder.SetEscapeHTML(false)
+	if err := encoder.Encode(result); err != nil {
+		return nil, fmt.Errorf("encoding an answer: %w", err)
+	}
+	body.WriteByte('}')
+	return body.Bytes(), nil
+}
+
 // DecodeEnvelope reads a message's outer part, and leaves its parameters unread.
 func DecodeEnvelope(body []byte) (Envelope, error) {
 	var envelope Envelope

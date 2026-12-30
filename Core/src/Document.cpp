@@ -46,7 +46,11 @@ Document* Document::create() {
 }
 
 void Document::setText(std::string text) {
-    text_ = Rope::fromText(std::move(text));
+    showText(Rope::fromText(std::move(text)));
+}
+
+void Document::showText(const Rope& text) {
+    text_ = text;
     language_ = {};
     highlighter_.reset();
     undo_.clear();
@@ -59,8 +63,11 @@ void Document::setText(std::string text) {
     }
 }
 
-void Document::append(const std::string& text) {
-    applyChange({.start = text_.endOffset(), .end = text_.endOffset()}, Rope::fromText(text), nullptr);
+void Document::takeArrived(const Rope& text, ByteRange range) {
+    text_ = text;
+    for (DocumentView* view : views_) {
+        view->textArrived(range);
+    }
 }
 
 void Document::readFormat() {
@@ -105,12 +112,13 @@ void Document::readFormat() {
 void Document::convertLineEndings(LineEnding ending) {
     commitMarkedText();
     lineEnding_ = ending;
-    const std::string before = text_.string();
-    const std::string after = withLineEndings(before, ending);
-    if (after == before) {
-        return;
+    if (!SaveScan::hasOnlyEndings(text_, ending)) {
+        replaceKeepingLines(Rope::fromText(withLineEndings(text_.string(), ending)));
     }
-    Transaction transaction{.changes = {{.start = {0}, .removed = text_, .inserted = Rope::fromText(after)}},
+}
+
+void Document::replaceKeepingLines(const Rope& text) {
+    Transaction transaction{.changes = {{.start = {0}, .removed = text_, .inserted = text}},
                             .selectionsBefore = {},
                             .selectionsAfter = {},
                             .kind = EditKind::Other,
@@ -119,10 +127,29 @@ void Document::convertLineEndings(LineEnding ending) {
     record(std::move(transaction));
 }
 
-void Document::prepareToSave(const SaveRules& rules) {
-    commitMarkedText();
+SaveScan SaveScan::of(const Rope& text, const SaveRules& rules) {
+    SaveScan scan;
+    scan.text_ = text;
+    scan.rules_ = rules;
+    if (rules.convertsLineEndings && !hasOnlyEndings(text, rules.lineEnding)) {
+        scan.converted_ = Rope::fromText(Document::withLineEndings(text.string(), rules.lineEnding));
+    }
+    if (rules.trimsLineEnds) {
+        scan.trailingSpaces_ = trailingSpaces(scan.converted_.value_or(text));
+    }
+    return scan;
+}
+
+bool Document::prepareToSave(const SaveScan& scan) {
+    if (isComposing() || !scan.text_.isSameTree(text_)) {
+        return false;
+    }
+    const SaveRules& rules = scan.rules_;
     if (rules.convertsLineEndings) {
-        convertLineEndings(rules.lineEnding);
+        lineEnding_ = rules.lineEnding;
+    }
+    if (scan.converted_) {
+        replaceKeepingLines(*scan.converted_);
     }
     Transaction transaction{
         .changes = {}, .selectionsBefore = {}, .selectionsAfter = {}, .kind = EditKind::Tidying, .keepsLines = false};
@@ -132,7 +159,7 @@ void Document::prepareToSave(const SaveRules& rules) {
     };
     if (rules.trimsLineEnds) {
         std::int64_t removed = 0;
-        std::vector<ByteRange> found = trailingSpaces();
+        std::vector<ByteRange> found = scan.trailingSpaces_;
         std::erase_if(found, [&](const ByteRange& spaces) { return isInString(spaces.start); });
         for (const ByteRange& spaces : found) {
             change({.start = spaces.start - removed, .end = spaces.end - removed}, {});
@@ -147,6 +174,7 @@ void Document::prepareToSave(const SaveRules& rules) {
     if (!transaction.changes.empty()) {
         record(std::move(transaction));
     }
+    return true;
 }
 
 // A string that goes on below ends its line with whatever it holds there, which is part of its value.
@@ -160,27 +188,66 @@ bool Document::isInString(ByteOffset offset) {
     });
 }
 
-std::vector<ByteRange> Document::trailingSpaces() const {
+std::vector<ByteRange> SaveScan::trailingSpaces(const Rope& text) {
+    const auto isSpace = [](char character) { return character == ' ' || character == '\t'; };
     std::vector<ByteRange> found;
-    std::optional<ByteOffset> start;
-    for (ByteOffset offset{0}; offset < text_.endOffset();) {
-        const std::string_view chunk = text_.chunk(offset).text;
-        for (const char character : chunk) {
-            if (character == ' ' || character == '\t') {
-                start = start.value_or(offset);
-            } else if (character != '\r' && character != '\n') {
-                start.reset();
-            } else if (start) {
-                found.push_back({.start = *start, .end = offset});
-                start.reset();
+    const auto takeSpacesBefore = [&](ByteOffset end) {
+        ByteOffset start = end;
+        while (start > ByteOffset{0}) {
+            const Rope::Chunk chunk = text.chunk(start - 1);
+            auto position = static_cast<std::size_t>(start - chunk.start);
+            while (position > 0 && isSpace(chunk.text[position - 1])) {
+                --position;
             }
-            offset = offset + 1;
+            start = chunk.start + static_cast<std::int64_t>(position);
+            if (position > 0) {
+                break;
+            }
         }
+        found.push_back({.start = start, .end = end});
+    };
+    char before = '\n';
+    for (ByteOffset offset{0}; offset < text.endOffset();) {
+        const std::string_view chunk = text.chunk(offset).text;
+        // Looking for one character is many times faster than for either of two, and few files have returns.
+        const std::string_view endings = chunk.find('\r') != std::string_view::npos ? "\r\n" : "\n";
+        const auto nextEnding = [&](std::size_t from) {
+            return endings.size() == 1 ? chunk.find('\n', from) : chunk.find_first_of(endings, from);
+        };
+        for (std::size_t position = nextEnding(0); position != std::string_view::npos;
+             position = nextEnding(position + 1)) {
+            if (isSpace(position > 0 ? chunk[position - 1] : before)) {
+                takeSpacesBefore(offset + static_cast<std::int64_t>(position));
+            }
+        }
+        before = chunk.back();
+        offset = offset + static_cast<std::int64_t>(chunk.size());
     }
-    if (start) {
-        found.push_back({.start = *start, .end = text_.endOffset()});
+    if (isSpace(before)) {
+        takeSpacesBefore(text.endOffset());
     }
     return found;
+}
+
+bool SaveScan::hasOnlyEndings(const Rope& text, LineEnding ending) {
+    std::int64_t returns = 0;
+    char before = '\0';
+    for (ByteOffset offset{0}; offset < text.endOffset();) {
+        const std::string_view chunk = text.chunk(offset).text;
+        returns += std::ranges::count(chunk, '\r');
+        if (ending == LineEnding::Lf && returns > 0) {
+            return false;
+        }
+        for (std::size_t position = ending == LineEnding::Lf ? std::string_view::npos : chunk.find('\n');
+             position != std::string_view::npos; position = chunk.find('\n', position + 1)) {
+            if ((position > 0 ? chunk[position - 1] : before) != '\r') {
+                return false;
+            }
+        }
+        before = chunk.back();
+        offset = offset + static_cast<std::int64_t>(chunk.size());
+    }
+    return ending == LineEnding::Lf || returns == text.metrics().newlines;
 }
 
 bool Document::isTooLargeToHighlight() const {
@@ -366,37 +433,24 @@ void Document::applyArriving() {
     record(std::move(transaction));
 }
 
-bool Document::isInsideCharacter(ByteOffset offset) const {
-    const Rope::Chunk chunk = text_.chunk(offset);
-    if (chunk.text.empty()) {
-        return false;
+void Document::replaceFromElsewhere(const Rope& text) {
+    const Rope before = text_;
+    const ByteOffset differs{Rope::sameStart(before, text)};
+    const std::int64_t start = std::min(before.boundary(differs), text.boundary(differs)).value;
+    const std::int64_t shorter = std::min(before.byteCount(), text.byteCount());
+    std::int64_t end = std::min(Rope::sameEnd(before, text), shorter - start);
+    while (before.boundary(before.endOffset() - end) != before.endOffset() - end) {
+        --end;
     }
-    return (static_cast<unsigned char>(chunk.text[static_cast<std::size_t>(offset - chunk.start)]) & 0xC0U) == 0x80U;
-}
-
-void Document::replaceFromElsewhere(const std::string& text) {
-    const std::string before = text_.string();
-    const auto [oldStart, newStart] = std::ranges::mismatch(before, text);
-    auto start = std::distance(before.begin(), oldStart);
-    while (start > 0 && isInsideCharacter({start})) {
-        --start;
-    }
-    const std::string_view oldRest = std::string_view(before).substr(static_cast<std::size_t>(start));
-    const std::string_view newRest = std::string_view(text).substr(static_cast<std::size_t>(start));
-    std::size_t same = 0;
-    while (same < std::min(oldRest.size(), newRest.size()) &&
-           oldRest[oldRest.size() - 1 - same] == newRest[newRest.size() - 1 - same]) {
-        ++same;
-    }
-    while (same > 0 && isInsideCharacter(ByteOffset{static_cast<std::int64_t>(before.size() - same)})) {
-        --same;
-    }
-    if (oldRest.size() == same && newRest.size() == same) {
+    const ByteRange removed{.start = {start}, .end = before.endOffset() - end};
+    const ByteRange added{.start = {start}, .end = text.endOffset() - end};
+    if (removed.isEmpty() && added.isEmpty()) {
         return;
     }
-    addArriving({.start = {start}, .end = {static_cast<std::int64_t>(before.size() - same)}},
-                std::string(newRest.substr(0, newRest.size() - same)));
+    arriving_.push_back({.range = removed, .text = text.slice(added)});
     applyArriving();
+    // The same text, and the one that whoever sent it holds too.
+    text_ = text;
 }
 
 void Document::record(Transaction transaction) {

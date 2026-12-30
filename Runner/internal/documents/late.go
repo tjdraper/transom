@@ -3,11 +3,13 @@ package documents
 import (
 	"context"
 	"io"
+	"math"
 	"os"
 	"time"
 
 	"github.com/tjdraper/transom/Runner/internal/merging"
 	"github.com/tjdraper/transom/Runner/internal/protocol"
+	"github.com/tjdraper/transom/Runner/internal/rope"
 	"github.com/tjdraper/transom/Runner/internal/saving"
 	"github.com/tjdraper/transom/Runner/internal/textencoding"
 )
@@ -29,7 +31,7 @@ func (s *Store) takeLate(d *document, old *os.File, last image) {
 		now := saving.IdentityOf(info)
 		if now == known || time.Now().After(giveUp) {
 			// One that was only emptied was about to be written, by a program that never got to it.
-			if now == last.Identity || now.Size == 0 || now.Size > LargestFile {
+			if now == last.Identity || now.Size == 0 || now.Size > s.mostFor(d, false) {
 				return
 			}
 			break
@@ -37,7 +39,7 @@ func (s *Store) takeLate(d *document, old *os.File, last image) {
 		// It may not be done yet.
 		known = now
 	}
-	data, err := io.ReadAll(io.NewSectionReader(old, 0, LargestFile))
+	data, err := readAll(io.NewSectionReader(old, 0, math.MaxInt64))
 	if err != nil {
 		return
 	}
@@ -47,7 +49,7 @@ func (s *Store) takeLate(d *document, old *os.File, last image) {
 			return
 		}
 	}
-	if text == last.Base {
+	if rope.Equal(text, last.Base) {
 		return
 	}
 	s.log.Info("a program wrote to a file just as it was replaced, so its text is merged")
@@ -69,7 +71,7 @@ func (s *Store) takeLate(d *document, old *os.File, last image) {
 	for _, at := range merged.Conflicts {
 		// The file has something else now, so this isn't a conflict with it.
 		who := protocol.Source{Kind: "device", Name: s.name}
-		next.Conflicts = append(next.Conflicts, newConflict(at.Start, at.End, text[at.TheirStart:at.TheirEnd], who))
+		next.Conflicts = append(next.Conflicts, newConflict(at.Start, at.End, between(text, at.TheirStart, at.TheirEnd), who))
 	}
 	next.Conflicts = inOrder(next.Conflicts)
 	next.ChangedAt = time.Now().UTC()

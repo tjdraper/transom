@@ -3,7 +3,7 @@ import AppKit
 import CoreText
 import TransomCore
 
-/// The editor's colors, light and dark. C11 makes these a choice.
+/// The editor's colors, light and dark. C12 makes these a choice.
 struct EditorTheme: Equatable {
     let isDark: Bool
 
@@ -13,8 +13,10 @@ struct EditorTheme: Equatable {
     var selection: CGColor { hex(0xC96442, 0xD17455, alpha: 0.22) }
     var bracket: CGColor { hex(0x3D3929, 0xC9C7BC, alpha: 0.18) }
     var gray: CGColor { hex(0x83827D, 0x6B6963) }
+    /// Stands in for text that's still to come.
+    var missing: CGColor { hex(0x83827D, 0x6B6963, alpha: isDark ? 0.35 : 0.2) }
 
-    /// Only a first choice of colors. C11 decides what each style gets.
+    /// Only a first choice of colors. C12 decides what each style gets.
     func color(for style: transom.StyleId) -> CGColor {
         switch style {
         case .Keyword, .Tag, .Heading: hex(0xC96442, 0xD17455)

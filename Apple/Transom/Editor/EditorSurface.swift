@@ -38,6 +38,7 @@ final class EditorSurface {
     private var gutterPool = RowLayerPool()
     private var selectionLayers: [CALayer] = []
     private var caretLayers: [CALayer] = []
+    private let missingText = MissingText()
     private var brackets = transom.BracketPair()
 
     init(document: transom.Document, textView: transom.DocumentView, font: EditorFont) {
@@ -113,6 +114,7 @@ final class EditorSurface {
             }
         }
         textPool.removeUnused()
+        missingText.show(in: placed, of: textContainer, left: gutterWidth, font: font, color: theme.missing)
         layoutGutter()
         layoutSelections()
         return topRow
@@ -143,6 +145,13 @@ final class EditorSurface {
             )
         }
         return CTLineCreateWithAttributedString(text)
+    }
+
+    // MARK: Text that hasn't arrived
+
+    /// The first line shown that isn't here yet.
+    var firstMissingLine: transom.LineIndex? {
+        placed.first { $0.info.isCut && $0.info.start == $0.info.end }?.info.line
     }
 
     // MARK: Gutter

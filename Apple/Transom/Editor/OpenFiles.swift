@@ -6,11 +6,18 @@ import TransomKit
 final class OpenFiles {
     private(set) var all: [OpenFile] = []
 
+    /// How many bytes of text they have.
+    var size: Int {
+        all.reduce(0) { $0 + $1.size }
+    }
+
     /// The file at a path, opened now unless it is already.
-    func open(_ path: String, for tab: FileTab, on runner: Runner) -> OpenFile {
+    ///
+    /// `isAsked` is for one that a person has said to open, however large it is.
+    func open(_ path: String, for tab: FileTab, on runner: Runner, isAsked: Bool) -> OpenFile {
         // Byte for byte, since Linux takes two ways of writing a letter as two files.
         let file = all.first { $0.path.utf8.elementsEqual(path.utf8) } ?? {
-            let file = OpenFile(path: path, on: runner)
+            let file = OpenFile(path: path, on: runner, isAsked: isAsked)
             all.append(file)
             return file
         }()

@@ -17,33 +17,36 @@ public actor RunnerClient {
 
     let session: RunnerSession
     var followers: [Follower] = []
-    private let edits: KeptEdits
-    private var isKeepingEdits = true
+    let edits: KeptEdits
+    var isKeepingEdits = true
+    var writingTexts: [UUID: Task<Void, Never>] = [:]
     private let connect: @Sendable () async throws -> any MessageTransport
     private let retrying: RetryPolicy
 
-    private var transport: (any MessageTransport)?
+    var transport: (any MessageTransport)?
     private var state = ConnectionState.connecting
     private var running: Task<Void, Never>?
     private var retrySignal: CheckedContinuation<Void, Never>?
     private var isRetryDue = false
-    private var isStopped = false
+    var isStopped = false
     private var failures = 0
     private var answers: [Int64: CheckedContinuation<JSONValue, any Error>] = [:]
     private var messagesReceived = 0
     private var watchdog: Task<Void, Never>?
 
-    /// `keptEdits` is a folder for this runner alone.
+    /// `keptEdits` is a folder for this runner alone. A text no larger than `smallText` is written there with
+    /// its first unanswered edit, and a larger one only when the connection is gone.
     public init(
         client: ClientInfo,
         identity: PairedIdentity?,
         keptEdits: URL,
         retrying: RetryPolicy,
+        smallText: ByteOffset = ByteOffset(1 << 20),
         connect: @escaping @Sendable () async throws -> any MessageTransport
     ) {
         self.connect = connect
         self.retrying = retrying
-        edits = KeptEdits(folder: keptEdits)
+        edits = KeptEdits(folder: keptEdits, smallText: smallText)
         let kept = edits.read()
         session = RunnerSession(
             options: SessionOptions(
@@ -103,8 +106,11 @@ public actor RunnerClient {
     }
 
     /// Puts everything typed so far on this computer's disk, or on its way to the runner.
-    public func settle() {
+    public func settle() async {
         pump()
+        while let writing = writingTexts.values.first {
+            await writing.value
+        }
     }
 
     /// Asks the runner for something, and waits for the answer.
@@ -355,31 +361,6 @@ extension RunnerClient {
             transport?.close()
         } else {
             watchForSilence()
-        }
-    }
-}
-
-// MARK: - Edits on this computer's disk
-
-extension RunnerClient {
-    private func keepEdits() {
-        if isStopped {
-            return
-        }
-        do {
-            try edits.keep(session.documents)
-            if !edits.hasUnreadable {
-                setKeepingEdits(true)
-            }
-        } catch {
-            setKeepingEdits(false)
-        }
-    }
-
-    private func setKeepingEdits(_ isKeeping: Bool) {
-        if isKeepingEdits != isKeeping {
-            isKeepingEdits = isKeeping
-            report.yield(.keepingEdits(isKeeping))
         }
     }
 }

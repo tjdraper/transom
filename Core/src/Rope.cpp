@@ -1,7 +1,11 @@
 #include "TransomCore/Rope.h"
 
+#include "RopeNode.h"
+
 #include <algorithm>
+#include <array>
 #include <cstring>
+#include <iterator>
 #include <system_error>
 #include <thread>
 #include <utility>
@@ -14,6 +18,20 @@ constexpr std::int64_t kMaximumLeafBytes = 4096;
 constexpr std::int64_t kParallelLoadBytes = std::int64_t{4} * 1024 * 1024;
 // Slices smaller than this are copied, so a one-character undo step doesn't keep a whole leaf alive.
 constexpr std::int64_t kCopiedSliceBytes = 1024;
+
+// What a part that hasn't arrived reads as.
+constexpr std::size_t kFillerBytes = 4096;
+constexpr std::array<char, kFillerBytes> kFiller = [] {
+    std::array<char, kFillerBytes> spaces{};
+    spaces.fill(' ');
+    return spaces;
+}();
+
+// How much of a whole there is at `part` of `size`, if it's spread evenly.
+std::int64_t estimated(std::int64_t part, std::int64_t size, std::int64_t whole) {
+    return static_cast<std::int64_t>(static_cast<double>(part) / static_cast<double>(size) *
+                                     static_cast<double>(whole));
+}
 
 bool isContinuation(char byte) {
     return (static_cast<unsigned char>(byte) & 0xC0U) == 0x80U;
@@ -48,100 +66,52 @@ TextMetrics TextMetrics::measure(std::string_view text) {
     return metrics;
 }
 
-struct Rope::Node {
-    TextMetrics metrics;
-    int height = 1;
-    std::shared_ptr<const Node> left;
-    std::shared_ptr<const Node> right;
-    std::shared_ptr<const std::string> storage;
-    const char* data = nullptr;
-
-    [[nodiscard]] bool isLeaf() const { return height == 1; }
-    [[nodiscard]] std::string_view text() const { return {data, static_cast<std::size_t>(metrics.bytes)}; }
-};
-
 namespace {
 
 using Node = Rope::Node;
 using NodePointer = std::shared_ptr<const Node>;
 
-NodePointer makeLeaf(std::shared_ptr<const std::string> storage, std::string_view text) {
-    auto node = std::make_shared<Node>();
-    node->metrics = TextMetrics::measure(text);
-    node->storage = std::move(storage);
-    node->data = text.data();
-    return node;
+Node::Lengths measureLines(std::string_view text) {
+    Node::Lengths lines;
+    std::size_t start = 0;
+    bool isFirst = true;
+    while (true) {
+        const std::size_t end = text.find('\n', start);
+        const auto length = static_cast<std::int64_t>((end == std::string_view::npos ? text.size() : end) - start);
+        lines.longest = std::max(lines.longest, length);
+        if (std::exchange(isFirst, false)) {
+            lines.first = length;
+        }
+        if (end == std::string_view::npos) {
+            lines.last = length;
+            return lines;
+        }
+        start = end + 1;
+    }
 }
 
 NodePointer makeLeaf(std::string text) {
     auto storage = std::make_shared<const std::string>(std::move(text));
     const std::string_view view = *storage;
-    return makeLeaf(std::move(storage), view);
-}
-
-NodePointer makeBranch(NodePointer left, NodePointer right) {
-    auto node = std::make_shared<Node>();
-    node->metrics = left->metrics + right->metrics;
-    node->height = std::max(left->height, right->height) + 1;
-    node->left = std::move(left);
-    node->right = std::move(right);
-    return node;
+    return nodes::leaf(std::move(storage), view);
 }
 
 NodePointer balanced(const NodePointer& left, const NodePointer& right) {
     if (right->height > left->height + 1) {
         if (right->left->height > right->right->height) {
-            return makeBranch(makeBranch(left, right->left->left), makeBranch(right->left->right, right->right));
+            return nodes::branch(nodes::branch(left, right->left->left),
+                                 nodes::branch(right->left->right, right->right));
         }
-        return makeBranch(makeBranch(left, right->left), right->right);
+        return nodes::branch(nodes::branch(left, right->left), right->right);
     }
     if (left->height > right->height + 1) {
         if (left->right->height > left->left->height) {
-            return makeBranch(makeBranch(left->left, left->right->left), makeBranch(left->right->right, right));
+            return nodes::branch(nodes::branch(left->left, left->right->left),
+                                 nodes::branch(left->right->right, right));
         }
-        return makeBranch(left->left, makeBranch(left->right, right));
+        return nodes::branch(left->left, nodes::branch(left->right, right));
     }
-    return makeBranch(left, right);
-}
-
-NodePointer join(const NodePointer& left, const NodePointer& right) {
-    if (!left) {
-        return right;
-    }
-    if (!right) {
-        return left;
-    }
-    if (left->isLeaf() && right->isLeaf() && left->metrics.bytes + right->metrics.bytes <= kMaximumLeafBytes) {
-        return makeLeaf(std::string(left->text()).append(right->text()));
-    }
-    if (left->height > right->height + 1) {
-        return balanced(left->left, join(left->right, right));
-    }
-    if (right->height > left->height + 1) {
-        return balanced(join(left, right->left), right->right);
-    }
-    return makeBranch(left, right);
-}
-
-std::pair<NodePointer, NodePointer> split(const NodePointer& node, std::int64_t offset) {
-    if (!node || offset <= 0) {
-        return {nullptr, node};
-    }
-    if (offset >= node->metrics.bytes) {
-        return {node, nullptr};
-    }
-    if (node->isLeaf()) {
-        const std::string_view text = node->text();
-        const auto position = static_cast<std::size_t>(offset);
-        return {makeLeaf(node->storage, text.substr(0, position)), makeLeaf(node->storage, text.substr(position))};
-    }
-    const std::int64_t leftBytes = node->left->metrics.bytes;
-    if (offset <= leftBytes) {
-        auto [before, after] = split(node->left, offset);
-        return {before, join(after, node->right)};
-    }
-    auto [before, after] = split(node->right, offset - leftBytes);
-    return {join(node->left, before), after};
+    return nodes::branch(left, right);
 }
 
 NodePointer build(const std::vector<NodePointer>& leaves, std::size_t first, std::size_t count) {
@@ -152,11 +122,14 @@ NodePointer build(const std::vector<NodePointer>& leaves, std::size_t first, std
         return leaves[first];
     }
     const std::size_t half = count / 2;
-    return makeBranch(build(leaves, first, half), build(leaves, first + half, count - half));
+    return nodes::branch(build(leaves, first, half), build(leaves, first + half, count - half));
 }
 
 // Null when the edit doesn't fit inside one leaf.
 NodePointer replaceInLeaf(const NodePointer& node, std::int64_t start, std::int64_t end, std::string_view text) {
+    if (node->isMissing()) {
+        return nullptr;
+    }
     if (node->isLeaf()) {
         const std::int64_t length = node->metrics.bytes - (end - start) + static_cast<std::int64_t>(text.size());
         if (length <= 0 || length > kMaximumLeafBytes) {
@@ -173,33 +146,121 @@ NodePointer replaceInLeaf(const NodePointer& node, std::int64_t start, std::int6
     const std::int64_t leftBytes = node->left->metrics.bytes;
     if (end <= leftBytes) {
         auto left = replaceInLeaf(node->left, start, end, text);
-        return left ? makeBranch(std::move(left), node->right) : nullptr;
+        return left ? nodes::branch(std::move(left), node->right) : nullptr;
     }
     if (start >= leftBytes) {
         auto right = replaceInLeaf(node->right, start - leftBytes, end - leftBytes, text);
-        return right ? makeBranch(node->left, std::move(right)) : nullptr;
+        return right ? nodes::branch(node->left, std::move(right)) : nullptr;
     }
     return nullptr;
 }
 
-void append(const Node* node, std::int64_t start, std::int64_t end, std::string& output) {
+void copy(const Node* node, std::int64_t start, std::int64_t end, char* output) {
     if (node == nullptr || start >= end) {
         return;
     }
+    if (node->isMissing()) {
+        std::memset(output, ' ', static_cast<std::size_t>(end - start));
+        return;
+    }
     if (node->isLeaf()) {
-        output.append(node->text().substr(static_cast<std::size_t>(start), static_cast<std::size_t>(end - start)));
+        std::memcpy(output, node->data + start, static_cast<std::size_t>(end - start));
         return;
     }
     const std::int64_t leftBytes = node->left->metrics.bytes;
     if (start < leftBytes) {
-        append(node->left.get(), start, std::min(end, leftBytes), output);
+        copy(node->left.get(), start, std::min(end, leftBytes), output);
     }
     if (end > leftBytes) {
-        append(node->right.get(), std::max<std::int64_t>(start - leftBytes, 0), end - leftBytes, output);
+        const std::int64_t taken = std::max<std::int64_t>(leftBytes - start, 0);
+        copy(node->right.get(), std::max<std::int64_t>(start - leftBytes, 0), end - leftBytes, output + taken);
     }
 }
 
 } // namespace
+
+nodes::Pointer nodes::leaf(std::shared_ptr<const std::string> storage, std::string_view text) {
+    auto node = std::make_shared<Node>();
+    node->metrics = TextMetrics::measure(text);
+    node->lines = measureLines(text);
+    node->storage = std::move(storage);
+    node->data = text.data();
+    return node;
+}
+
+nodes::Pointer nodes::missingLeaf(std::int64_t bytes, std::int64_t newlines, bool endsLine) {
+    if (bytes <= 0) {
+        return nullptr;
+    }
+    auto node = std::make_shared<Node>();
+    node->metrics = {.bytes = bytes, .utf16Units = bytes, .newlines = newlines};
+    node->missing = bytes;
+    node->endsLine = endsLine;
+    return node;
+}
+
+nodes::Pointer nodes::branch(Pointer left, Pointer right) {
+    auto node = std::make_shared<Node>();
+    node->metrics = left->metrics + right->metrics;
+    const Node::Lengths& before = left->lines;
+    const Node::Lengths& after = right->lines;
+    node->lines = {.first = before.first + (left->metrics.newlines == 0 ? after.first : 0),
+                   .last = after.last + (right->metrics.newlines == 0 ? before.last : 0),
+                   .longest = std::max({before.longest, after.longest, before.last + after.first})};
+    node->missing = left->missing + right->missing;
+    node->height = std::max(left->height, right->height) + 1;
+    node->left = std::move(left);
+    node->right = std::move(right);
+    return node;
+}
+
+nodes::Pointer nodes::join(const Pointer& left, const Pointer& right) {
+    if (!left) {
+        return right;
+    }
+    if (!right) {
+        return left;
+    }
+    if (left->isLeaf() && right->isLeaf() && !left->isMissing() && !right->isMissing() &&
+        left->metrics.bytes + right->metrics.bytes <= kMaximumLeafBytes) {
+        return makeLeaf(std::string(left->text()).append(right->text()));
+    }
+    if (left->height > right->height + 1) {
+        return balanced(left->left, join(left->right, right));
+    }
+    if (right->height > left->height + 1) {
+        return balanced(join(left, right->left), right->right);
+    }
+    return nodes::branch(left, right);
+}
+
+std::pair<nodes::Pointer, nodes::Pointer> nodes::split(const Pointer& node, std::int64_t offset) {
+    if (!node || offset <= 0) {
+        return {nullptr, node};
+    }
+    if (offset >= node->metrics.bytes) {
+        return {node, nullptr};
+    }
+    if (node->isMissing()) {
+        // Nobody edits a text that's still arriving, so where its lines are cut doesn't matter.
+        const std::int64_t newlines = estimated(offset, node->metrics.bytes, node->metrics.newlines);
+        return {missingLeaf(offset, newlines, false),
+                missingLeaf(node->metrics.bytes - offset, node->metrics.newlines - newlines, node->endsLine)};
+    }
+    if (node->isLeaf()) {
+        const std::string_view text = node->text();
+        const auto position = static_cast<std::size_t>(offset);
+        return {nodes::leaf(node->storage, text.substr(0, position)),
+                nodes::leaf(node->storage, text.substr(position))};
+    }
+    const std::int64_t leftBytes = node->left->metrics.bytes;
+    if (offset <= leftBytes) {
+        auto [before, after] = split(node->left, offset);
+        return {before, join(after, node->right)};
+    }
+    auto [before, after] = split(node->right, offset - leftBytes);
+    return {join(node->left, before), after};
+}
 
 Rope Rope::fromText(std::string text) {
     if (text.empty()) {
@@ -221,7 +282,7 @@ Rope Rope::fromText(std::string text) {
     std::vector<NodePointer> leaves(pieces.size());
     const auto measurePieces = [&](std::size_t first, std::size_t last) {
         for (std::size_t index = first; index < last; ++index) {
-            leaves[index] = makeLeaf(storage, pieces[index]);
+            leaves[index] = nodes::leaf(storage, pieces[index]);
         }
     };
     if (std::cmp_less(view.size(), kParallelLoadBytes)) {
@@ -247,6 +308,10 @@ Rope Rope::fromText(std::string text) {
     return Rope(build(leaves, 0, leaves.size()));
 }
 
+std::int64_t Rope::longestLine() const {
+    return root_ ? root_->lines.longest : 0;
+}
+
 TextMetrics Rope::metrics() const {
     return root_ ? root_->metrics : TextMetrics{};
 }
@@ -264,8 +329,8 @@ Rope Rope::slice(ByteRange requested) const {
     if (range.length() < kCopiedSliceBytes) {
         return fromText(string(range));
     }
-    auto [before, rest] = split(root_, range.start.value);
-    return Rope(split(rest, range.length()).first);
+    auto [before, rest] = nodes::split(root_, range.start.value);
+    return Rope(nodes::split(rest, range.length()).first);
 }
 
 Rope Rope::replacing(ByteRange requested, const Rope& replacement) const {
@@ -276,17 +341,20 @@ Rope Rope::replacing(ByteRange requested, const Rope& replacement) const {
             return Rope(std::move(updated));
         }
     }
-    auto [before, rest] = split(root_, range.start.value);
-    auto after = split(rest, range.length()).second;
-    return Rope(join(join(before, replacement.root_), after));
+    auto [before, rest] = nodes::split(root_, range.start.value);
+    auto after = nodes::split(rest, range.length()).second;
+    return Rope(nodes::join(nodes::join(before, replacement.root_), after));
 }
 
 std::string Rope::string(ByteRange requested) const {
     const ByteRange range = clamped(requested);
-    std::string output;
-    output.reserve(static_cast<std::size_t>(range.length()));
-    append(root_.get(), range.start.value, range.end.value, output);
+    std::string output(static_cast<std::size_t>(range.length()), ' ');
+    copyBytes(range, output.data());
     return output;
+}
+
+void Rope::copyBytes(ByteRange range, char* buffer) const {
+    copy(root_.get(), range.start.value, range.end.value, buffer);
 }
 
 Rope::Chunk Rope::chunk(ByteOffset offset) const {
@@ -303,6 +371,12 @@ Rope::Chunk Rope::chunk(ByteOffset offset) const {
             start += leftBytes;
             node = node->right.get();
         }
+    }
+    if (node->isMissing()) {
+        const std::int64_t end = start + node->metrics.bytes;
+        const std::int64_t filled = (offset.value - start) / std::ssize(kFiller) * std::ssize(kFiller);
+        const std::int64_t length = std::min(end - start - filled, static_cast<std::int64_t>(kFiller.size()));
+        return {.text = {kFiller.data(), static_cast<std::size_t>(length)}, .start = {start + filled}};
     }
     return {.text = node->text(), .start = {start}};
 }
@@ -323,6 +397,9 @@ Utf16Offset Rope::utf16(ByteOffset offset) const {
             node = node->right.get();
         }
     }
+    if (node->isMissing()) {
+        return {units + remaining};
+    }
     return {units + TextMetrics::measure(node->text().substr(0, static_cast<std::size_t>(remaining))).utf16Units};
 }
 
@@ -341,6 +418,9 @@ ByteOffset Rope::byte(Utf16Offset offset) const {
             bytes += node->left->metrics.bytes;
             node = node->right.get();
         }
+    }
+    if (node->isMissing()) {
+        return {bytes + remaining};
     }
     const std::string_view text = node->text();
     std::size_t position = 0;
@@ -375,6 +455,9 @@ LineIndex Rope::line(ByteOffset offset) const {
             node = node->right.get();
         }
     }
+    if (node->isMissing()) {
+        return {newlines + estimated(remaining, node->metrics.bytes, node->metrics.newlines)};
+    }
     const std::string_view text = node->text().substr(0, static_cast<std::size_t>(remaining));
     return {newlines + std::count(text.begin(), text.end(), '\n')};
 }
@@ -398,6 +481,13 @@ ByteOffset Rope::lineStart(LineIndex line) const {
             node = node->right.get();
         }
     }
+    if (node->isMissing()) {
+        const bool isAtEnd = remaining == node->metrics.newlines && node->endsLine;
+        // Every line before it has at least its newline.
+        const std::int64_t about =
+            std::max(remaining, estimated(remaining, node->metrics.newlines + 1, node->metrics.bytes));
+        return {bytes + (isAtEnd ? node->metrics.bytes : about)};
+    }
     const char* start = node->data;
     const char* cursor = start;
     const char* limit = start + node->metrics.bytes;
@@ -406,6 +496,18 @@ ByteOffset Rope::lineStart(LineIndex line) const {
         --remaining;
     }
     return {bytes + (cursor - start)};
+}
+
+ByteOffset Rope::boundary(ByteOffset offset) const {
+    offset = std::clamp(offset, ByteOffset{0}, endOffset());
+    while (offset > ByteOffset{0} && offset < endOffset()) {
+        const Chunk found = chunk(offset);
+        if (!isContinuation(found.text[static_cast<std::size_t>(offset - found.start)])) {
+            break;
+        }
+        offset = offset - 1;
+    }
+    return offset;
 }
 
 ByteOffset Rope::lineEnd(LineIndex line) const {

@@ -38,6 +38,11 @@ type Options struct {
 	Name string
 	// ContainerSockets are where to ask which files containers have mounted.
 	ContainerSockets []string
+	// Memory is how much this computer has, or 0 when that isn't known.
+	Memory int64
+	// SmallAtMost is how large a document can be for reading or writing all of it to cost nothing anyone
+	// would notice, so its texts are kept whole. 0 is the usual.
+	SmallAtMost int64
 }
 
 // Store is every document.
@@ -48,6 +53,8 @@ type Store struct {
 	folder  string
 	name    string
 	sockets []string
+	memory  int64
+	small   int64
 
 	// keeping is for the journal, the groups, and putting a new image in a document.
 	keeping sync.Mutex
@@ -92,17 +99,27 @@ func newDocument(image image) *document {
 func Load(options Options) (*Store, error) {
 	s := &Store{
 		access: options.Access, watcher: options.Watcher, log: options.Log, folder: options.DataFolder,
-		sockets: options.ContainerSockets, name: options.Name, listChanged: func() {},
+		sockets: options.ContainerSockets, name: options.Name, memory: options.Memory, small: cmp.Or(options.SmallAtMost, smallAtMost), listChanged: func() {},
 		byID: map[string]*document{}, byPath: map[string]*document{},
 	}
 	started := time.Now()
-	opened, isDamaged, err := journal.Open(filepath.Join(options.DataFolder, "documents.journal"), s.take)
+	histories := map[string]history{}
+	opened, isDamaged, err := journal.Open(filepath.Join(options.DataFolder, "documents.journal"), func(body []byte) error {
+		return s.take(histories, body)
+	})
 	if err != nil {
 		return nil, err //nolint:wrapcheck // It says what failed.
 	}
 	s.journal = opened
 	if isDamaged {
 		s.log.Error("the journal of documents was damaged, so it was copied aside, and what could be read is used")
+	}
+	lost := s.restore(histories)
+	if lost > 0 {
+		s.log.Error("some unsaved edits couldn't be read, so a copy of the journal is kept", "documents", lost)
+		if err := s.journal.SetAside(); err != nil {
+			return nil, err //nolint:wrapcheck // It says what failed.
+		}
 	}
 	kept := 0
 	for _, document := range s.byID {
@@ -116,9 +133,28 @@ func Load(options Options) (*Store, error) {
 	if err := s.writeAfresh(); err != nil {
 		// What's there is still whole.
 		s.log.Error("the journal couldn't be written afresh", "error", err)
+	} else if !isDamaged && lost == 0 {
+		s.removeOtherCopies()
 	}
 	s.log.Info("read the documents", "known", len(s.byID), "unsaved", kept, "took", time.Since(started).Round(time.Millisecond))
 	return s, nil
+}
+
+// restore makes the documents that the journal has, and gives how many it can't. Those are forgotten, so
+// that clients that have them open give back what they have.
+func (s *Store) restore(histories map[string]history) (lost int) {
+	for id, history := range histories {
+		image, err := s.restored(history)
+		if err != nil {
+			s.log.Error("a document couldn't be read", "error", err)
+			lost++
+			continue
+		}
+		made := newDocument(image)
+		made.isKept = image.hasSomethingToLose()
+		s.byID[id] = made
+	}
+	return lost
 }
 
 // Close closes the journal, once nobody uses the store any more.
@@ -349,9 +385,16 @@ func (s *Store) release(d *document) {
 		return
 	}
 	if d.image.HasText && !d.image.hasSomethingToLose() {
+		isLarge := !d.image.isSmall(s.small)
+		if from := d.image.source; from != nil && from.copied != nil {
+			s.removeCopies([]string{from.copied.name})
+		}
 		s.keeping.Lock()
-		defer s.keeping.Unlock()
-		d.image = d.image.atRest()
+		d.image = d.image.atRest(s.small)
+		s.keeping.Unlock()
+		if isLarge {
+			s.changedSize(true)
+		}
 	}
 }
 

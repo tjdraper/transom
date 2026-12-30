@@ -378,13 +378,12 @@ Indentation EditorConfigSettings::indentation(Indentation found) const {
     return found;
 }
 
-std::string EditorConfigSettings::encodingToSaveIn(const Document& document, const std::string& current) const {
+std::string EditorConfigSettings::encodingToSaveIn(const Rope& text, const std::string& current) const {
     if (encoding_.empty() || encoding_ == current) {
         return {};
     }
     bool isAscii = true;
     bool isLatin = true;
-    const Rope& text = document.text();
     for (ByteOffset offset{0}; offset < text.endOffset();) {
         const std::string_view chunk = text.chunk(offset).text;
         for (const char character : chunk) {

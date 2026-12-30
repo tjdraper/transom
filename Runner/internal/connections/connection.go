@@ -52,7 +52,7 @@ type connection struct {
 
 func newLocalConnection(server *Server, conn *net.UnixConn) *connection {
 	c := newConnection(server, conn, server.waitingAtMost)
-	c.documents = server.Documents.NewClient(server.Runner.Name, c.notify)
+	c.documents = server.Documents.NewClient(server.Runner.Name, true, c.notify)
 	return c
 }
 
@@ -301,14 +301,12 @@ func (c *connection) finish(id int64) {
 }
 
 func (c *connection) answer(id int64, result any, refusal *protocol.Error) {
-	envelope := protocol.Envelope{JSONRPC: "2.0", ID: &id, Error: refusal}
+	var body []byte
 	var err error
 	if refusal == nil {
-		envelope.Result, err = json.Marshal(result)
-	}
-	var body []byte
-	if err == nil {
-		body, err = json.Marshal(envelope)
+		body, err = protocol.EncodeResult(id, result)
+	} else {
+		body, err = json.Marshal(protocol.Envelope{JSONRPC: "2.0", ID: &id, Error: refusal})
 	}
 	if err != nil || len(body) > protocol.MaxMessageSize {
 		c.server.Log.Error("an answer couldn't be sent", "tooLarge", err == nil)

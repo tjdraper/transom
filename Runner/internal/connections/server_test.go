@@ -79,6 +79,12 @@ func start(t *testing.T, change func(*Server)) runningServer {
 // startIn starts a runner on what another left in its data folder.
 func startIn(t *testing.T, folder string, change func(*Server)) runningServer {
 	t.Helper()
+	return startKeeping(t, folder, 0, change)
+}
+
+// startKeeping does too, and takes documents over a size for large ones. 0 is the usual.
+func startKeeping(t *testing.T, folder string, small int64, change func(*Server)) runningServer {
+	t.Helper()
 	log := slog.New(slog.DiscardHandler)
 	reached, watcher := access.New("/home/sam"), watching.New()
 	kept, err := projects.Load(projects.Options{DataFolder: folder, Access: reached, Watcher: watcher, Log: log})
@@ -88,7 +94,7 @@ func startIn(t *testing.T, folder string, change func(*Server)) runningServer {
 	user := repositories.NewUser(reached)
 	rules := &ignoring.Finder{User: user, Projects: kept.Folders}
 	kept.UseRules(rules)
-	open, err := documents.Load(documents.Options{DataFolder: folder, Access: reached, Watcher: watcher, Log: log, Name: "Desk"})
+	open, err := documents.Load(documents.Options{DataFolder: folder, Access: reached, Watcher: watcher, Log: log, Name: "Desk", SmallAtMost: small})
 	if err != nil {
 		t.Fatal(err)
 	}

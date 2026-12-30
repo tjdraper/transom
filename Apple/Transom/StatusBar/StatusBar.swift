@@ -29,6 +29,7 @@ final class StatusBar: NSView {
 
     private let project: OpenProject
     private var buttons: [Item: StatusBarButton] = [:]
+    private let loading = LoadingProgress()
     private var isUpdateDue = false
 
     init(project: OpenProject) {
@@ -47,6 +48,10 @@ final class StatusBar: NSView {
                 right.append(button)
             }
         }
+        loading.onStop = { [weak self] in
+            self?.file?.stopOpening()
+        }
+        left.append(loading)
         let stack = NSStackView()
         stack.setViews(left, in: .leading)
         stack.setViews(right, in: .trailing)
@@ -124,6 +129,7 @@ final class StatusBar: NSView {
 
     private func showFile() {
         set(.trouble, trouble, symbol: "exclamationmark.triangle")
+        loading.show(file)
         guard let file, file.isReady, let textView = tab?.editor?.canvas.textView else {
             for item in [Item.position, .language, .indentation, .encoding, .lineEndings] {
                 set(item, nil)

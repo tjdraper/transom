@@ -85,7 +85,7 @@ void testSettings() {
     const auto encoded = [&](const std::string& text, const std::string& current) {
         Document* document = Document::create();
         document->setText(text);
-        const std::string encoding = php.encodingToSaveIn(*document, current);
+        const std::string encoding = php.encodingToSaveIn(document->text(), current);
         transomReleaseDocument(document);
         return encoding;
     };

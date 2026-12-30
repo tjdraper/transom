@@ -1,5 +1,6 @@
 // Every header is listed, since the build doesn't notice a new one in a folder it has already read.
 module TransomCore {
+    header "TransomCore/ArrivingText.h"
     header "TransomCore/Characters.h"
     header "TransomCore/Document.h"
     header "TransomCore/DocumentView.h"

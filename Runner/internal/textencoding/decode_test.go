@@ -23,7 +23,7 @@ func TestDecode(t *testing.T) {
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
 			// Act
-			text, encoding, ok := Decode([]byte(test.data))
+			text, encoding, ok := DecodeBytes([]byte(test.data))
 
 			// Assert
 			if text != test.text || encoding != test.encoding || ok != test.ok {

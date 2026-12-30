@@ -39,7 +39,7 @@ public struct SessionOptions {
 public enum SessionError: Error, Equatable, Sendable {
     case answerWithoutResult
     case savedCountMismatch(sent: Int, answered: Int)
-    case emptyPiece
+    case wrongPiece
 }
 
 extension Envelope {

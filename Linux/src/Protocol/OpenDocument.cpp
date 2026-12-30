@@ -23,11 +23,7 @@ QString hashOf(const transom::Rope& text) {
 
 // Where the upload's piece from start ends, which is never inside a code point.
 transom::ByteOffset pieceEnd(const transom::Rope& text, transom::ByteOffset start) {
-    transom::ByteOffset end = std::min(start + kPieceSize, text.endOffset());
-    while (end > start && !isBoundary(text, end)) {
-        end = end - 1;
-    }
-    return end;
+    return text.boundary(std::min(start + kPieceSize, text.endOffset()));
 }
 
 } // namespace
@@ -41,6 +37,17 @@ OpenDocument::OpenDocument(const KeptDocument& kept, IdMaker newId)
     } else {
         isDamaged_ = true;
     }
+}
+
+void OpenDocument::want(transom::LineIndex line) {
+    if (reading_) {
+        reading_->text.want(line);
+    }
+}
+
+void OpenDocument::openAgain(qint64 largest) {
+    disconnected();
+    largest_ = largest;
 }
 
 TypingResult OpenDocument::type(const Changes& changes) {
@@ -137,11 +144,13 @@ std::optional<DocumentRequest> OpenDocument::next(bool canClose) {
     case Step::Opening:
         return std::nullopt;
     }
-    if (reading_ && !reading_->isAsked) {
-        return nextPiece(reading_);
-    }
-    if (!unread_.empty() && !unread_.front()->isAsked) {
-        return nextPiece(unread_.front());
+    const bool isLeft = isClosing_ && canClose && !hasUnanswered();
+    if (!isLeft) {
+        for (const std::shared_ptr<Arriving>& arriving : {reading_, unread_.empty() ? nullptr : unread_.front()}) {
+            if (std::optional<DocumentRequest> request = nextPiece(arriving)) {
+                return request;
+            }
+        }
     }
     if (!waiting_ && isLoaded_ && !reading_ && (!typed_.empty() || isBehind_)) {
         SplitChanges split = splitChanges(typed_, kEditWeightLimit);
@@ -165,7 +174,7 @@ std::optional<DocumentRequest> OpenDocument::next(bool canClose) {
         choice_.reset();
         return request;
     }
-    if (isClosing_ && canClose && !hasUnanswered()) {
+    if (isLeft) {
         isClosing_ = false;
         isLeaving_ = true;
         return DocumentRequest{.method = QStringLiteral("document/close"),
@@ -180,7 +189,7 @@ std::optional<DocumentRequest> OpenDocument::next(bool canClose) {
 
 DocumentRequest OpenDocument::nextOpen() {
     step_ = Step::Opening;
-    OpenRequest request{.path = path_, .have = std::nullopt};
+    OpenRequest request{.path = path_, .have = std::nullopt, .largest = isLoaded_ ? 0 : largest_};
     if (isLoaded_) {
         request.have = Have{.documentId = shared_.documentId, .version = shared_.version, .hash = hashOf(shared_.text)};
     }
@@ -363,78 +372,81 @@ Problem OpenDocument::take(const std::optional<Merged>& merged) {
 }
 
 void OpenDocument::startReading(const OpenResult& result) {
+    const transom::Rope beginning = transom::Rope::fromText(result.text.text.value_or(QByteArray()).toStdString());
     reading_ = std::make_shared<Arriving>(
-        Arriving{.version = result.version,
-                 .conflictId = {},
-                 .text = transom::Rope::fromText(result.text.text.value_or(QByteArray()).toStdString()),
-                 .size = result.size});
+        Arriving{.version = result.version, .conflictId = {}, .text = {result.size.value, result.lines, beginning}});
     if (!isLoaded_) {
-        text_ = reading_->text;
+        text_ = reading_->text.text();
     }
     finishReading();
 }
 
 void OpenDocument::finishReading() {
-    if (!reading_ || reading_->text.endOffset() < reading_->size) {
+    if (!reading_ || !reading_->text.isWhole()) {
         return;
     }
     shared_.documentId = followedId_;
-    shared_.text = reading_->text;
+    shared_.text = reading_->text.text();
     shared_.version = reading_->version;
-    text_ = reading_->text;
+    text_ = shared_.text;
     reading_.reset();
     isLoaded_ = true;
 }
 
-DocumentRequest OpenDocument::nextPiece(const std::shared_ptr<Arriving>& piece) {
-    piece->isAsked = true;
-    const ReadRequest request{.documentId = followedId_,
-                              .version = piece->version,
-                              .conflictId = piece->conflictId,
-                              .offset = piece->text.endOffset(),
-                              .length = kPieceSize};
-    return {.method = QStringLiteral("document/read"),
-            .params = request.toJson(),
-            .answer = [this, piece](const MessageEnvelope& envelope) { return pieceArrived(piece, envelope); }};
+std::optional<DocumentRequest> OpenDocument::nextPiece(const std::shared_ptr<Arriving>& arriving) {
+    const transom::TextPiece piece = arriving ? arriving->text.next() : transom::TextPiece{};
+    if (!piece.isNeeded) {
+        return std::nullopt;
+    }
+    const ReadRequest request{
+        .documentId = followedId_, .version = arriving->version, .conflictId = arriving->conflictId, .piece = piece};
+    return DocumentRequest{.method = QStringLiteral("document/read"),
+                           .params = request.toJson(),
+                           .answer = [this, arriving, piece](const MessageEnvelope& envelope) {
+                               return pieceArrived(arriving, piece, envelope);
+                           }};
 }
 
-Problem OpenDocument::pieceArrived(const std::shared_ptr<Arriving>& piece, const MessageEnvelope& envelope) {
+Problem OpenDocument::pieceArrived(const std::shared_ptr<Arriving>& arriving, const transom::TextPiece& asked,
+                                   const MessageEnvelope& envelope) {
+    const bool isReading = reading_ == arriving;
+    if (!isReading && (unread_.empty() || unread_.front() != arriving)) {
+        // Something was typed since, or another piece was refused.
+        return std::nullopt;
+    }
     if (envelope.error) {
-        pieceRefused(piece, *envelope.error);
+        pieceRefused(arriving, *envelope.error);
         return std::nullopt;
     }
     const std::optional<ReadResult> result = resultOf<ReadResult>(envelope);
     if (!result) {
         return unreadAnswer(envelope);
     }
-    const transom::ByteOffset end = piece->text.endOffset();
-    if (result->text.isEmpty() && end < result->size) {
-        return QStringLiteral("a piece of a text arrived empty");
+    const transom::Rope piece = transom::Rope::fromText(result->text.toStdString());
+    if (!arriving->text.take(asked, result->offset, result->line, result->size.value, piece)) {
+        return QStringLiteral("a piece of a text can't be where it says it is");
     }
-    piece->isAsked = false;
-    piece->text =
-        piece->text.replacing({.start = end, .end = end}, transom::Rope::fromText(result->text.toStdString()));
-    piece->size = result->size;
-    if (reading_ == piece) {
+    if (isReading) {
         if (!isLoaded_) {
-            text_ = piece->text;
+            text_ = arriving->text.text();
         }
         finishReading();
-    } else if (!unread_.empty() && unread_.front() == piece && piece->text.endOffset() >= piece->size) {
+    } else if (arriving->text.isWhole()) {
         unread_.pop_front();
-        others_[piece->conflictId] = {.isSent = true, .text = QByteArray::fromStdString(piece->text.string())};
+        others_[arriving->conflictId] = {.isSent = true,
+                                         .text = QByteArray::fromStdString(arriving->text.text().string())};
         fillConflicts();
     }
     return std::nullopt;
 }
 
-void OpenDocument::pieceRefused(const std::shared_ptr<Arriving>& piece, const ProtocolError& refusal) {
-    if (reading_ == piece) {
+void OpenDocument::pieceRefused(const std::shared_ptr<Arriving>& arriving, const ProtocolError& refusal) {
+    if (reading_ == arriving) {
         reading_.reset();
         refuse(refusal);
         return;
     }
-    if (!unread_.empty() && unread_.front() == piece) {
+    if (!unread_.empty() && unread_.front() == arriving) {
         unread_.pop_front();
     }
 }

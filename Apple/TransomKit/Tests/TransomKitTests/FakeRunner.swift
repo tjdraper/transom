@@ -1,5 +1,6 @@
 import Foundation
 import Synchronization
+import TransomCore
 @testable import TransomKit
 
 /// A runner with one document, `/a`, which other programs change only at its start and its end, so
@@ -21,6 +22,7 @@ final class FakeRunner: Sendable {
         var encoding = JSONValue.string("utf-8")
         // The first version is 1. Each has what another program did to make it, if one did.
         var versions: [(text: String, outside: Outside?)]
+        var piece = Int.max
         var edits: [String: Int] = [:]
         var connection: Connection?
         var refusesToSave = false
@@ -67,8 +69,9 @@ final class FakeRunner: Sendable {
 
     private let contents: Mutex<Contents>
 
-    init(text: String) {
-        contents = Mutex(Contents(versions: [(text, nil)]))
+    /// Gives texts in pieces of at most `piece` bytes, if there's a limit.
+    init(text: String, piece: Int = .max) {
+        contents = Mutex(Contents(versions: [(text, nil)], piece: piece))
     }
 
     var text: String {
@@ -136,8 +139,9 @@ final class FakeRunner: Sendable {
                         "name": .string("Desk"), "version": .string("1"), "platform": .string("linux"),
                     ]),
                 ]))
-            case "document/open":
-                return Envelope(id: request.id, result: try Self.open(params, in: contents))
+            case "document/open", "document/read":
+                let give = request.method == "document/open" ? Self.open : Self.read
+                return Envelope(id: request.id, result: try give(params, contents))
             case "document/edit":
                 return Envelope(id: request.id, result: try Self.edit(params, in: &contents))
             case "document/setEncoding":
@@ -167,22 +171,42 @@ final class FakeRunner: Sendable {
         }
     }
 
-    private static func open(_ params: JSONValue, in contents: Contents) throws -> JSONValue {
+    private static func open(_ params: JSONValue, _ contents: Contents) throws -> JSONValue {
         let have = params.members["have"]?.members["version"]
         let current = contents.versions[contents.versions.count - 1].text
         var result: [String: JSONValue] = [
             "documentId": .string("doc_1"),
             "version": .integer(Int64(contents.versions.count)),
             "size": .integer(Int64(current.utf8.count)),
+            "lines": .integer(Int64(current.utf8.count { $0 == UInt8(ascii: "\n") } + 1)),
             "state": contents.state,
         ]
         if let have = try have?.decode(as: Int.self) {
             result["from"] = .integer(Int64(have))
             result["changes"] = try changes(from: contents.versions[have - 1].text, to: current)
         } else {
-            result["text"] = .string(current)
+            let text = DocumentText(current)
+            let end = text.boundary(ByteOffset(min(contents.piece, text.end.bytes)))
+            result["text"] = .string(text.string(from: 0, to: end))
         }
         return .object(result)
+    }
+
+    private static func read(_ params: JSONValue, _ contents: Contents) throws -> JSONValue {
+        let asked = try params.decode(as: DocumentReadRequest.self)
+        let text = DocumentText(contents.versions[Int(asked.version?.rawValue ?? 0) - 1].text)
+        var start = text.boundary(asked.offset ?? 0)
+        if let line = asked.line {
+            start = ByteOffset(Int(text.rope.lineStart(transom.LineIndex(value: line)).value))
+        }
+        // At least a character, however small the pieces are.
+        let length = max(min(asked.length.bytes, contents.piece), 4)
+        let end = text.boundary(min((asked.offset ?? start) + ByteOffset(length), text.end))
+        return .object([
+            "offset": .integer(Int64(start.bytes)), "text": .string(text.string(from: start, to: end)),
+            "size": .integer(Int64(text.end.bytes)),
+            "line": .integer(text.rope.line(transom.ByteOffset(value: Int64(start.bytes))).value),
+        ])
     }
 
     private static func edit(_ params: JSONValue, in contents: inout Contents) throws -> JSONValue {

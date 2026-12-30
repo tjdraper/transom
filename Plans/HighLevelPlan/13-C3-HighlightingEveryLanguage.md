@@ -7,7 +7,7 @@ References like §3 point to [00-Info.md](00-Info.md).
 - **The app's half of a language module** (§8): file names and extensions, the grammar and its highlighting rules, folding, comment style, brackets, and indentation.
 - **It ships inside the apps.** iOS can't load a grammar as code, and the highlighting rules only work with the grammar they were written for, so the two are never on different versions.
 - **Every language in §8,** including languages inside others: PHP and JavaScript in HTML, CSS in HTML, and SQL in PHP strings where marked.
-- **A sample file for each language,** with a test of its highlighting, for C11 to theme and later grammar updates to be checked against.
+- **A sample file for each language,** with a test of its highlighting, for C12 to theme and later grammar updates to be checked against.
 - **Check the apps' size and launch time** with every grammar in.
 
 **Done when:** every language in §8 is highlighted correctly in its sample file on the Mac, and passes the same test on iOS and Linux.
@@ -57,6 +57,6 @@ Some parsers can't read all valid code. What they can't read has less color, or 
 ## For the slices that build on this
 
 - **C4:** a module's `brackets`, `quotes`, `lineComment`, `blockComment`, `indentAfter`, and `outdentWords` are in `Language::info()`, and nothing uses them yet.
-- **C6:** `Document::foldEnd` says what can be folded. Fold queries aren't compiled until it's called.
-- **C11:** `EditorTheme.color(for:)` gives each `StyleId` its color. `Languages/README.md` says what each is for.
+- **C7:** `Document::foldEnd` says what can be folded. Fold queries aren't compiled until it's called.
+- **C12:** `EditorTheme.color(for:)` gives each `StyleId` its color. `Languages/README.md` says what each is for.
 - **G2:** a fragment has its `styles`, and the app runs `ParseJob`s as `BackgroundParsing` does in the Mac app.

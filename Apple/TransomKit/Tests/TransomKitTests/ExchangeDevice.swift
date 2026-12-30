@@ -52,6 +52,8 @@ final class ExchangeDevice {
             session.connected()
         } else if step.relaunches == true {
             try relaunch()
+        } else if let scrolling = step.scrolls {
+            try document(scrolling.documentId, at: index).want(line: scrolling.line)
         } else if let showing = step.shows {
             try show(showing, at: index)
         } else {
@@ -134,18 +136,19 @@ final class ExchangeDevice {
         let base = try document(id, at: index).shared.text
         let removed = want.removeValue(forKey: "changes")
         let fixed = try #require(removed).decode(as: [Change].self)
-        let wanted = try Change.apply(fixed, to: base)
+        let wanted = try base.applying(fixed)
         let sent = have.removeValue(forKey: "changes")
         let changes = try #require(sent).decode(as: [Change].self)
-        let made = try Change.apply(changes, to: base)
-        #expect(Array(made.utf8) == Array(wanted.utf8), "step \(index): \(name) sent the changes \(changes)")
+        let made = try base.applying(changes)
+        #expect(made == wanted, "step \(index): \(name) sent the changes \(changes)")
     }
 
     /// Asks for what a session never asks for by itself.
     private func ask(_ method: String, params: JSONValue, at index: Int) throws {
         switch method {
         case "document/open":
-            _ = session.open(try params.decode(as: DocumentOpenRequest.self).path)
+            let open = try params.decode(as: DocumentOpenRequest.self)
+            _ = session.open(open.path, largest: open.largest)
         case "document/close":
             try document(try params.decode(as: DocumentReference.self).documentID, at: index).close()
         case "document/setEncoding":
@@ -185,7 +188,8 @@ final class ExchangeDevice {
         }
         let document = try document(try #require(want.documentId), at: index)
         let text = try #require(want.text)
-        #expect(Array(document.text.utf8) == Array(text.utf8), "step \(index): \(name) shows \(document.text)")
+        let shown = document.reading?.beginning ?? document.text
+        #expect(shown == DocumentText(text), "step \(index): \(name) shows \(shown.string)")
         #expect(document.state.unsaved == want.unsaved, "step \(index): unsaved on \(name)")
         let others = try document.state.conflicts.map { conflict in
             Array(try #require(conflict.other.text, "step \(index): a conflict has no other text").utf8)

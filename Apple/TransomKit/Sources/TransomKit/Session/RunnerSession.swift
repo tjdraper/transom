@@ -78,22 +78,26 @@ public final class RunnerSession {
 
     /// Follows a file. One that's open already is given back, and one that turns out to be open under
     /// another path says so with `sameAs`. One the runner refused is tried again.
-    public func open(_ path: String) -> OpenDocument {
+    ///
+    /// A file with more bytes than `largest` is refused, if there's a limit.
+    public func open(_ path: String, largest: Int? = nil) -> OpenDocument {
         // Byte for byte, since Linux takes two ways of writing a letter as two files.
-        if let open = documents.first(where: { $0.path.utf8.elementsEqual(path.utf8) && !$0.isLeaving }) {
+        if let open = documents.first(where: { $0.path.utf8.elementsEqual(path.utf8) && !$0.isLeaving && !$0.isLost }) {
             open.isClosing = false
             if open.step == .stopped {
                 open.disconnected()
+                open.largest = largest
             }
             return open
         }
         let document = OpenDocument(path: path, newID: options.newID)
+        document.largest = largest
         documents.append(document)
         return document
     }
 
     public func document(withID id: String) -> OpenDocument? {
-        documents.first { ($0.followedID == id || $0.shared.documentID == id) && !$0.isLeaving }
+        documents.first { ($0.followedID == id || $0.shared.documentID == id) && !$0.isLeaving && !$0.isLost }
     }
 
     /// Saves documents once everything typed in them has been answered. One that can't be saved is
@@ -174,7 +178,7 @@ public final class RunnerSession {
     // Leaves one document for each file, since the runner sends this connection only one set of changes.
     private func mergeIfOpenAlready(_ document: OpenDocument) {
         let other = documents.first {
-            $0 !== document && !$0.isLeaving && $0.followedID == document.followedID
+            $0 !== document && !$0.isLeaving && !$0.isLost && $0.followedID == document.followedID
         }
         guard let other else {
             return

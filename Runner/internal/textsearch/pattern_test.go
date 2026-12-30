@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/tjdraper/transom/Runner/internal/protocol"
+	"github.com/tjdraper/transom/Runner/internal/rope"
 )
 
 // marked puts each match in a text between brackets, or its replacement in its place.
@@ -30,11 +31,11 @@ func marked(t *testing.T, text string, asked protocol.SearchText) string {
 		}
 		changes = append(changes, change)
 	}
-	result, err := protocol.Apply(text, changes)
+	result, err := protocol.Apply(rope.New(text), changes)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return result
+	return result.String()
 }
 
 func TestWhatMatches(t *testing.T) {

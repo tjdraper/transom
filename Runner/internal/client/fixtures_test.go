@@ -9,6 +9,7 @@ import (
 
 	"github.com/tjdraper/transom/Runner/internal/protocol"
 	"github.com/tjdraper/transom/Runner/internal/protocoltest"
+	"github.com/tjdraper/transom/Runner/internal/rope"
 )
 
 // A device in an exchange, with its session and the IDs its requests have in the fixture.
@@ -93,6 +94,8 @@ func (d *device) take(t *testing.T, i int, step protocoltest.Step, names protoco
 	case step.Reverts != nil:
 		d.isHeld = true
 		d.must(t, i, d.document(t, i, step.Reverts.DocumentID).Revert())
+	case step.Scrolls != nil:
+		d.document(t, i, step.Scrolls.DocumentID).Want(step.Scrolls.Line)
 	case step.Drops:
 		d.session.Disconnected()
 		d.ids = map[string]int64{}
@@ -181,7 +184,7 @@ func (d *device) expect(t *testing.T, i int, message json.RawMessage, names prot
 		}
 		d.must(t, i, json.Unmarshal(want.Params, &fixed))
 		// Two ways of writing the same edit are both right.
-		if mustApply(document.shared.Text, edit.Changes) != mustApply(document.shared.Text, fixed.Changes) {
+		if !rope.Equal(mustApply(document.shared.Text, edit.Changes), mustApply(document.shared.Text, fixed.Changes)) {
 			t.Fatalf("step %d: %s sent the changes %v, not %v", i, d.name, edit.Changes, fixed.Changes)
 		}
 		delete(wantParams.(map[string]any), "changes")
@@ -202,7 +205,7 @@ func (d *device) ask(t *testing.T, i int, method string, params json.RawMessage)
 	case "document/open":
 		var open protocol.OpenDocument
 		d.must(t, i, json.Unmarshal(params, &open))
-		d.session.Open(open.Path)
+		d.session.OpenWithin(open.Path, open.Largest)
 	case "document/close":
 		var closed protocol.DocumentID
 		d.must(t, i, json.Unmarshal(params, &closed))

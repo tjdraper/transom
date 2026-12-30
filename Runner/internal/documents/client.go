@@ -4,10 +4,10 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"unicode/utf8"
 
 	"github.com/tjdraper/transom/Runner/internal/merging"
 	"github.com/tjdraper/transom/Runner/internal/protocol"
+	"github.com/tjdraper/transom/Runner/internal/rope"
 )
 
 const (
@@ -32,6 +32,9 @@ type Answer[Result any] func(Result, *protocol.Error)
 type Client struct {
 	store *Store
 	name  string
+	// isLocal is whether the client is on the runner's own computer, whose memory then holds what it opens
+	// twice.
+	isLocal bool
 	// notify mustn't wait.
 	notify func(method string, params any)
 
@@ -54,14 +57,14 @@ type following struct {
 
 // unread is a text the client hasn't read all of.
 type unread struct {
-	text string
+	text rope.Rope
 	// left are the parts it hasn't, in order.
-	left [][2]int
+	left [][2]int64
 }
 
 // NewClient makes one for a device with a name.
-func (s *Store) NewClient(name string, notify func(method string, params any)) *Client {
-	return &Client{store: s, name: name, notify: notify, following: map[string]*following{}, uploads: map[string]*upload{}}
+func (s *Store) NewClient(name string, isLocal bool, notify func(method string, params any)) *Client {
+	return &Client{store: s, name: name, isLocal: isLocal, notify: notify, following: map[string]*following{}, uploads: map[string]*upload{}}
 }
 
 // Leave stops following everything, once none of the client's requests is running.
@@ -157,9 +160,11 @@ func (d *document) state(f *following, room *int) protocol.DocumentState {
 		sent := protocol.Conflict{ConflictID: conflict.ID, Start: conflict.Start, End: conflict.End, From: conflict.From}
 		if f == nil || !f.told[conflict.ID] {
 			sent.Other = protocol.SentText{Sent: true}
-			if size := encodedSize(*conflict.Other); len(*conflict.Other) <= pieceAtMost && size <= *room {
-				sent.Other.Text = conflict.Other
-				*room -= size
+			if len(*conflict.Other) <= pieceAtMost {
+				if size := encodedSize(*conflict.Other); size <= *room {
+					sent.Other.Text = conflict.Other
+					*room -= size
+				}
 			}
 			if f != nil {
 				f.told[conflict.ID] = true
@@ -180,7 +185,11 @@ func roomInMessage() *int {
 func (d *document) fitting(f *following, changes []protocol.Change, room *int) []protocol.Change {
 	size := 0
 	for _, change := range changes {
-		size += changeRoom + encodedSize(change.Text)
+		size += changeRoom + len(change.Text)
+		if size > *room {
+			break
+		}
+		size += encodedSize(change.Text) - len(change.Text)
 	}
 	if size > *room {
 		if f != nil {
@@ -245,28 +254,28 @@ func (d *document) edited(f *following, version protocol.Version) (protocol.Edit
 	return result, nil
 }
 
-func (f *following) willRead(version protocol.Version, text string, from int) {
-	if from < len(text) {
-		f.unread[version] = &unread{text: text, left: [][2]int{{from, len(text)}}}
+func (f *following) willRead(version protocol.Version, text rope.Rope, from int64) {
+	if from < text.Size() {
+		f.unread[version] = &unread{text: text, left: [][2]int64{{from, text.Size()}}}
 	}
 }
 
 // hasRead takes a part off what's left, and lets go of the text once there's nothing.
-func (f *following) hasRead(version protocol.Version, start, end int) {
+func (f *following) hasRead(version protocol.Version, start, end int64) {
 	reading := f.unread[version]
 	if reading == nil {
 		return
 	}
-	var left [][2]int
+	var left [][2]int64
 	for _, part := range reading.left {
 		if start > part[0] {
-			left = append(left, [2]int{part[0], min(part[1], start)})
+			left = append(left, [2]int64{part[0], min(part[1], start)})
 		}
 		if end < part[1] {
-			left = append(left, [2]int{max(part[0], end), part[1]})
+			left = append(left, [2]int64{max(part[0], end), part[1]})
 		}
 	}
-	reading.left = slices.DeleteFunc(left, func(part [2]int) bool { return part[0] >= part[1] })
+	reading.left = slices.DeleteFunc(left, func(part [2]int64) bool { return part[0] >= part[1] })
 	if len(reading.left) == 0 {
 		delete(f.unread, version)
 	}
@@ -275,39 +284,52 @@ func (f *following) hasRead(version protocol.Version, start, end int) {
 // Read answers document/read.
 func (c *Client) Read(asked protocol.ReadDocument) (protocol.ReadDocumentResult, *protocol.Error) {
 	var none protocol.ReadDocumentResult
-	if asked.Offset < 0 || asked.Length <= 0 || asked.Length > pieceAtMost {
+	if (asked.Offset != nil) == (asked.Line != nil) || asked.Length <= 0 || asked.Length > pieceAtMost {
 		return none, protocol.InvalidParams()
 	}
 	d, f, refusal := c.take(asked.DocumentID)
 	if refusal != nil {
 		return none, refusal
 	}
+	defer c.store.release(d)
 	text, refusal := d.readable(f, asked)
-	start := int(asked.Offset)
-	if refusal == nil && (start > len(text) || (start < len(text) && !utf8.RuneStart(text[start]))) {
-		refusal = protocol.InvalidParams()
-	}
 	if refusal != nil {
-		c.store.release(d)
 		return none, refusal
 	}
-	end := pieceEnd(text, start, int(asked.Length))
+	at, ok := placeIn(text, asked)
+	if !ok {
+		return none, protocol.InvalidParams()
+	}
+	// Pieces that are asked for one after another meet, wherever the characters are.
+	start, end := text.Boundary(at), text.Boundary(min(at+asked.Length, text.Size()))
+	if end == start {
+		end = afterOne(text, start)
+	}
 	if f != nil && asked.ConflictID == "" {
 		f.hasRead(asked.Version, start, end)
 	}
-	c.store.release(d)
-	return protocol.ReadDocumentResult{Text: text[start:end], Size: int64(len(text)), Line: int64(strings.Count(text[:start], "\n"))}, nil
+	return protocol.ReadDocumentResult{
+		Offset: protocol.ByteOffset(start), Text: text.Slice(start, end).String(), Size: text.Size(), Line: text.Line(start),
+	}, nil
 }
 
-func (d *document) readable(f *following, asked protocol.ReadDocument) (string, *protocol.Error) {
+// placeIn is where a piece was asked for, and false when the text has no such place.
+func placeIn(text rope.Rope, asked protocol.ReadDocument) (int64, bool) {
+	if asked.Line != nil {
+		return text.LineStart(*asked.Line), *asked.Line >= 0 && *asked.Line <= text.Newlines()
+	}
+	return int64(*asked.Offset), *asked.Offset >= 0 && int64(*asked.Offset) <= text.Size()
+}
+
+func (d *document) readable(f *following, asked protocol.ReadDocument) (rope.Rope, *protocol.Error) {
 	if asked.ConflictID != "" {
 		for _, conflict := range d.image.Conflicts {
 			if conflict.ID == asked.ConflictID {
-				return *conflict.Other, nil
+				return rope.New(*conflict.Other), nil
 			}
 		}
 		// It was settled, or replaced by another.
-		return "", protocol.OutOfDate()
+		return rope.Rope{}, protocol.OutOfDate()
 	}
 	if f != nil && f.unread[asked.Version] != nil {
 		return f.unread[asked.Version].text, nil
@@ -315,19 +337,14 @@ func (d *document) readable(f *following, asked protocol.ReadDocument) (string, 
 	if text, ok := d.image.at(asked.Version); ok {
 		return text, nil
 	}
-	return "", protocol.VersionGone()
+	return rope.Rope{}, protocol.VersionGone()
 }
 
-// pieceEnd is where a piece ends that's no longer than length, between code points. It has at least
-// one.
-func pieceEnd(text string, start, length int) int {
-	end := min(start+length, len(text))
-	for end > start && end < len(text) && !utf8.RuneStart(text[end]) {
-		end--
-	}
-	if end == start && start < len(text) {
-		_, size := utf8.DecodeRuneInString(text[start:])
-		end += size
+// afterOne is the end of the code point at a place.
+func afterOne(text rope.Rope, at int64) int64 {
+	end := min(at+1, text.Size())
+	for !text.IsBoundary(end) {
+		end++
 	}
 	return end
 }

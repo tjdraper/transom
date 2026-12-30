@@ -30,7 +30,7 @@ C1 used macOS's window tabs for files. macOS has only one level of them, so they
 - **A file dragged from the tree** opens where it's dropped: in the middle of an editor or on its tab bar as a tab, and at an edge as a split.
 - **Each editor has its own tabs,** and tabs drag between them. Closing an editor's last tab closes that part, and the others take its room.
 - **The same file can be open in several,** and in a file window. They share its text and undo, and what's typed in one shows in the others at once. Each has its own cursor, selection, and scroll position.
-- **The core's `Document` is divided for this,** into the text, with its undo, and a view of it. C4's cursors and C6's folding belong to the view, so this comes before them.
+- **The core's `Document` is divided for this,** into the text, with its undo, and a view of it. C4's cursors and C7's folding belong to the view, so this comes before them.
 - **The status bar** follows the editor being used, and so do Save, Go to Line, and the rest.
 
 ## File windows
@@ -93,7 +93,7 @@ On an M4 Mac with a 60 Hz display, in a Release build.
 
 ## Limits
 
-- An app that switches windows with ⌥⇥, such as AltTab, takes that shortcut before Transom sees it. The menu still works, and C8 lets it be changed.
+- An app that switches windows with ⌥⇥, such as AltTab, takes that shortcut before Transom sees it. The menu still works, and C9 lets it be changed.
 - Windows left open by a build from before this slice don't come back once. Unsaved edits aren't affected.
 - Only each editor's main cursor comes back after a relaunch, not several.
 - Closing a project's window and opening it again still starts with no tabs.
@@ -101,9 +101,9 @@ On an M4 Mac with a 60 Hz display, in a Release build.
 ## For the slices that build on this
 
 - **C3:** highlighting belongs to the core's `Document`, since it's the same in every view. A `DocumentView`'s fragments are what carry the styles.
-- **C4 and C6:** cursors, selections, wrapping, and folding belong to `DocumentView`. A view hears of every change through `linesChanged` and `moveSelections`.
-- **C7:** `EditorPart` shows a tab's `EditorView`, and an image needs another kind of view there.
-- **C8:** a file tab's own menu is made from the command list. `FileTabMenu` says which tab a command is about.
-- **C9:** `OpenFile` is shared by every tab with the file, so a conflict's bar has to show in each of them.
-- **C10:** open a file with `EditorArea.open`, in the window being used.
+- **C4 and C7:** cursors, selections, wrapping, and folding belong to `DocumentView`. A view hears of every change through `linesChanged` and `moveSelections`.
+- **C8:** `EditorPart` shows a tab's `EditorView`, and an image needs another kind of view there.
+- **C9:** a file tab's own menu is made from the command list. `FileTabMenu` says which tab a command is about.
+- **C10:** `OpenFile` is shared by every tab with the file, so a conflict's bar has to show in each of them.
+- **C11:** open a file with `EditorArea.open`, in the window being used.
 - **F2:** `EditorArea` and its tabs are AppKit's. `EditorAreaRecord` isn't.

@@ -110,6 +110,7 @@ final class EditorView: NSView {
             isAdjusting = false
         }
         canvas.file.parseIfNeeded()
+        canvas.file.want(surface.firstMissingLine)
     }
 
     private func updateContentSize() {

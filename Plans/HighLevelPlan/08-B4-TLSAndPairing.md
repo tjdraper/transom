@@ -40,6 +40,6 @@ References like §3 point to [00-Info.md](00-Info.md).
 ## For the slices that build on this
 
 - **B6:** `transom pair` shows the code only as text. A QR code in the terminal would let an iPhone pair with a server that has no screen.
-- **C1 and C12:** a client on the Unix socket has to say it's interactive, and send `byPerson`, to change the addresses or open a pairing window. On a Mac, the runner asks its question itself, so the app shows only that it's waiting.
+- **C1 and C13:** a client on the Unix socket has to say it's interactive, and send `byPerson`, to change the addresses or open a pairing window. On a Mac, the runner asks its question itself, so the app shows only that it's waiting.
 - **D1:** requests that need a person are refused in one place, for any message the protocol marks with `byPerson`, so `question/answer` is covered once it has a handler.
 - **`signedIn`, in `connections`, guards everything sent without being asked for.** A new notification to every client has to check it, or it would reach strangers.

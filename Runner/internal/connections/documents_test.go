@@ -104,7 +104,7 @@ func TestRequestsAboutOneDocumentAreAnsweredInOrder(t *testing.T) {
 		send(100+2*i, "document/edit", protocol.EditDocument{
 			DocumentID: id, Version: protocol.Version(i + 1), EditID: fmt.Sprintf("e_%d", i), Changes: []protocol.Change{{Text: "x"}},
 		})
-		send(101+2*i, "document/read", protocol.ReadDocument{DocumentID: id, Version: protocol.Version(i + 2), Length: 100})
+		send(101+2*i, "document/read", protocol.ReadDocument{DocumentID: id, Version: protocol.Version(i + 2), Offset: new(protocol.ByteOffset), Length: 100})
 	}
 	send(1000, "document/close", protocol.DocumentID{DocumentID: id})
 	send(1001, "document/open", protocol.OpenDocument{Path: path, Have: &protocol.Have{DocumentID: id, Version: 1, Hash: "-"}})

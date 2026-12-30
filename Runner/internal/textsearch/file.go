@@ -23,6 +23,9 @@ const (
 	// Files over large are read one at a time, so a few of them can't take all the memory.
 	large = 8 << 20
 
+	// searchedAtMost is how large a file can be. Searching reads all of one at once.
+	searchedAtMost = 256 << 20
+
 	// readTries is for a file that's written while it's read.
 	readTries = 3
 )
@@ -61,7 +64,7 @@ func (r *reader) search(ctx context.Context, path string, look func(contents) fo
 	defer func() { _ = file.Close() }()
 	for try := 1; ctx.Err() == nil; try++ {
 		before, err := file.Stat()
-		if err != nil || !before.Mode().IsRegular() || before.Size() > documents.LargestFile {
+		if err != nil || !before.Mode().IsRegular() || before.Size() > searchedAtMost {
 			return found{}, false
 		}
 		if before.Size() > large {
@@ -151,13 +154,13 @@ func (r *reader) decode(data []byte, path, revision string) (text []byte, encodi
 		}
 	}
 	if isKnown {
-		if decoded, isText := textencoding.DecodeAs(data, known.Name); isText {
+		if decoded, isText := textencoding.DecodeBytesAs(data, known.Name); isText {
 			return []byte(decoded), known.Name, true
 		}
 	}
 	if !bytes.HasPrefix(data, []byte{0xEF, 0xBB, 0xBF}) && utf8.Valid(data) {
 		return data, textencoding.UTF8, bytes.IndexByte(data, 0) < 0
 	}
-	decoded, encoding, isText := textencoding.Decode(data)
+	decoded, encoding, isText := textencoding.DecodeBytes(data)
 	return []byte(decoded), encoding, isText
 }

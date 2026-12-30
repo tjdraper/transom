@@ -6,6 +6,7 @@ import (
 
 	"github.com/tjdraper/transom/Runner/internal/merging"
 	"github.com/tjdraper/transom/Runner/internal/protocol"
+	"github.com/tjdraper/transom/Runner/internal/rope"
 	"github.com/tjdraper/transom/Runner/internal/textencoding"
 )
 
@@ -81,13 +82,13 @@ func (d *draft) advance(version protocol.Version, changes []protocol.Change, by 
 
 // merge brings together a client's own text, which is to be version, and the document's.
 func (c *Client) merge(
-	next *draft, base, mine string, asked protocol.EditDocument, version protocol.Version,
+	next *draft, base, mine rope.Rope, asked protocol.EditDocument, version protocol.Version,
 ) ([]protocol.Change, error) {
 	before := next.image
 	merged := merging.Merge(base, mine, before.Text)
 	changes := merging.Changes(before.Text, merged.Text)
 	var err error
-	if merged.Text == mine && len(changes) > 0 {
+	if rope.Equal(merged.Text, mine) && len(changes) > 0 {
 		// The client has the merged text already.
 		err = next.advance(version, changes, c.device())
 	} else {
@@ -167,7 +168,7 @@ func (s *Store) change(d *document, next *draft, changes []protocol.Change, by p
 	if err != nil {
 		return nil, protocol.InvalidParams()
 	}
-	if text == next.Text {
+	if rope.Equal(text, next.Text) {
 		changes = nil
 	} else if err := next.advance(next.Highest+1, changes, by); err != nil {
 		return nil, protocol.Failed()

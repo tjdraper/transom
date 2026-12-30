@@ -116,16 +116,23 @@ func (s *Session) Cancel(id int64) error {
 // Open follows a file. One that's open already is given back, and one that turns out to be open
 // under another path says so with SameAs. One the runner refused is tried again.
 func (s *Session) Open(path string) *Document {
+	return s.OpenWithin(path, 0)
+}
+
+// OpenWithin refuses a file with more bytes than largest, unless that's 0.
+func (s *Session) OpenWithin(path string, largest int64) *Document {
 	for _, document := range s.documents {
 		if document.path == path && !document.isLeaving {
 			document.closing = false
 			if document.step == stepStopped {
 				document.disconnected()
+				document.largest = largest
 			}
 			return document
 		}
 	}
 	document := newDocument(path, s.options.NewID)
+	document.largest = largest
 	s.documents = append(s.documents, document)
 	return document
 }

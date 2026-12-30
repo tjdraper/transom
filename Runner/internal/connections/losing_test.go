@@ -2,7 +2,9 @@ package connections
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"math/rand/v2"
 	"net"
 	"os"
@@ -14,6 +16,7 @@ import (
 
 	"github.com/tjdraper/transom/Runner/internal/client"
 	"github.com/tjdraper/transom/Runner/internal/protocol"
+	"github.com/tjdraper/transom/Runner/internal/rope"
 )
 
 // scene is a file that people and programs write to at once, while everything that can fail does.
@@ -26,6 +29,10 @@ type scene struct {
 	words   int
 	written []string
 	story   []string
+	// small is how large a small document is to the runner.
+	small int64
+	// filler is lines that nobody changes, which make the text a large one.
+	filler string
 }
 
 // person has the file open on a device of their own.
@@ -43,14 +50,34 @@ type person struct {
 }
 
 func TestNoWordIsEverLost(t *testing.T) {
-	for seed := range stories(t) {
+	noWordIsEverLost(t, stories(t), 0, "")
+}
+
+// The same, with the text kept as a large one is.
+func TestNoWordIsEverLostFromATextKeptInParts(t *testing.T) {
+	noWordIsEverLost(t, stories(t), 1, "")
+}
+
+func TestNoWordIsEverLostFromALargeText(t *testing.T) {
+	var filler strings.Builder
+	for i := range 40_000 {
+		// No two the same, or a word could be merged into the middle of them.
+		fmt.Fprintf(&filler, "line %d that nobody ever changes, of a very long log\n", i)
+	}
+	noWordIsEverLost(t, max(1, stories(t)/6), 0, filler.String())
+}
+
+func noWordIsEverLost(t *testing.T, stories uint64, small int64, filler string) {
+	t.Helper()
+	for seed := range stories {
 		t.Run(fmt.Sprint(seed), func(t *testing.T) {
 			t.Parallel()
 			s := &scene{
-				t: t, random: rand.New(rand.NewPCG(seed, 7)), server: start(t, nil), //nolint:gosec // G404: only a made-up story comes from it.
-				path: filepath.Join(folderOf(t), "notes.txt"),
+				t: t, random: rand.New(rand.NewPCG(seed, 7)), //nolint:gosec // G404: only a made-up story comes from it.
+				path: filepath.Join(folderOf(t), "notes.txt"), small: small, filler: filler,
 			}
-			write(t, s.path, "one\ntwo\nthree\nfour\nfive\n")
+			s.server = startKeeping(t, dataFolder(t), small, nil)
+			write(t, s.path, "one\ntwo\nthree\n"+filler+"four\nfive\n")
 			for i := range 2 {
 				made := 0
 				p := &person{scene: s, options: client.Options{
@@ -121,7 +148,15 @@ func (s *scene) happen() {
 func (s *scene) addWord(text string) protocol.Change {
 	word := s.word()
 	starts := []int{0}
-	for i := range len(text) {
+	filler, fillerEnd := -1, -1
+	if s.filler != "" {
+		filler = strings.Index(text, s.filler)
+		fillerEnd = filler + len(s.filler)
+	}
+	for i := 0; i < len(text); i++ {
+		if i == filler {
+			i = fillerEnd - 1
+		}
 		if text[i] == '\n' {
 			starts = append(starts, i+1)
 		}
@@ -131,7 +166,7 @@ func (s *scene) addWord(text string) protocol.Change {
 	case 0:
 		word += "\n"
 	case 1:
-		if end := strings.IndexByte(text[at:], '\n'); end >= 0 {
+		if end := strings.IndexByte(text[at:], '\n'); end >= 0 && (at > filler || at+end < filler) {
 			at += end
 		}
 	}
@@ -157,16 +192,16 @@ func (s *scene) anotherProgramWrites() {
 		s.written = s.written[:len(s.written)-1]
 		return
 	}
-	after, err := protocol.Apply(string(before), []protocol.Change{change})
+	after, err := protocol.Apply(rope.New(string(before)), []protocol.Change{change})
 	must(s.t, err)
-	s.tell("a program found %q", before)
+	s.tell("a program found %q", s.withoutFiller(string(before)))
 	if s.random.IntN(2) == 0 {
 		s.tell("%s written in place", change.Text)
-		must(s.t, os.WriteFile(s.path, []byte(after), 0o600)) //nolint:gosec // G703: the test's own file.
+		must(s.t, os.WriteFile(s.path, []byte(after.String()), 0o600)) //nolint:gosec // G703: the test's own file.
 		return
 	}
 	s.tell("%s written by replacing the file", change.Text)
-	must(s.t, os.WriteFile(s.path+".next", []byte(after), 0o600)) //nolint:gosec // G703: the same.
+	must(s.t, os.WriteFile(s.path+".next", []byte(after.String()), 0o600)) //nolint:gosec // G703: the same.
 	must(s.t, os.Rename(s.path+".next", s.path))
 }
 
@@ -186,20 +221,43 @@ func (p *person) settleConflict() {
 	}
 }
 
+// dataFolder has a short path, since a socket's can't be long on a Mac.
+func dataFolder(t *testing.T) string {
+	t.Helper()
+	folder, err := os.MkdirTemp("/tmp", "transom")
+	must(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(folder) })
+	return folder
+}
+
+// leaveIn puts what's in the journal and beside it in a folder, which is all that a killed runner leaves.
+// Copying takes a moment, so it starts over when the runner wrote something meanwhile.
+func (s *scene) leaveIn(folder string) {
+	journal := filepath.Join(s.server.folder, "documents.journal")
+	for {
+		body, err := os.ReadFile(journal) //nolint:gosec // G304: the test's own file.
+		must(s.t, err)
+		must(s.t, os.WriteFile(filepath.Join(folder, "documents.journal"), body, 0o600)) //nolint:gosec // G703: the same.
+		texts := filepath.Join(folder, "texts")
+		must(s.t, os.RemoveAll(texts))
+		copied := os.CopyFS(texts, os.DirFS(filepath.Join(s.server.folder, "texts")))
+		now, err := os.ReadFile(journal) //nolint:gosec // G304: the same.
+		must(s.t, err)
+		if string(now) == string(body) && (copied == nil || errors.Is(copied, fs.ErrNotExist)) {
+			return
+		}
+	}
+}
+
 func (s *scene) killRunner() {
 	s.tell("the runner killed")
-	// What's in the journal at any moment is all that a killed runner leaves.
-	body, err := os.ReadFile(filepath.Join(s.server.folder, "documents.journal"))
-	must(s.t, err)
+	folder := dataFolder(s.t)
+	s.leaveIn(folder)
 	s.server.stop()
 	for _, p := range s.people {
 		p.disconnect()
 	}
-	folder, err := os.MkdirTemp("/tmp", "transom")
-	must(s.t, err)
-	s.t.Cleanup(func() { _ = os.RemoveAll(folder) })
-	must(s.t, os.WriteFile(filepath.Join(folder, "documents.journal"), body, 0o600)) //nolint:gosec // G703: the same.
-	s.server = startIn(s.t, folder, nil)
+	s.server = startKeeping(s.t, folder, s.small, nil)
 	for _, p := range s.people {
 		p.connect()
 	}
@@ -325,8 +383,11 @@ func (s *scene) check() {
 			s.fail("a document stopped with %v", refusal)
 		}
 		if p.document.Text() != first.Text() {
-			s.fail("one device shows\n%q\nand another\n%q", first.Text(), p.document.Text())
+			s.fail("one device shows\n%q\nand another\n%q", s.withoutFiller(first.Text()), s.withoutFiller(p.document.Text()))
 		}
+	}
+	if !strings.Contains(first.Text(), s.filler) {
+		s.fail("the filler isn't as it was")
 	}
 	everything := first.Text()
 	for _, conflict := range first.State().Conflicts {
@@ -339,12 +400,19 @@ func (s *scene) check() {
 	must(s.t, err)
 	for _, word := range s.written {
 		if !strings.Contains(everything, word) {
-			s.fail("%s is gone from\n%q\nand the file has\n%q", word, everything, saved)
+			s.fail("%s is gone from\n%q\nand the file has\n%q", word, s.withoutFiller(everything), s.withoutFiller(string(saved)))
 		}
 	}
 	if state := first.State(); !state.Unsaved && len(state.Conflicts) == 0 && string(saved) != first.Text() {
-		s.fail("it says it's saved, with %q, and the file has %q", first.Text(), saved)
+		s.fail("it says it's saved, with %q, and the file has %q", s.withoutFiller(first.Text()), s.withoutFiller(string(saved)))
 	}
+}
+
+func (s *scene) withoutFiller(text string) string {
+	if s.filler == "" {
+		return text
+	}
+	return strings.ReplaceAll(text, s.filler, "(the filler)\n")
 }
 
 func (p *person) heard(way string, message protocol.Envelope) {

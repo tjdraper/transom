@@ -13,6 +13,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/tjdraper/transom/Runner/internal/files"
+	"github.com/tjdraper/transom/Runner/internal/rope"
 )
 
 var (
@@ -61,7 +62,7 @@ func IsWritable(path string) bool {
 //
 // The old file is still open in old. A program that had opened it before the swap can write to it
 // after, and that's in no other place. The caller closes it.
-func Replace(path string, data []byte, asRead Identity, claim func(partial string)) (made Identity, old *os.File, err error) {
+func Replace(path string, data rope.Rope, asRead Identity, claim func(partial string)) (made Identity, old *os.File, err error) {
 	info, err := os.Lstat(path)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
@@ -98,7 +99,7 @@ func Replace(path string, data []byte, asRead Identity, claim func(partial strin
 }
 
 // Make writes data to a file that isn't there, and makes any folders missing above it.
-func Make(path string, data []byte, claim func(partial string)) (Identity, error) {
+func Make(path string, data rope.Rope, claim func(partial string)) (Identity, error) {
 	//nolint:gosec // G301: a project's files get the modes the user's own programs would give them.
 	if err := os.MkdirAll(filepath.Dir(path), 0o777); err != nil {
 		return Identity{}, err //nolint:wrapcheck // WriteRefusal reads it.
@@ -122,7 +123,7 @@ func Make(path string, data []byte, claim func(partial string)) (Identity, error
 	return made, syncFolder(filepath.Dir(path))
 }
 
-func writePartial(partial string, data []byte, mode fs.FileMode, finish func(*os.File) error) (Identity, error) {
+func writePartial(partial string, data rope.Rope, mode fs.FileMode, finish func(*os.File) error) (Identity, error) {
 	made, err := os.OpenFile(partial, os.O_RDWR|os.O_CREATE|os.O_EXCL, mode) //nolint:gosec // G304: beside a file the user named.
 	if errors.Is(err, fs.ErrPermission) {
 		// The folder can't be written to, though the file may be.
@@ -131,7 +132,7 @@ func writePartial(partial string, data []byte, mode fs.FileMode, finish func(*os
 	if err != nil {
 		return Identity{}, err //nolint:wrapcheck // The same.
 	}
-	_, err = made.Write(data)
+	_, err = data.WriteTo(made)
 	if err == nil {
 		err = finish(made)
 	}

@@ -5,17 +5,19 @@
 References like §3 point to [00-Info.md](00-Info.md).
 
 - **The Mac's layout** in a wide window: sidebar, tabs, editor, and status bar. A narrow one uses F3's.
-- **The menu bar and ⌘-hold list,** from C8's commands. Shortcuts match the Mac's.
+- **The menu bar and ⌘-hold list,** from C9's commands. Shortcuts match the Mac's.
 - **Touch:** selecting, dragging the cursor, and tapping gutter marks big enough to hit. A long press offers the definition, callers, and rename.
 - **The pointer** works as on the Mac, ⌘-click included.
+- **Breadcrumbs** as on the Mac, in a wide window.
+- **Dragging files in and out,** as in C6, to and from the Files app and others beside it. On iPhone, the same is in a file's menu.
 - **Several windows,** including beside another app.
 - **Coming back from the background** reconnects at once, with nothing typed lost. The app keeps unsent edits on the device (§5).
 - **Choosing the settings folder** (§9), on iPad and iPhone alike:
   - It's picked in the Files app, from iCloud Drive or any other place that shows there, and iOS goes on allowing it after a relaunch. If it stops, the app says so and asks for the folder again, using the last settings meanwhile.
   - iOS downloads a file only when it's asked for, so the app asks for the settings when it opens and when it comes back from the background.
   - Files in its `Fonts` folder are downloaded and loaded too, and the next font in the list is used until they're here.
-  - Fonts from C11's list that iPadOS has are used, including ones an app has installed, which iPadOS lets Transom use only after asking.
-  - Everything else follows C12's rules. Shortcuts are the Mac's.
+  - Fonts from C12's list that iPadOS has are used, including ones an app has installed, which iPadOS lets Transom use only after asking.
+  - Everything else follows C13's rules. Shortcuts are the Mac's.
 - **Debugging** shows in the same layout as the Mac's.
 
 **Done when:** you can do an hour of real work on the iPad with a keyboard, make a small fix without one, and see a setting changed on the Mac, and a font that only the settings folder has.

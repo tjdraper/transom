@@ -20,9 +20,9 @@ Transom is organized by what people do with it, such as opening a project or sea
 ## Rules between the parts
 
 - **The protocol is the only contract with the runner.** The `transom` command uses it too, and never calls the runner's packages directly.
-- **Three clients share fixtures, not code.** A change to the protocol changes the spec and its fixtures first, then the Go, Swift, and C++ clients.
+- **Three clients share fixtures, and no code for the protocol.** The Swift and C++ ones hold texts as the core does. A change to the protocol changes the spec and its fixtures first, then the Go, Swift, and C++ clients.
 - **The core knows nothing of AppKit, UIKit, Qt, or the network.** Behavior that should be the same on every platform goes there, with its tests.
-- **TransomKit holds the protocol's types and client, and nothing else.** It isn't a place for code the app shares with itself. SwiftLint refuses an interface framework in it.
+- **TransomKit holds the protocol's types and client, and nothing else.** Of the core, it uses only the text. It isn't a place for code the app shares with itself. SwiftLint refuses an interface framework in it.
 
 ## Inside each part
 
@@ -39,6 +39,12 @@ What's typed passes through these, and what other programs and devices change co
 3. **`OpenFile`,** in the app, passes that on, and makes the changes that arrive. Every tab with the file shares it.
 4. **`DocumentLink`,** in TransomKit, is where the main thread and the client meet. Neither waits for the other, and it's what keeps a change from elsewhere from crossing one that's being typed.
 5. **`RunnerClient`** holds the conversation with one runner, off the main thread. It puts edits on this computer's disk before it sends them.
+
+### A large one
+
+- **A text is a rope,** in Go (`Runner/internal/rope`) and in the core (`Rope`). Changing one shares everything the change leaves alone, so keep ropes and never copies of the text. Reading all of one is only for opening, merging, and saving, and never on the main thread.
+- **While it arrives, its missing parts are in it too,** with their size and lines. That's how the view has room for every line from the start.
+- **On disk, a large text is written at most once,** and edits to it are kept as parts of that: `documents/stored.go` in the runner, and `KeptEdits` in TransomKit.
 
 ## Highlighting
 

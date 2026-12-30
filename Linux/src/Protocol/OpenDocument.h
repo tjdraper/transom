@@ -3,6 +3,7 @@
 #include "Protocol/DocumentMessages.h"
 #include "Protocol/KeptEdits.h"
 #include "Protocol/MessageEnvelope.h"
+#include "TransomCore/ArrivingText.h"
 #include "TransomCore/Rope.h"
 
 #include <QJsonObject>
@@ -40,7 +41,9 @@ struct DocumentRequest {
 // An open file, with what was typed in it on top of the text shared with the runner.
 class OpenDocument {
 public:
-    OpenDocument(QString path, IdMaker newId) : path_(std::move(path)), newId_(std::move(newId)) {}
+    // A file with more bytes than `largest` is refused, unless that's 0.
+    OpenDocument(QString path, IdMaker newId, qint64 largest)
+        : path_(std::move(path)), newId_(std::move(newId)), largest_(largest) {}
     OpenDocument(const KeptDocument& kept, IdMaker newId);
     // Answer handlers point at the document.
     OpenDocument(const OpenDocument&) = delete;
@@ -49,7 +52,7 @@ public:
     OpenDocument& operator=(OpenDocument&&) = delete;
     ~OpenDocument() = default;
 
-    // What to show: the shared text with everything typed since.
+    // What to show: the shared text with everything typed since. While it arrives, some of it is missing.
     [[nodiscard]] const transom::Rope& text() const { return text_; }
     [[nodiscard]] const transom::Rope& sharedText() const { return shared_.text; }
     // Everything else, with every conflict's other text that has arrived.
@@ -64,6 +67,9 @@ public:
     [[nodiscard]] const QString& path() const { return path_; }
     // Why the runner refused an edit, if it did. What was typed is still kept.
     [[nodiscard]] const std::optional<ProtocolError>& refusal() const { return refusal_; }
+
+    // Someone is looking at a line. If it hasn't arrived, it's asked for next.
+    void want(transom::LineIndex line);
 
     // Never waits. What it changed is sent by the session's next.
     TypingResult type(const Changes& changes);
@@ -80,6 +86,8 @@ public:
     void close() { isClosing_ = true; }
     // Takes back a close that hasn't been asked for yet.
     void keepOpen() { isClosing_ = false; }
+    // Tries again to open a file that was refused.
+    void openAgain(qint64 largest);
     // Gives way to another document of the same file.
     void replaceWith(std::shared_ptr<OpenDocument> other);
     [[nodiscard]] bool isClosed() const { return isClosed_; }
@@ -118,9 +126,7 @@ private:
     struct Arriving {
         TextVersion version{};
         QString conflictId;
-        transom::Rope text;
-        transom::ByteOffset size = {};
-        bool isAsked = false;
+        transom::ArrivingText text;
     };
 
     struct Upload {
@@ -139,14 +145,15 @@ private:
 
     DocumentRequest nextOpen();
     std::optional<DocumentRequest> nextUpload();
-    DocumentRequest nextPiece(const std::shared_ptr<Arriving>& piece);
+    std::optional<DocumentRequest> nextPiece(const std::shared_ptr<Arriving>& arriving);
     bool choose(const QString& method, const QJsonObject& params);
     Problem opened(const MessageEnvelope& envelope);
     Problem uploaded(const MessageEnvelope& envelope);
     Problem edited(const MessageEnvelope& envelope);
     Problem chosen(const MessageEnvelope& envelope);
-    Problem pieceArrived(const std::shared_ptr<Arriving>& piece, const MessageEnvelope& envelope);
-    void pieceRefused(const std::shared_ptr<Arriving>& piece, const ProtocolError& refusal);
+    Problem pieceArrived(const std::shared_ptr<Arriving>& arriving, const transom::TextPiece& asked,
+                         const MessageEnvelope& envelope);
+    void pieceRefused(const std::shared_ptr<Arriving>& arriving, const ProtocolError& refusal);
     Problem take(const std::optional<Merged>& merged);
     void startReading(const OpenResult& result);
     void finishReading();
@@ -156,6 +163,7 @@ private:
 
     QString path_;
     IdMaker newId_;
+    qint64 largest_ = 0;
     // The shared text keeps its own ID until the text that replaces it has all arrived, so an edit
     // never names a version of the wrong one.
     QString followedId_;

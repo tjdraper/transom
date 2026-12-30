@@ -103,7 +103,7 @@ func (r *Reader) read(repository repositories.Repository, path string) protocol.
 	if attributes.hasFilter() || (attributes.values["ident"] == set && bytes.Contains(data, []byte("$Id"))) {
 		return protocol.CommittedText{State: filtered}
 	}
-	text, _, isText := textencoding.Decode(withEndings(data, attributes, settings))
+	text, _, isText := textencoding.DecodeBytes(withEndings(data, attributes, settings))
 	if !isText {
 		return protocol.CommittedText{State: filtered}
 	}

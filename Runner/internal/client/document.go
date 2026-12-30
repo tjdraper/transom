@@ -1,14 +1,13 @@
 package client
 
 import (
-	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"unicode/utf8"
 
 	"github.com/tjdraper/transom/Runner/internal/protocol"
+	"github.com/tjdraper/transom/Runner/internal/rope"
 )
 
 const pieceSize = 1 << 20
@@ -21,7 +20,7 @@ var ErrNotReady = errors.New("the document isn't ready")
 type Shared struct {
 	DocumentID string                 `json:"documentId"`
 	Version    protocol.Version       `json:"version"`
-	Text       string                 `json:"text"`
+	Text       rope.Rope              `json:"text"`
 	State      protocol.DocumentState `json:"state"`
 }
 
@@ -50,19 +49,10 @@ const (
 	stepStopped
 )
 
-// A text arriving in pieces, either a version of the document or a conflict's other text.
-type arriving struct {
-	version    protocol.Version
-	conflictID string
-	text       string
-	size       int64
-	isAsked    bool
-}
-
 type upload struct {
 	documentID string
 	uploadID   string
-	offset     int
+	offset     int64
 	keep       bool
 	isAsked    bool
 }
@@ -88,7 +78,7 @@ type Document struct {
 	isSent  bool
 	// typed is made to the text that waiting makes.
 	typed []protocol.Change
-	text  string
+	text  rope.Rope
 	// isLoaded is false until the first text has all arrived.
 	isLoaded bool
 	// isBehind is true once a change was ignored that no answer is about to bring.
@@ -103,6 +93,8 @@ type Document struct {
 	isLeaving bool
 	isClosed  bool
 	sameAs    *Document
+	// largest is the most bytes to open without asking the person, or 0.
+	largest int64
 }
 
 func newDocument(path string, newID func() string) *Document {
@@ -140,7 +132,7 @@ func (k KeptDocument) check() error {
 
 // Text is what to show: the shared text with everything typed since.
 func (d *Document) Text() string {
-	return d.text
+	return d.text.String()
 }
 
 // State is everything else, with every conflict's other text that has arrived.
@@ -212,6 +204,13 @@ func (d *Document) choose(method string, params any) error {
 	return nil
 }
 
+// Want says that someone is looking at a line. If it hasn't arrived, it's asked for next.
+func (d *Document) Want(line int64) {
+	if d.reading != nil {
+		d.reading.wanted = line
+	}
+}
+
 func (d *Document) hasUnanswered() bool {
 	return (d.waiting != nil && len(d.waiting.Changes) > 0) || len(d.typed) > 0
 }
@@ -257,11 +256,16 @@ func (d *Document) next(canClose bool) (string, any, answer) {
 	case stepOpening:
 		return "", nil, nil
 	}
-	if d.reading != nil && !d.reading.isAsked {
-		return d.nextPiece(d.reading)
+	isLeft := d.closing && canClose && !d.hasUnanswered()
+	if d.reading != nil && !isLeft {
+		if piece := d.reading.next(); piece != nil {
+			return d.nextPiece(d.reading, piece)
+		}
 	}
-	if len(d.unread) > 0 && !d.unread[0].isAsked {
-		return d.nextPiece(d.unread[0])
+	if len(d.unread) > 0 && !isLeft {
+		if piece := d.unread[0].next(); piece != nil {
+			return d.nextPiece(d.unread[0], piece)
+		}
 	}
 	if d.waiting == nil && d.isLoaded && d.reading == nil && (len(d.typed) > 0 || d.isBehind) {
 		first, rest := splitChanges(d.typed, editWeightLimit)
@@ -279,7 +283,7 @@ func (d *Document) next(canClose bool) (string, any, answer) {
 		d.choice = nil
 		return chosen.method, chosen.params, d.chosen
 	}
-	if d.closing && canClose && !d.hasUnanswered() {
+	if isLeft {
 		d.closing = false
 		d.isLeaving = true
 		return "document/close", protocol.DocumentID{DocumentID: d.followedID}, func(protocol.Envelope) error {
@@ -292,9 +296,10 @@ func (d *Document) next(canClose bool) (string, any, answer) {
 
 func (d *Document) nextOpen() (string, any, answer) {
 	d.step = stepOpening
-	params := protocol.OpenDocument{Path: d.path}
+	params := protocol.OpenDocument{Path: d.path, Largest: d.largest}
 	if d.isLoaded {
-		hash := sha256.Sum256([]byte(d.shared.Text))
+		params.Largest = 0
+		hash := d.shared.Text.Hash()
 		params.Have = &protocol.Have{
 			DocumentID: d.shared.DocumentID, Version: d.shared.Version,
 			Hash: base64.StdEncoding.EncodeToString(hash[:]),
@@ -352,10 +357,10 @@ func (d *Document) nextUpload() (string, any, answer) {
 	d.upload.isAsked = true
 	end := pieceEnd(d.shared.Text, d.upload.offset)
 	params := protocol.UploadDocument{
-		DocumentID: d.upload.documentID, UploadID: d.upload.uploadID, Text: d.shared.Text[d.upload.offset:end],
+		DocumentID: d.upload.documentID, UploadID: d.upload.uploadID, Text: d.shared.Text.Slice(d.upload.offset, end).String(),
 	}
 	d.upload.offset = end
-	if end == len(d.shared.Text) {
+	if end == d.shared.Text.Size() {
 		params.Done = true
 		if d.upload.keep {
 			params.Keep = true
@@ -460,7 +465,7 @@ func (d *Document) take(merged *protocol.Merged) error {
 	}
 	d.isBehind = false
 	if merged.Changes == nil && merged.Version != d.shared.Version {
-		d.reading = &arriving{version: merged.Version}
+		d.reading = newArriving(merged.Version, "")
 		return nil
 	}
 	text, err := protocol.Apply(d.shared.Text, merged.Changes)
@@ -474,57 +479,62 @@ func (d *Document) take(merged *protocol.Merged) error {
 }
 
 func (d *Document) startReading(result protocol.OpenDocumentResult) {
-	d.reading = &arriving{version: result.Version, size: result.Size}
+	d.reading = newArriving(result.Version, "")
+	d.reading.size = result.Size
 	if result.Text.Text != nil {
-		d.reading.text = *result.Text.Text
+		d.reading.add(0, 0, true, rope.New(*result.Text.Text))
 	}
 	if !d.isLoaded {
-		d.text = d.reading.text
+		d.text = d.reading.beginning()
 	}
 	d.finishReading()
 }
 
 func (d *Document) finishReading() {
-	if int64(len(d.reading.text)) < d.reading.size {
+	if !d.reading.isWhole() {
 		return
 	}
 	d.shared.DocumentID = d.followedID
-	d.shared.Text = d.reading.text
+	d.shared.Text = d.reading.beginning()
 	d.shared.Version = d.reading.version
-	d.text = d.reading.text
+	d.text = d.shared.Text
 	d.reading = nil
 	d.isLoaded = true
 }
 
-func (d *Document) nextPiece(piece *arriving) (string, any, answer) {
-	piece.isAsked = true
+func (d *Document) nextPiece(text *arriving, asked *piece) (string, any, answer) {
 	params := protocol.ReadDocument{
-		DocumentID: d.followedID, Version: piece.version, ConflictID: piece.conflictID,
-		Offset: protocol.ByteOffset(len(piece.text)), Length: pieceSize,
+		DocumentID: d.followedID, Version: text.version, ConflictID: text.conflictID, Line: asked.line, Length: pieceSize,
+	}
+	if asked.line == nil {
+		start := protocol.ByteOffset(asked.start)
+		params.Offset, params.Length = &start, asked.end-asked.start
 	}
 	return "document/read", params, func(envelope protocol.Envelope) error {
+		isReading := d.reading == text
+		if !isReading && (len(d.unread) == 0 || d.unread[0] != text) {
+			// Something was typed since, or another piece was refused.
+			return nil
+		}
 		if envelope.IsRefused() {
-			d.pieceRefused(piece, envelope.Error)
+			d.pieceRefused(text, envelope.Error)
 			return nil
 		}
 		var result protocol.ReadDocumentResult
 		if err := decodeAnswer(envelope, &result); err != nil {
 			return err
 		}
-		if result.Text == "" && int64(len(piece.text)) < result.Size {
-			return errors.New("a piece of a text arrived empty")
+		if err := text.take(asked, result); err != nil {
+			return err
 		}
-		piece.isAsked = false
-		piece.text += result.Text
-		piece.size = result.Size
-		if d.reading == piece {
+		if isReading {
 			if !d.isLoaded {
-				d.text = piece.text
+				d.text = text.beginning()
 			}
 			d.finishReading()
-		} else if len(d.unread) > 0 && d.unread[0] == piece && int64(len(piece.text)) >= piece.size {
+		} else if text.isWhole() {
 			d.unread = d.unread[1:]
-			d.others[piece.conflictID] = protocol.Text(piece.text)
+			d.others[text.conflictID] = protocol.Text(text.beginning().String())
 			d.fillConflicts()
 		}
 		return nil
@@ -568,7 +578,7 @@ func (d *Document) remember(conflicts []protocol.Conflict) {
 		}
 		d.others[conflict.ConflictID] = conflict.Other
 		if conflict.Other.Text == nil {
-			d.unread = append(d.unread, &arriving{conflictID: conflict.ConflictID})
+			d.unread = append(d.unread, newArriving(0, conflict.ConflictID))
 		}
 	}
 }
@@ -579,16 +589,12 @@ func (d *Document) fillConflicts() {
 	}
 }
 
-func pieceEnd(text string, start int) int {
-	end := min(start+pieceSize, len(text))
-	for end < len(text) && !utf8.RuneStart(text[end]) {
-		end--
-	}
-	return end
+func pieceEnd(text rope.Rope, start int64) int64 {
+	return text.Boundary(min(start+pieceSize, text.Size()))
 }
 
 // For changes this client made itself, which fit the text they were made to.
-func mustApply(text string, changes []protocol.Change) string {
+func mustApply(text rope.Rope, changes []protocol.Change) rope.Rope {
 	applied, err := protocol.Apply(text, changes)
 	if err != nil {
 		panic(err)

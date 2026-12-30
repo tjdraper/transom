@@ -60,6 +60,11 @@ struct ExchangeStep: Decodable {
         let documentId: String
     }
 
+    struct Scrolling: Decodable {
+        let documentId: String
+        let line: Int64
+    }
+
     struct Showing: Decodable {
         let agreement: ProtocolAgreement?
         let documentId: String?
@@ -70,8 +75,8 @@ struct ExchangeStep: Decodable {
 
     private enum CodingKeys: String, CodingKey {
         case device = "on"
-        case malformed, client, runner, types, saves, resolves, reverts, drops, connects, relaunches, disk, losesData
-        case shows
+        case malformed, client, runner, types, saves, resolves, reverts, scrolls, drops, connects, relaunches, disk
+        case losesData, shows
     }
 
     let device: String?
@@ -82,6 +87,7 @@ struct ExchangeStep: Decodable {
     let saves: Saving?
     let resolves: Resolving?
     let reverts: Reverting?
+    let scrolls: Scrolling?
     let drops: Bool?
     let connects: Bool?
     let relaunches: Bool?

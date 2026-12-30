@@ -94,7 +94,7 @@ func readText(path string) *string {
 	if err != nil || len(data) > largestFile {
 		return nil
 	}
-	text, _, isText := textencoding.Decode(data)
+	text, _, isText := textencoding.DecodeBytes(data)
 	if !isText {
 		return nil
 	}

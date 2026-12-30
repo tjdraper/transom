@@ -87,6 +87,12 @@ Failure ExchangeDevice::take(const QJsonObject& step) {
         if (!reverted || !reverted->revert()) {
             return QStringLiteral("couldn't revert");
         }
+    } else if (step.contains(u"scrolls")) {
+        const auto scrolled = document(step[u"scrolls"][u"documentId"]);
+        if (!scrolled) {
+            return QStringLiteral("hasn't opened what it scrolls in");
+        }
+        scrolled->want({step[u"scrolls"][u"line"].toInteger()});
     } else if (step[u"drops"].toBool()) {
         session_->disconnected();
         ids_.clear();
@@ -179,7 +185,7 @@ Failure ExchangeDevice::expect(const QJsonObject& message) {
 // Asks for what a session never asks for by itself.
 Failure ExchangeDevice::ask(const QString& method, const QJsonObject& params) {
     if (method == u"document/open") {
-        session_->open(params[u"path"].toString());
+        session_->open(params[u"path"].toString(), params[u"largest"].toInteger());
     } else if (method == u"document/close") {
         const auto closed = document(params[u"documentId"]);
         if (!closed) {
@@ -233,7 +239,10 @@ Failure ExchangeDevice::shows(const QJsonObject& want) {
     if (!shown) {
         return QStringLiteral("hasn't opened the document it shows");
     }
-    const QString text = stringFromUtf8(shown->text().string());
+    // Up to the first part that hasn't arrived.
+    const transom::MissingText gap = shown->text().nextMissing({0});
+    const transom::ByteOffset end = gap.isFound ? gap.range.start : shown->text().endOffset();
+    const QString text = stringFromUtf8(shown->text().string({.start = {0}, .end = end}));
     if (text != want[u"text"].toString()) {
         return QStringLiteral("shows \"%1\", not \"%2\"").arg(text, want[u"text"].toString());
     }

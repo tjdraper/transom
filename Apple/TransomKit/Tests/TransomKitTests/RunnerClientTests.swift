@@ -6,6 +6,7 @@ import Testing
 private final class Screen {
     let link: DocumentLink
     var text = ""
+    private(set) var isReady = false
     private var composed: [Change] = []
 
     init(_ link: DocumentLink) {
@@ -15,11 +16,11 @@ private final class Screen {
     func take(_ arrivals: [TextArrival]) throws {
         for arrival in arrivals {
             switch arrival {
-            case let .start(start): text = start
-            case let .more(more): text += more
-            case .finish: break
+            case let .start(start): text = start.string
+            case let .more(more, _): text = more.string
+            case .finish: isReady = true
             case let .changes(changes): text = try Change.apply(changes, to: text)
-            case let .replacement(whole): text = whole
+            case let .replacement(whole): text = whole.string
             }
         }
     }
@@ -53,8 +54,10 @@ struct RunnerClientTests {
 
     private let folder = FileManager.default.temporaryDirectory.appending(path: "TransomTests-\(UUID().uuidString)")
 
-    private func client(of runner: FakeRunner) async -> RunnerClient {
-        let client = RunnerClient(client: Self.info, identity: nil, keptEdits: folder, retrying: .whenTold) {
+    private func client(of runner: FakeRunner, smallText: ByteOffset = 1000) async -> RunnerClient {
+        let client = RunnerClient(
+            client: Self.info, identity: nil, keptEdits: folder, retrying: .whenTold, smallText: smallText
+        ) {
             runner.connect()
         }
         await client.start()
@@ -73,7 +76,7 @@ struct RunnerClientTests {
         let screen = Screen(await client.open("/a"))
         try await waitUntil("it opens") {
             try screen.update()
-            return !screen.text.isEmpty
+            return screen.isReady
         }
         return screen
     }
@@ -82,6 +85,8 @@ struct RunnerClientTests {
     private struct Person {
         var client: RunnerClient
         var screen: Screen
+        /// How large a text this computer keeps with its first edit.
+        let smallText: ByteOffset
         var typed = ""
         var isComposing = false
     }
@@ -93,18 +98,20 @@ struct RunnerClientTests {
         // Until the client has it, it's in memory only, as it is for a moment in the app.
         try await waitUntil("the client takes what's typed") { !screen.link.isAhead }
         await person.client.stop()
-        person.client = await client(of: runner)
+        person.client = await client(of: runner, smallText: person.smallText)
         person.screen = try await openScreen(person.client)
         #expect(person.screen.text.contains(person.typed + "#"), "the edits kept on disk came back")
     }
 
-    @Test(arguments: 0 ..< 12)
+    // Every other one treats the text as a large one is, and gets it in pieces.
+    @Test(arguments: 0 ..< 24)
     func nothingTypedIsLostWhateverHappens(seed: UInt64) async throws {
         // Arrange
         var random = SeededRandom(seed: seed)
-        let runner = FakeRunner(text: "start\n#\nend\n")
-        let first = await client(of: runner)
-        var person = Person(client: first, screen: try await openScreen(first))
+        let isLarge = seed.isMultiple(of: 2)
+        let runner = FakeRunner(text: "start\n#\nend\n", piece: isLarge ? 7 : .max)
+        let first = await client(of: runner, smallText: isLarge ? 0 : 1000)
+        var person = Person(client: first, screen: try await openScreen(first), smallText: isLarge ? 0 : 1000)
 
         // Act
         for step in 0 ..< 120 {

@@ -13,6 +13,7 @@ import (
 
 	"github.com/tjdraper/transom/Runner/internal/protocol"
 	"github.com/tjdraper/transom/Runner/internal/protocoltest"
+	"github.com/tjdraper/transom/Runner/internal/rope"
 )
 
 // playable are the exchanges about documents that a real runner can have with a real folder. The
@@ -278,9 +279,9 @@ func (p *player) changeUnshown(want map[string]any) {
 	path := p.realPath(changed.State.Path)
 	text, err := os.ReadFile(path) //nolint:gosec // G304: the test's own file.
 	must(p.t, err)
-	next, err := protocol.Apply(string(text), changed.Changes)
+	next, err := protocol.Apply(rope.New(string(text)), changed.Changes)
 	must(p.t, err)
-	must(p.t, os.WriteFile(path, []byte(next), 0o600)) //nolint:gosec // G703: the same.
+	must(p.t, os.WriteFile(path, []byte(next.String()), 0o600)) //nolint:gosec // G703: the same.
 }
 
 // plainly writes a change one way, of the two that are right when it ends with a newline.

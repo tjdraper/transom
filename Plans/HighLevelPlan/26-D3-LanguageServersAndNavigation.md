@@ -14,7 +14,8 @@ Starts with PHP and TypeScript.
 - **⌘-click** goes to the definition, or lists callers when you're already on it. So does ⌘B. Several results show in a list with a preview.
 - **The gutter** marks interfaces, implementations, and overridden methods, and jumps both ways.
 - **Going back and forward** through the places you've been.
-- **Outline, go to symbol,**
+- **Outline and go to symbol,** for the file.
+- **C7's breadcrumbs go on into the code,** from the same symbols as the outline: after the file's name, the class and the method the cursor is in. Clicking one lists the others beside it, and choosing one goes there. They follow the cursor without ever holding up typing. A file whose language has no server shows only its path.
 - **Indexing** shows in the status bar.
 
 **Done when:** ⌘-click goes to a definition or lists callers, and the gutter moves between interfaces and implementations, in one of your PHP projects and one Next.js project.

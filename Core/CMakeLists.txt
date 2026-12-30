@@ -14,6 +14,7 @@ find_package(Threads REQUIRED)
 add_subdirectory(../Grammars Grammars)
 
 add_library(TransomCore STATIC
+    src/ArrivingText.cpp
     src/Characters.cpp
     src/Document.cpp
     src/DocumentViewComments.cpp
@@ -35,6 +36,8 @@ add_library(TransomCore STATIC
     src/Languages/LanguageTable.cpp
     src/LineTable.cpp
     src/Rope.cpp
+    src/RopeArriving.cpp
+    src/RopeComparing.cpp
     src/RowLayout.cpp
 )
 target_include_directories(TransomCore PUBLIC include)
@@ -43,7 +46,7 @@ target_include_directories(TransomCore PRIVATE src)
 transom_strict(TransomCore)
 
 enable_testing()
-add_executable(CoreTests tests/Checks.cpp tests/CoreTests.cpp tests/DocumentTests.cpp tests/EditingTests.cpp tests/EditorConfigTests.cpp tests/HighlightingTests.cpp tests/Samples/SampleChecks.cpp)
+add_executable(CoreTests tests/ArrivingTests.cpp tests/Checks.cpp tests/CoreTests.cpp tests/DocumentTests.cpp tests/EditingTests.cpp tests/EditorConfigTests.cpp tests/HighlightingTests.cpp tests/Samples/SampleChecks.cpp)
 target_include_directories(CoreTests PRIVATE tests/Samples/include)
 target_link_libraries(CoreTests PRIVATE TransomCore TransomGrammars)
 transom_strict(CoreTests)

@@ -188,11 +188,15 @@ The runner holds one document for each open file. Every connection that opens th
 }}
 ```
 
-- **`text` is the start of the document,** up to 256 KiB. When `size` is more than that, the client asks for the rest with **`document/read`**, giving `documentId`, `version`, `offset`, and `length`, at most 1 MiB. It answers with `text`, cut between code points, the `size`, and `line`, the number of newlines before it. Pieces can be asked for in any order and several at once, so a client can start where the cursor was. The runner keeps that version until the connection has read all of it or closes the document.
+- **`text` is the start of the document,** up to 256 KiB. When `size` is more than that, the client asks for the rest with **`document/read`**, giving `documentId`, `version`, `offset`, and `length`, at most 1 MiB. It answers with the `offset` where the piece starts, its `text`, the document's `size`, and `line`, the number of newlines before it. A piece starts and ends between code points, each time at the nearest one before what was asked for, so pieces asked for one after another always meet. The runner keeps that version until the connection has read all of it or closes the document.
+- **Pieces can be asked for in any order and several at once,** so a client can start where the cursor was, or go on where someone scrolled to. With `line` in place of `offset`, counted from 0, the piece starts where that line does.
+- **`size` and `lines` say from the start how long the document will be,** so a client can leave room for all of it, show which lines are still to come, and never move what's on screen as they arrive.
+- **What a client asks for next** is the first line on screen that hasn't arrived, if any, by its `line`, and it waits for that before asking for more. Otherwise it's what comes after the last piece, up to the next part it has, and at the end, the first part that's missing, with at most 3 requests unanswered.
 - **The document can be read, but not edited, until all of it has arrived.** A client ignores changes from elsewhere until then, and catches up with an empty edit (below).
 - **`state.path`** is the real file, after any symlinks. Two paths to one file give the same document.
 - **`encoding`** is `utf-8`, `utf-8-bom`, `utf-16le`, `utf-16be`, or `latin-1`. The runner takes a byte order mark first, then UTF-8 if the bytes are valid, then Latin-1. The mark isn't part of the text. A file is refused with `notText` when it isn't UTF-16 and holds a zero byte, or when writing its text back wouldn't give the same bytes.
 - **Line endings are part of the text,** exactly as they are in the file.
+- **No file is too large by itself.** The runner refuses one only when holding it wouldn't leave its computer enough memory for everything else, with `unreadable` and the reason `tooLarge`. A client can give `largest`, the most bytes it would open without asking a person, or the most its own computer can hold. A larger file isn't read, and gets the reason `overLargest`. Both have the file's `size` in `data`, and `tooLarge` has `largest`, the most the runner can take now.
 - **`document/close`,** with `documentId`, stops this connection following it. Unsaved edits stay.
 
 ### Versions and changes
@@ -311,7 +315,7 @@ For each document it has open or has unanswered edits in, the client keeps the l
 }}
 ```
 
-`hash` is the SHA-256 of that shared text, as UTF-8. **A `documentId` the runner knows wins over the `path`,** so edits follow a file that was renamed meanwhile, and never land in another that took its name.
+`hash` is the SHA-256 of that shared text, as UTF-8. A client doesn't have to keep a large text on its own disk while it's connected, since the runner has it before it answers an edit. If it's then started again, it gives the text's `size` in place of a `hash`, and the runner has the shared text only under that `version`. When it doesn't, the edits have nothing to be made to, and the client keeps them on its disk. **A `documentId` the runner knows wins over the `path`,** so edits follow a file that was renamed meanwhile, and never land in another that took its name.
 
 **1. The runner still has the shared text,** under that version, or as the document's or the file's text now. In place of `text`, the answer has `from`, the version it's under, and `changes`, from there to `version`.
 
@@ -328,6 +332,7 @@ For each document it has open or has unanswered edits in, the client keeps the l
 
 - **Without `keep`,** the text only gives the edits that follow something to be merged against.
 - **With `keep`,** the last piece also has `unsaved` and the `conflicts` from the client's last `state`. The text goes into the document, and every line that differs from what was there is a conflict. In 4 there was nothing there, so there are none. A conflict whose position doesn't fit the text is moved to the nearest line, and never refused.
+- **A text can be as large as a file can be** (above), and gets `tooLarge` past that.
 - **Until the last piece is answered,** the client keeps its old `documentId`, `version`, and `state`, and goes by those if it has to open the document again.
 
 **An edit to a version the runner no longer has** gets `versionGone`, and the client opens the document again in the same way.
@@ -406,7 +411,7 @@ With several patterns in `include` or `exclude`, the last one that matches wins,
 - **`\r\n` counts as one line ending.** A regular expression never matches half of it, and a new line in the `replacement` becomes what the file has. A `query` with a `\r` of its own is compared as it is.
 - **A match is never empty,** so `^` finds nothing by itself.
 - **`replacement`** is what this match would become, with any groups filled in.
-- **What isn't searched:** files that aren't text, links, and files too large to open.
+- **What isn't searched:** files that aren't text, links, and files over 256 MiB, since searching reads all of one at once.
 - **The answer** comes when the search ends, with the counts of `files` and `matches`, and `limited`, true when there was more to find. It stops at the limit, or at 2 MiB of replacements. A bad regular expression gets `badPattern`.
 
 Nothing more arrives about a search once it's answered, cancelled ones included.
@@ -483,7 +488,7 @@ An error has a `code`, a `message`, and sometimes `data`. Clients act on the `co
 | 1011 | `notFound` | `data.kind` says what: `path`, `project`, `document`, `device`, `question`, `group`, `upload`, `request`, or `pairingPassword` |
 | 1012 | `alreadyAnswered` | Another client got there first |
 | 1013 | `noApp` | No app is connected on this computer |
-| 1020 | `unreadable` | The file or folder can't be used. `data.reason` is `denied`, `needsAccess`, `wrongKind`, or `tooLarge` |
+| 1020 | `unreadable` | The file or folder can't be used. `data.reason` is `denied`, `needsAccess`, `wrongKind`, `tooLarge`, or `overLargest` |
 | 1021 | `notText` | The file isn't text the runner can write back exactly |
 | 1022 | `alreadyExists` | Something is already at that path |
 | 1023 | `noTrash` | There's no trash, so deleting would be permanent |
@@ -519,16 +524,16 @@ A `tls` connection also has the `keyHash` it pinned, and its `deviceId` unless i
 | Step | What it is |
 | --- | --- |
 | `client`, `runner` | A message, in the order they happen. With `"malformed": true`, it's one no proper client sends, and only the Go tests play that exchange |
-| `types`, `saves`, `resolves`, `reverts` | Something a person does, which the client turns into messages |
+| `types`, `saves`, `resolves`, `reverts`, `scrolls` | Something a person does, which the client turns into messages |
 | `drops`, `connects` | The connection is lost, and made again |
 | `relaunches` | The app is killed and started again, with only what it had put on disk |
 | `disk` | Another program writes `text` to a `path`, renames it with `renamedTo`, or deletes it with `deleted`. Clients skip it |
 | `losesData` | The runner starts again with nothing it had stored. Clients skip it |
-| `shows` | The exact text that device must then have, whether it's `unsaved`, and each conflict's other text. Or the `agreement` it came to about versions |
+| `shows` | The exact text that device must then have, up to the first part that hasn't arrived, whether it's `unsaved`, and each conflict's other text. Or the `agreement` it came to about versions |
 
 - **`{"$": "edit1"}`** stands for a value the client makes up, such as an `editId` or a signature. The first use sets it, and later ones must match. Request IDs are matched the same way. The runner's values are written plainly, and a test that plays an exchange against a real runner matches them by their fields, such as `documentId`.
 - **What's typed is held** until the next `client` step, so a fixture decides what goes in each edit.
-- **A client makes these requests by itself,** and the test only checks them: `hello`, `auth/signIn`, reopening after a drop or a relaunch, the rest of a large document, edits, uploads, and saving again after a refusal. For any other `client` step, the test asks the client to make that request.
+- **A client makes these requests by itself,** and the test only checks them: `hello`, `auth/signIn`, reopening after a drop or a relaunch, the parts of a large document, edits, uploads, and saving again after a refusal. For any other `client` step, the test asks the client to make that request.
 - **A client's tests** play the runner's side, do the person's steps, and check that the client sends the fixture's messages and shows its text, byte for byte. `changes` a client sends are compared by the text they make, since two ways of writing the same edit are both right.
 - **The Go tests also check every exchange against this file:** each message's fields, with none unknown, that every request gets one answer unless its connection drops, who may send what before signing in, that every version's text agrees with the changes that lead to it, and that every message in §18 and every error in §16 is in some fixture.
 

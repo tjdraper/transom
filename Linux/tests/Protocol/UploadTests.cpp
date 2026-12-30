@@ -41,6 +41,7 @@ private slots:
         answer(session, {{QStringLiteral("documentId"), QStringLiteral("doc_2")},
                          {QStringLiteral("version"), 1},
                          {QStringLiteral("size"), 0},
+                         {QStringLiteral("lines"), 1},
                          {QStringLiteral("text"), QString()},
                          {QStringLiteral("state"), state.toJson()}});
 

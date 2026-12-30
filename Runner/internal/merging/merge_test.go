@@ -9,7 +9,33 @@ import (
 
 	"github.com/tjdraper/transom/Runner/internal/protocol"
 	"github.com/tjdraper/transom/Runner/internal/protocoltest"
+	"github.com/tjdraper/transom/Runner/internal/rope"
 )
+
+// mergedText is a merge whose text is a string, to compare.
+type mergedText struct {
+	Merged
+
+	Text string
+}
+
+func merge(base, mine, theirs string, known ...Known) mergedText {
+	merged := Merge(rope.New(base), rope.New(mine), rope.New(theirs), known...)
+	return mergedText{Merged: merged, Text: merged.Text.String()}
+}
+
+func apply(text string, changes []protocol.Change) (string, error) {
+	changed, err := protocol.Apply(rope.New(text), changes)
+	return changed.String(), err //nolint:wrapcheck // The test says what it was doing.
+}
+
+// cutUp is a text's lines.
+func cutUp(text string) (lines, []string) {
+	cut := lines{rope.New(text)}
+	var each []string
+	cut.each(0, cut.count(), func(_ int, line string) { each = append(each, line) })
+	return cut, each
+}
 
 type conflictCase struct {
 	Start protocol.ByteOffset `json:"start"`
@@ -17,7 +43,7 @@ type conflictCase struct {
 	Other string              `json:"other"`
 }
 
-func found(theirs string, merged Merged) []conflictCase {
+func found(theirs string, merged mergedText) []conflictCase {
 	var conflicts []conflictCase
 	for _, conflict := range merged.Conflicts {
 		conflicts = append(conflicts, conflictCase{conflict.Start, conflict.End, theirs[conflict.TheirStart:conflict.TheirEnd]})
@@ -41,7 +67,7 @@ func TestMergingTable(t *testing.T) {
 	for _, test := range table.Cases {
 		t.Run(test.Name, func(t *testing.T) {
 			// Act
-			merged := Merge(test.Base, test.Mine, test.Theirs)
+			merged := merge(test.Base, test.Mine, test.Theirs)
 
 			// Assert
 			if merged.Text != test.Result {
@@ -64,17 +90,17 @@ func made(random *rand.Rand) string {
 }
 
 func edited(random *rand.Rand, text string) string {
-	cut := linesOf(text)
 	var result strings.Builder
-	for i := range cut.count() {
+	_, cut := cutUp(text)
+	for _, line := range cut {
 		switch random.IntN(8) {
 		case 0:
 		case 1:
 			result.WriteString("x\n")
 		case 2:
-			result.WriteString([]string{"y\n", "a\n"}[random.IntN(2)] + cut.line(i))
+			result.WriteString([]string{"y\n", "a\n"}[random.IntN(2)] + line)
 		default:
-			result.WriteString(cut.line(i))
+			result.WriteString(line)
 		}
 	}
 	return result.String() + []string{"", "", "z", "z\n"}[random.IntN(4)]
@@ -86,12 +112,12 @@ func TestNothingIsLostInAnyMerge(t *testing.T) {
 		base := made(random)
 		mine, theirs := edited(random, base), edited(random, base)
 
-		merged, swapped := Merge(base, mine, theirs), Merge(base, theirs, mine)
+		merged, swapped := merge(base, mine, theirs), merge(base, theirs, mine)
 
-		if got := Merge(base, mine, base); got.Text != mine || len(got.Conflicts) > 0 {
+		if got := merge(base, mine, base); got.Text != mine || len(got.Conflicts) > 0 {
 			t.Fatalf("%q with only mine, %q, became %+v", base, mine, got)
 		}
-		if got := Merge(base, base, theirs); got.Text != theirs || len(got.Conflicts) > 0 {
+		if got := merge(base, base, theirs); got.Text != theirs || len(got.Conflicts) > 0 {
 			t.Fatalf("%q with only theirs, %q, became %+v", base, theirs, got)
 		}
 		// Taking the other side of every conflict is the same as having merged the other way around.
@@ -110,7 +136,7 @@ func TestNothingIsLostInAnyMerge(t *testing.T) {
 	}
 }
 
-func takeTheirs(t *testing.T, merged Merged, theirs string) string {
+func takeTheirs(t *testing.T, merged mergedText, theirs string) string {
 	t.Helper()
 	var changes []protocol.Change
 	for _, conflict := range merged.Conflicts {
@@ -118,7 +144,7 @@ func takeTheirs(t *testing.T, merged Merged, theirs string) string {
 			Start: conflict.Start, End: conflict.End, Text: theirs[conflict.TheirStart:conflict.TheirEnd],
 		})
 	}
-	text, err := protocol.Apply(merged.Text, changes)
+	text, err := apply(merged.Text, changes)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,10 +157,10 @@ func TestChangesMakeTheOtherText(t *testing.T) {
 		from := made(random)
 		to := edited(random, from)
 
-		text, err := protocol.Apply(from, Changes(from, to))
+		text, err := apply(from, Changes(rope.New(from), rope.New(to)))
 
 		if err != nil || text != to {
-			t.Fatalf("%q to %q gave %v, which makes %q, %v", from, to, Changes(from, to), text, err)
+			t.Fatalf("%q to %q gave %v, which makes %q, %v", from, to, Changes(rope.New(from), rope.New(to)), text, err)
 		}
 	}
 }
@@ -144,13 +170,13 @@ func TestLinesThatDidNotChangeAreFoundWhereTheyWere(t *testing.T) {
 	for range 100_000 {
 		from := made(random)
 		to := edited(random, from)
-		cut := linesOf(to)
+		cut, _ := cutUp(to)
 		first := random.IntN(cut.count() + 1)
 		last := first + random.IntN(cut.count()-first+1)
 
-		start, end, ok := Unchanged(from, to, cut.offset(first), cut.offset(last))
+		start, end, ok := Unchanged(rope.New(from), rope.New(to), cut.offset(first), cut.offset(last))
 
-		if ok && from[start:end] != cut.between(first, last) {
+		if ok && from[start:end] != cut.between(first, last).String() {
 			t.Fatalf("lines %d to %d of %q aren't %q of %q", first, last, to, from[start:end], from)
 		}
 	}
@@ -158,14 +184,14 @@ func TestLinesThatDidNotChangeAreFoundWhereTheyWere(t *testing.T) {
 
 func TestAConflictWhoseLinesChangeAgainIsReplaced(t *testing.T) {
 	// Arrange
-	first := Merge("one\ntwo\nthree\nend\n", "one\n2\n3\nend\n", "one\nTWO\nTHREE\nend\n")
+	first := merge("one\ntwo\nthree\nend\n", "one\n2\n3\nend\n", "one\nTWO\nTHREE\nend\n")
 	conflict := first.Conflicts[0]
 	known := Known{Start: conflict.Start, End: conflict.End, BaseStart: conflict.TheirStart, BaseEnd: conflict.TheirEnd}
 
 	// Act
-	again := Merge("one\nTWO\nTHREE\nend\n", first.Text, "one\nTWO\nfour\nend\n", known)
-	elsewhere := Merge("one\nTWO\nTHREE\nend\n", first.Text, "one!\nTWO\nTHREE\nend\n", known)
-	settled := Merge("one\nTWO\nTHREE\nend\n", first.Text, "one\n2\n3\nend\n", known)
+	again := merge("one\nTWO\nTHREE\nend\n", first.Text, "one\nTWO\nfour\nend\n", known)
+	elsewhere := merge("one\nTWO\nTHREE\nend\n", first.Text, "one!\nTWO\nTHREE\nend\n", known)
+	settled := merge("one\nTWO\nTHREE\nend\n", first.Text, "one\n2\n3\nend\n", known)
 
 	// Assert
 	if got := found("one\nTWO\nfour\nend\n", again); !slices.Equal(got, []conflictCase{{4, 8, "TWO\nfour\n"}}) || !slices.Equal(again.Replaced, []int{0}) {
@@ -193,9 +219,9 @@ func TestAKnownConflictHoldsWhereverItIs(t *testing.T) {
 			last.BaseStart, last.BaseEnd = someLines(random, base)
 		}
 
-		merged := Merge(base, mine, theirs, known...)
+		merged := merge(base, mine, theirs, known...)
 
-		if same := Merge(base, mine, base, known...); same.Text != mine || len(same.Conflicts)+len(same.Replaced) > 0 {
+		if same := merge(base, mine, base, known...); same.Text != mine || len(same.Conflicts)+len(same.Replaced) > 0 {
 			t.Fatalf("%q, %q, and %+v, with nothing new, became %+v", base, mine, known, same)
 		}
 		for i, conflict := range known {
@@ -207,7 +233,7 @@ func TestAKnownConflictHoldsWhereverItIs(t *testing.T) {
 }
 
 func someLines(random *rand.Rand, text string) (start, end protocol.ByteOffset) {
-	cut := linesOf(text)
+	cut, _ := cutUp(text)
 	first := random.IntN(cut.count() + 1)
 	return cut.offset(first), cut.offset(first + random.IntN(cut.count()-first+1))
 }
@@ -229,7 +255,7 @@ func TestALargeFileIsMergedInTime(t *testing.T) {
 	started := time.Now()
 
 	// Act
-	Merge(texts[0].String(), texts[1].String(), texts[2].String())
+	merge(texts[0].String(), texts[1].String(), texts[2].String())
 
 	// Assert
 	if took := time.Since(started); took > 20*time.Second {

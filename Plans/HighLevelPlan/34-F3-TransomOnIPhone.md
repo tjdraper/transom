@@ -5,7 +5,7 @@
 References like §3 point to [00-Info.md](00-Info.md).
 
 - **The file tree is the first screen,** and a file opens over it. Search and recent files are one tap away.
-- **The switcher in the title** lists open files.
+- **The switcher in the title** lists open files. It also has the breadcrumbs, since a phone has no room for a bar: the open file's path, and where the cursor is in the code.
 - **The row above the keyboard:** Tab, arrows, brackets, undo, and characters the language uses often.
 - **The status bar** shrinks to what fits: problems, line, and connection. The rest opens from it.
 - **The palette** opens from a button, since most commands have nowhere else to be on a phone.

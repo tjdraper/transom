@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/tjdraper/transom/Runner/internal/protocol"
+	"github.com/tjdraper/transom/Runner/internal/rope"
 	"github.com/tjdraper/transom/Runner/internal/textencoding"
 )
 
@@ -13,7 +14,7 @@ type Edited struct {
 	Path       string
 	DocumentID string
 	Version    protocol.Version
-	Text       string
+	Text       rope.Rope
 }
 
 // Edited gives the files with unsaved edits whose paths are wanted.

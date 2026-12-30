@@ -1,0 +1,14 @@
+{
+  "description": "A file is larger than the client opens without asking. The person wants it anyway, and then it's more than the runner's computer can hold.",
+  "connections": {
+    "mac": {"transport": "local", "client": {"kind": "app", "version": "1.0", "platform": "macOS"}, "interactive": true}
+  },
+  "steps": [
+    {"on": "mac", "client": {"id": 1, "method": "hello", "params": {"protocol": {"version": 1, "oldest": 1}, "features": [], "client": {"kind": "app", "version": "1.0", "platform": "macOS"}, "interactive": true}}},
+    {"on": "mac", "runner": {"id": 1, "result": {"protocol": {"version": 1, "oldest": 1}, "features": [], "signedIn": true, "runner": {"name": "Desk", "version": "1.0", "platform": "linux"}}}},
+    {"on": "mac", "client": {"id": 2, "method": "document/open", "params": {"path": "/home/sam/shop/large.log", "largest": 262144000}}},
+    {"on": "mac", "runner": {"id": 2, "error": {"code": 1020, "message": "The file is larger than was asked for.", "data": {"reason": "overLargest", "size": 40000000000}}}},
+    {"on": "mac", "client": {"id": 3, "method": "document/open", "params": {"path": "/home/sam/shop/large.log"}}},
+    {"on": "mac", "runner": {"id": 3, "error": {"code": 1020, "message": "The file is too large to open.", "data": {"reason": "tooLarge", "size": 40000000000, "largest": 12000000000}}}}
+  ]
+}

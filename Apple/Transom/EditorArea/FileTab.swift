@@ -17,13 +17,21 @@ final class FileTab {
     private var waitingPath: String
     // Where to go once the text is here.
     private var waitingPosition: EditorPosition?
+    // Whether its lines are on screen, and only the cursor has to wait.
+    private var isShowingPosition = false
     private var wantsFocus = false
+    // Whether it came back with its window, so whoever opened it has said to already.
+    private let isReturning: Bool
 
-    init(_ path: String, in project: OpenProject, at position: EditorPosition? = nil, isPinned: Bool = false) {
+    init(
+        _ path: String, in project: OpenProject, at position: EditorPosition? = nil, isPinned: Bool = false,
+        isReturning: Bool = false
+    ) {
         self.project = project
         waitingPath = path
         waitingPosition = position
         self.isPinned = isPinned
+        self.isReturning = isReturning
     }
 
     var path: String {
@@ -55,7 +63,9 @@ final class FileTab {
         guard file == nil else {
             return
         }
-        let file = project.runner.files.open(waitingPath, for: self, on: project.runner)
+        let file = project.runner.files.open(
+            waitingPath, for: self, on: project.runner, isAsked: isReturning
+        )
         self.file = file
         if file.hasText {
             makeEditor()
@@ -114,17 +124,37 @@ final class FileTab {
         waitingPosition = position
     }
 
+    /// Goes back to where it was. While the text is arriving, that's only the lines on screen, so they come
+    /// first.
+    func showPosition() {
+        guard let position = waitingPosition, let editor, let file, !file.isReady else {
+            return
+        }
+        isShowingPosition = true
+        editor.canvas.textView.showTop(of: position)
+        editor.refresh()
+    }
+
     func restorePosition() {
         guard let position = waitingPosition, let editor, let file, file.isReady else {
             return
         }
         waitingPosition = nil
-        editor.canvas.textView.restore(position, in: file.document)
+        let textView = editor.canvas.textView
+        if !isShowingPosition {
+            textView.restore(position, in: file.document)
+        } else if textView.primarySelection().head.value == 0 {
+            // Someone may have scrolled or clicked since.
+            textView.restoreSelection(of: position, in: file.document)
+        }
+        isShowingPosition = false
         editor.refresh()
     }
 
     func go(to position: EditorPosition) {
         waitingPosition = position
+        isShowingPosition = false
+        showPosition()
         restorePosition()
     }
 
@@ -145,6 +175,7 @@ final class FileTab {
         editor.onFocus = { [weak self] in
             self?.part?.becomeActive()
         }
+        showPosition()
         restorePosition()
         part?.show(self)
         if wantsFocus {

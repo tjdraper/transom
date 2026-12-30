@@ -124,10 +124,23 @@ std::vector<PieceStart> layoutLine(const Rope& text, ByteRange line, const Layou
     return pieces;
 }
 
+bool extendLayout(std::vector<PieceStart>& pieces, const Rope& text, ByteRange line, const PieceStart& until,
+                  const LayoutMetrics& metrics) {
+    const auto isPast = [&](const PieceStart& piece) { return piece.x > until.x && piece.byte > until.byte; };
+    if (isPast(pieces.back())) {
+        return false;
+    }
+    bool isEnded = true;
+    layoutPieces(text, line, pieces.back(), metrics, [&](PieceStart piece) {
+        pieces.push_back(piece);
+        isEnded = !isPast(piece);
+        return isEnded;
+    });
+    return isEnded;
+}
+
 void updateLineLayout(std::vector<PieceStart>& pieces, const Rope& text, ByteRange line, const LineEdit& edit,
                       const LayoutMetrics& metrics) {
-    // A tab absorbs part of a change in width, so pieces after one can't just be shifted.
-    const bool canShift = !edit.lineHasTabs || metrics.wrapWidth > 0;
     auto keep = std::distance(pieces.begin(), std::ranges::lower_bound(pieces, edit.start, {}, &PieceStart::byte));
     // The piece before the edited one can grow or shrink too, when a word moves between them.
     keep = std::max<std::ptrdiff_t>(keep - 1, 1);
@@ -140,7 +153,7 @@ void updateLineLayout(std::vector<PieceStart>& pieces, const Rope& text, ByteRan
         while (old != pieces.end() && old->byte + change < piece.byte) {
             ++old;
         }
-        const bool resumes = canShift && old != pieces.end() && old->byte + change == piece.byte && old->byte > editEnd;
+        const bool resumes = old != pieces.end() && old->byte + change == piece.byte && old->byte > editEnd;
         if (!resumes) {
             updated.push_back(piece);
             return true;

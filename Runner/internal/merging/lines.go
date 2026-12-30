@@ -7,48 +7,79 @@ import (
 	"strings"
 
 	"github.com/tjdraper/transom/Runner/internal/protocol"
+	"github.com/tjdraper/transom/Runner/internal/rope"
 )
 
-// lines is a text cut after each newline, with where each line starts, and where the text ends.
+// lines is a text cut after each newline.
 type lines struct {
-	text   string
-	starts []int
-}
-
-func linesOf(text string) lines {
-	cut := lines{text: text, starts: make([]int, 0, strings.Count(text, "\n")+2)}
-	for at := 0; at < len(text); {
-		cut.starts = append(cut.starts, at)
-		next := strings.IndexByte(text[at:], '\n')
-		if next < 0 {
-			break
-		}
-		at += next + 1
-	}
-	cut.starts = append(cut.starts, len(text))
-	return cut
+	text rope.Rope
 }
 
 func (l lines) count() int {
-	return len(l.starts) - 1
+	size := l.text.Size()
+	count := int(l.text.Newlines())
+	if size > 0 && l.text.LineStart(int64(count)) < size {
+		count++
+	}
+	return count
 }
 
-func (l lines) line(i int) string {
-	return l.text[l.starts[i]:l.starts[i+1]]
-}
-
-func (l lines) between(start, end int) string {
-	return l.text[l.starts[start]:l.starts[end]]
+func (l lines) between(start, end int) rope.Rope {
+	return l.text.Slice(int64(l.offset(start)), int64(l.offset(end)))
 }
 
 func (l lines) offset(line int) protocol.ByteOffset {
-	return protocol.ByteOffset(l.starts[line])
+	return protocol.ByteOffset(l.text.LineStart(int64(line)))
 }
 
-// at is the line that starts at offset, which has to be where one does, or the text's end.
+// at is the line that starts at offset, or the one after it when none does.
 func (l lines) at(offset protocol.ByteOffset) int {
-	line, _ := slices.BinarySearch(l.starts, int(offset))
-	return min(line, l.count())
+	line := l.text.Line(int64(offset))
+	if l.text.LineStart(line) < int64(offset) {
+		line++
+	}
+	return min(int(line), l.count())
+}
+
+// each goes through the lines from start up to end.
+func (l lines) each(start, end int, take func(i int, line string)) {
+	i, begun := 0, ""
+	for chunk := range l.between(start, end).Chunks() {
+		for chunk != "" {
+			next := strings.IndexByte(chunk, '\n') + 1
+			if next == 0 {
+				begun += chunk
+				break
+			}
+			take(i, begun+chunk[:next])
+			chunk, begun = chunk[next:], ""
+			i++
+		}
+	}
+	if begun != "" {
+		take(i, begun)
+	}
+}
+
+// sameStart is how many lines are the same from the start of both.
+func sameStart(from, to rope.Rope) int {
+	same := rope.SameStart(from, to)
+	if same == from.Size() && same == to.Size() {
+		return lines{from}.count()
+	}
+	return int(from.Line(same))
+}
+
+// sameEnd is how many are from the end of both.
+func sameEnd(from, to rope.Rope) int {
+	same := rope.SameEnd(from, to)
+	start, other := from.Size()-same, to.Size()-same
+	isStart := func(text rope.Rope, at int64) bool { return text.LineStart(text.Line(at)) == at }
+	if !isStart(from, start) || !isStart(to, other) {
+		// The rest of a line whose start differs.
+		start = from.LineStart(from.Line(start) + 1)
+	}
+	return lines{from}.count() - lines{from}.at(protocol.ByteOffset(start))
 }
 
 // hunk is lines of one text that another has in place of them.
@@ -61,8 +92,18 @@ type hunk struct {
 // as replaced, which is still right, and only less exact.
 const searchesAtMost = 1000
 
+// linesAtOnce is how many lines of each text are compared together, since a comparison takes many times
+// the memory that its lines do. Lines that moved further than that count as replaced too.
+const linesAtOnce = 100_000
+
+// hunksApart is how many changes stay one for each line, so that a conflict is no larger than it has to
+// be. Past it, those that touch are joined where that makes no conflict larger.
+const hunksApart = 100_000
+
 type comparison struct {
 	from, to []int
+	// seen is where each line was seen, by its number. It's empty between uses.
+	seen []seen
 	// matches has the line of `to` that each line of `from` became, or -1.
 	matches []int
 }
@@ -72,8 +113,64 @@ func compare(from, to lines) []hunk {
 	return compareBetween(from, to, hunk{0, from.count(), 0, to.count()})
 }
 
-// compareBetween compares only some lines of each.
+// joinTouching makes one hunk of those that touch, when there are very many and canJoin has no objection.
+func joinTouching(hunks []hunk, canJoin func(joined hunk) bool) []hunk {
+	if len(hunks) <= hunksApart {
+		return hunks
+	}
+	fewer := hunks[:0:0]
+	for _, next := range hunks {
+		if last := len(fewer) - 1; last >= 0 && fewer[last].fromEnd == next.fromStart && fewer[last].toEnd == next.toStart {
+			if both := joined(fewer[last], next); canJoin(both) {
+				fewer[last] = both
+				continue
+			}
+		}
+		fewer = append(fewer, next)
+	}
+	return fewer
+}
+
+// compareBetween compares only some lines of each. Those that are the same at either end are passed over
+// first, so most changes to a large text read little of it.
 func compareBetween(from, to lines, some hunk) []hunk {
+	old, text := from.between(some.fromStart, some.fromEnd), to.between(some.toStart, some.toEnd)
+	start := sameStart(old, text)
+	some.fromStart, some.toStart = some.fromStart+start, some.toStart+start
+	end := sameEnd(from.between(some.fromStart, some.fromEnd), to.between(some.toStart, some.toEnd))
+	some.fromEnd, some.toEnd = some.fromEnd-end, some.toEnd-end
+	return compareInWindows(from, to, some, linesAtOnce)
+}
+
+// compareInWindows goes through the lines so many at a time. Each time, it starts over after the last line
+// that both have.
+func compareInWindows(from, to lines, some hunk, size int) []hunk {
+	var hunks []hunk
+	for some.fromStart < some.fromEnd || some.toStart < some.toEnd {
+		window := some
+		window.fromEnd, window.toEnd = min(some.fromEnd, some.fromStart+size), min(some.toEnd, some.toStart+size)
+		found := compareWindow(from, to, window)
+		isLast := window.fromEnd == some.fromEnd && window.toEnd == some.toEnd
+		if last := len(found) - 1; !isLast && last >= 0 {
+			// What comes after the last line that both have can go on in the next window.
+			end := found[last]
+			for last > 0 && found[last-1].fromEnd == end.fromStart && found[last-1].toEnd == end.toStart {
+				last--
+				end = found[last]
+			}
+			isAtEnd := found[len(found)-1].fromEnd == window.fromEnd && found[len(found)-1].toEnd == window.toEnd
+			if isAtEnd && (end.fromStart > some.fromStart || end.toStart > some.toStart) {
+				window.fromEnd, window.toEnd = end.fromStart, end.toStart
+				found = found[:last]
+			}
+		}
+		hunks = append(hunks, found...)
+		some.fromStart, some.toStart = window.fromEnd, window.toEnd
+	}
+	return hunks
+}
+
+func compareWindow(from, to lines, some hunk) []hunk {
 	c := comparison{from: make([]int, some.fromEnd-some.fromStart), to: make([]int, some.toEnd-some.toStart)}
 	c.matches = make([]int, len(c.from))
 	numbers := map[string]int{}
@@ -85,12 +182,10 @@ func compareBetween(from, to lines, some hunk) []hunk {
 		}
 		return known
 	}
-	for i := range c.from {
-		c.from[i], c.matches[i] = number(from.line(some.fromStart+i)), -1
-	}
-	for i := range c.to {
-		c.to[i] = number(to.line(some.toStart + i))
-	}
+	from.each(some.fromStart, some.fromEnd, func(i int, line string) { c.from[i], c.matches[i] = number(line), -1 })
+	to.each(some.toStart, some.toEnd, func(i int, line string) { c.to[i] = number(line) })
+	c.seen = make([]seen, len(numbers))
+	numbers = nil
 	c.match(0, len(c.from), 0, len(c.to))
 	hunks := c.hunks()
 	for i := range hunks {
@@ -154,23 +249,32 @@ func (c *comparison) match(fromStart, fromEnd, toStart, toEnd int) {
 	c.match(fromStart, fromEnd, toStart, toEnd)
 }
 
+// seen is how often a line is in each part, and where in the second.
+type seen struct {
+	inFrom, inTo bool
+	isRepeated   bool
+	at           int
+}
+
 // anchors are the most lines that are in both parts once, and in the same order.
 func (c *comparison) anchors(fromStart, fromEnd, toStart, toEnd int) [][2]int {
-	type seen struct{ inFrom, inTo, at int }
-	found := map[int]*seen{}
-	for i := toStart; i < toEnd; i++ {
-		line := found[c.to[i]]
-		if line == nil {
-			line = &seen{}
-			found[c.to[i]] = line
+	defer func() {
+		for _, line := range c.from[fromStart:fromEnd] {
+			c.seen[line] = seen{}
 		}
-		line.inTo++
-		line.at = i
+		for _, line := range c.to[toStart:toEnd] {
+			c.seen[line] = seen{}
+		}
+	}()
+	for i := toStart; i < toEnd; i++ {
+		line := &c.seen[c.to[i]]
+		line.isRepeated = line.isRepeated || line.inTo
+		line.inTo, line.at = true, i
 	}
 	for i := fromStart; i < fromEnd; i++ {
-		if line := found[c.from[i]]; line != nil {
-			line.inFrom++
-		}
+		line := &c.seen[c.from[i]]
+		line.isRepeated = line.isRepeated || line.inFrom
+		line.inFrom = true
 	}
 	type link struct {
 		pair   [2]int
@@ -179,8 +283,8 @@ func (c *comparison) anchors(fromStart, fromEnd, toStart, toEnd int) [][2]int {
 	// The longest rising run, by patience sorting.
 	var piles []*link
 	for i := fromStart; i < fromEnd; i++ {
-		line := found[c.from[i]]
-		if line == nil || line.inFrom != 1 || line.inTo != 1 {
+		line := c.seen[c.from[i]]
+		if !line.inTo || line.isRepeated {
 			continue
 		}
 		pile, _ := slices.BinarySearchFunc(piles, line.at, func(top *link, at int) int { return top.pair[1] - at })

@@ -32,13 +32,13 @@ struct KeptDocumentTests {
 
         // Assert
         #expect(read == kept)
-        #expect(Array(OpenDocument(kept: try #require(read.first)) { "" }.text.utf8) == Array("éb".utf8))
+        #expect(OpenDocument(kept: try #require(read.first)) { "" }.text == "éb")
     }
 
     @Test func uploadsInPieces() throws {
         // Arrange. The last letter of the first piece would be cut in half.
         let text = String(repeating: "a", count: (1 << 20) - 1) + "é" + String(repeating: "b", count: 10)
-        let shared = SharedText(documentID: "doc_1", version: 1, text: text)
+        let shared = SharedText(documentID: "doc_1", version: 1, text: DocumentText(text))
         let kept = KeptDocument(path: "/a", shared: shared, waiting: nil, typed: [])
         let document = OpenDocument(kept: kept) { "" }
         document.step = .upload

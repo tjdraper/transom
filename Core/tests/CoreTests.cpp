@@ -91,6 +91,32 @@ void testAnEmptyText() {
     check(Rope::fromText("text").replacing({.start = {0}, .end = {4}}, empty).string().empty(), "deleting everything");
 }
 
+void testComparing() {
+    // The same texts on every run, so a failure can be found again.
+    std::mt19937 random(4); // NOLINT(bugprone-random-generator-seed)
+    for (int step = 0; step < 300; ++step) {
+        std::string text = randomText(random, 4000);
+        const Rope one = Rope::fromText(text);
+        const ByteRange range = randomRange(random, text, 20);
+        const std::string inserted = randomText(random, 3);
+        const Rope edited = one.replacing(range, Rope::fromText(inserted));
+        std::string other = text;
+        other.replace(static_cast<std::size_t>(range.start.value), static_cast<std::size_t>(range.length()), inserted);
+        const auto start = std::ranges::mismatch(text, other).in1 - text.begin();
+        const auto end =
+            std::ranges::mismatch(text.rbegin(), text.rend(), other.rbegin(), other.rend()).in1 - text.rbegin();
+        for (const Rope& next : {edited, Rope::fromText(other)}) {
+            check(Rope::sameStart(one, next) == start, "what's the same from the start");
+            check(Rope::sameEnd(one, next) == end, "what's the same from the end");
+        }
+        std::int64_t longest = 0;
+        for (std::int64_t line = 0; line < edited.lineCount(); ++line) {
+            longest = std::max(longest, edited.lineEnd({line}) - edited.lineStart({line}));
+        }
+        check(edited.longestLine() == longest, "the longest line");
+    }
+}
+
 } // namespace
 
 // Usage: CoreTests [samples [language] | update [language] | show file]
@@ -111,6 +137,8 @@ int main(int count, char** values) {
         testEveryByteIsKept();
         testRangesPastTheTextAreCut();
         testAnEmptyText();
+        testComparing();
+        testArriving();
         testDocuments();
         testEditing();
         testEditorConfig();

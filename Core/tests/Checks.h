@@ -19,6 +19,7 @@ ByteOffset byteOffset(std::size_t offset);
 // A range between whole characters, at most about `longest` bytes long.
 ByteRange randomRange(std::mt19937& random, std::string_view text, unsigned longest);
 
+void testArriving();
 void testDocuments();
 void testEditing();
 void testEditorConfig();

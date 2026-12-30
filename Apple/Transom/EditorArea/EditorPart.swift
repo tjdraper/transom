@@ -208,8 +208,8 @@ final class EditorPart: NSView {
             return
         }
         // Once there's text to show, the status bar says what's wrong.
-        let refusal = front.editor == nil ? front.file?.status.refusal : nil
-        notice.show(refusal.map(FailureText.text) ?? "", canTryAgain: refusal != nil)
+        let refusal = front.editor == nil ? front.file?.refusal : nil
+        notice.show(refusal?.text ?? "", canTryAgain: refusal?.canTryAgain ?? false)
     }
 
     // MARK: Dropping a tab, or files from the tree

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/tjdraper/transom/Runner/internal/protocol"
+	"github.com/tjdraper/transom/Runner/internal/rope"
 	"github.com/tjdraper/transom/Runner/internal/textencoding"
 )
 
@@ -73,10 +74,10 @@ func bytesOf(t *testing.T, path string) string {
 func TestReplacingAcrossFilesKeepsEverythingElse(t *testing.T) {
 	// Arrange
 	folder := folderOf(t)
-	latin, _, _ := textencoding.Encode("caf\u00e9 total\n", textencoding.Latin1)
-	wide, _, _ := textencoding.Encode("caf\u00e9 total\r\n", textencoding.UTF16LE)
+	latin, _, _ := textencoding.Encode(rope.New("caf\u00e9 total\n"), textencoding.Latin1)
+	wide, _, _ := textencoding.Encode(rope.New("caf\u00e9 total\r\n"), textencoding.UTF16LE)
 	before := map[string]string{
-		"plain.txt": "one\ntotal, Total\n", "windows.txt": "\r\ntotal\r\n\r\n", "latin.txt": string(latin), "wide.txt": string(wide),
+		"plain.txt": "one\ntotal, Total\n", "windows.txt": "\r\ntotal\r\n\r\n", "latin.txt": latin.String(), "wide.txt": wide.String(),
 		"mixed.txt": "a\ntotal\r\nb", "other.txt": "subtotal\n", "edited.txt": "total\n",
 	}
 	for name, text := range before {
@@ -99,11 +100,11 @@ func TestReplacingAcrossFilesKeepsEverythingElse(t *testing.T) {
 			t.Errorf("%s: %v", filepath.Base(file.Path), file.Error)
 		}
 	}
-	latinAfter, _, _ := textencoding.Encode("caf\u00e9 <total>\n\n", textencoding.Latin1)
-	wideAfter, _, _ := textencoding.Encode("caf\u00e9 <total>\r\n\r\n", textencoding.UTF16LE)
+	latinAfter, _, _ := textencoding.Encode(rope.New("caf\u00e9 <total>\n\n"), textencoding.Latin1)
+	wideAfter, _, _ := textencoding.Encode(rope.New("caf\u00e9 <total>\r\n\r\n"), textencoding.UTF16LE)
 	after := map[string]string{
-		"plain.txt": "one\n<total>\n, <Total>\n\n", "windows.txt": "\r\n<total>\r\n\r\n\r\n", "latin.txt": string(latinAfter),
-		"wide.txt": string(wideAfter), "mixed.txt": "a\n<total>\n\r\nb", "other.txt": "subtotal\n",
+		"plain.txt": "one\n<total>\n, <Total>\n\n", "windows.txt": "\r\n<total>\r\n\r\n\r\n", "latin.txt": latinAfter.String(),
+		"wide.txt": wideAfter.String(), "mixed.txt": "a\n<total>\n\r\nb", "other.txt": "subtotal\n",
 		"edited.txt": "unsaved <total>\n\n<total>\n\n",
 	}
 	for name, want := range after {

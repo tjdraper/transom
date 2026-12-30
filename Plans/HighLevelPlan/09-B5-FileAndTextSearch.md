@@ -61,6 +61,6 @@ The names of all 372,000 files take 57 MB while they're kept.
 
 ## For the slices that build on this
 
-- **C10:** ask `search/files` with an empty `query` when Go to File opens. It gives the recent files, and has the runner read the names before anything is typed. Cancel the last search with each letter. The app takes `:42` off the end of what's typed, and sends the rest.
-- **C10:** `limited` means there was more to find, so Replace in Files has to say that it isn't everything.
+- **C11:** ask `search/files` with an empty `query` when Go to File opens. It gives the recent files, and has the runner read the names before anything is typed. Cancel the last search with each letter. The app takes `:42` off the end of what's typed, and sends the rest.
+- **C11:** `limited` means there was more to find, so Replace in Files has to say that it isn't everything.
 - **D2 and D3:** `walking` goes through a project's folders on every processor, by the rules for what's ignored.

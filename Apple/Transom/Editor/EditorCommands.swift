@@ -22,6 +22,8 @@ extension EditorCanvas: NSMenuItemValidation {
         switch action {
         case #selector(toggleColumnSelection(_:)):
             item.state = textView.selectsColumns() ? .on : .off
+        case #selector(copy(_:)):
+            return !textView.isSelectionMissing()
         case #selector(paste(_:)), #selector(pasteAsIs(_:)):
             return file.isReady && NSPasteboard.general.string(forType: .string) != nil
         case #selector(undo(_:)):
@@ -45,6 +47,10 @@ extension EditorCanvas: NSMenuItemValidation {
     @objc func redo(_: Any?) { edit { $0.redo() } }
 
     @objc func copy(_: Any?) {
+        guard !textView.isSelectionMissing() else {
+            NSSound.beep()
+            return
+        }
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         pasteboard.setString(String(textView.copiedText()), forType: .string)

@@ -4,11 +4,11 @@ import (
 	"context"
 	"crypto/rand"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/tjdraper/transom/Runner/internal/merging"
 	"github.com/tjdraper/transom/Runner/internal/protocol"
+	"github.com/tjdraper/transom/Runner/internal/rope"
 )
 
 // Open follows a file, and answers with its text, or with what changed since the text the client has.
@@ -26,6 +26,13 @@ func (c *Client) Open(ctx context.Context, asked protocol.OpenDocument, answer A
 		s.release(d)
 		return
 	}
+	if limit := s.limit(d, c.isLocal, asked.Largest); d.image.HasText && asked.Have == nil {
+		if refusal := limit(d.image.Text.Size()); refusal != nil {
+			answer(none, refusal)
+			s.release(d)
+			return
+		}
+	}
 	from, isShared, refusal := c.sharedWith(d, asked.Have)
 	if refusal != nil {
 		answer(none, refusal)
@@ -39,7 +46,7 @@ func (c *Client) Open(ctx context.Context, asked protocol.OpenDocument, answer A
 	room := roomInMessage()
 	image := &d.image
 	result := protocol.OpenDocumentResult{
-		DocumentID: f.id, Version: image.Version, Size: int64(len(image.Text)), Lines: int64(strings.Count(image.Text, "\n")) + 1,
+		DocumentID: f.id, Version: image.Version, Size: image.Text.Size(), Lines: image.Text.Newlines() + 1,
 		State: d.state(f, room),
 	}
 	switch {
@@ -50,8 +57,8 @@ func (c *Client) Open(ctx context.Context, asked protocol.OpenDocument, answer A
 		changes := d.fitting(f, merging.Changes(text, image.Text), room)
 		result.From, result.Changes = &from, &changes
 	default:
-		end := pieceEnd(image.Text, 0, firstPiece)
-		result.Text = protocol.Text(image.Text[:end])
+		end := image.Text.Boundary(min(firstPiece, image.Text.Size()))
+		result.Text = protocol.Text(image.Text.Slice(0, end).String())
 		f.willRead(image.Version, image.Text, end)
 	}
 	answer(result, nil)
@@ -71,7 +78,7 @@ func (c *Client) current(ctx context.Context, asked protocol.OpenDocument) (*doc
 			return nil, refusal
 		}
 		before := d.image.Path
-		refusal = c.store.refresh(ctx, d)
+		refusal = c.store.refreshWithin(ctx, d, c.store.limit(d, c.isLocal, asked.Largest))
 		if refusal != nil && (!d.image.HasText || ctx.Err() != nil) {
 			c.store.release(d)
 			return nil, refusal
@@ -118,7 +125,7 @@ func (c *Client) sharedWith(d *document, have *protocol.Have) (from protocol.Ver
 	}
 	if have.DocumentID == d.image.ID || c.knows(d, have.DocumentID) {
 		text, ok := d.image.at(have.Version)
-		if ok && hashOf(text) == have.Hash {
+		if ok && isHad(text, have) {
 			return have.Version, true, nil
 		}
 		if ok || have.Version > d.image.Highest {
@@ -126,6 +133,9 @@ func (c *Client) sharedWith(d *document, have *protocol.Have) (from protocol.Ver
 				return 0, false, refusal
 			}
 		}
+	}
+	if have.Hash == "" {
+		return 0, false, nil
 	}
 	if hashOf(d.image.Text) == have.Hash {
 		return d.image.Version, true, nil
@@ -140,6 +150,14 @@ func (c *Client) sharedWith(d *document, have *protocol.Have) (from protocol.Ver
 		return from, true, c.store.keep(d, next)
 	}
 	return 0, false, nil
+}
+
+// isHad reports whether a text is the one a client says it has.
+func isHad(text rope.Rope, have *protocol.Have) bool {
+	if have.Hash == "" {
+		return have.Size != nil && *have.Size == text.Size()
+	}
+	return hashOf(text) == have.Hash
 }
 
 func (c *Client) knows(d *document, id string) bool {
@@ -171,13 +189,14 @@ func (s *Store) rename(d *document) *protocol.Error {
 // upload is a text a client is giving back, in pieces.
 type upload struct {
 	documentID string
-	text       strings.Builder
+	text       rope.Builder
+	size       int64
 }
 
 // Upload takes a text that the runner no longer has.
 func (c *Client) Upload(asked protocol.UploadDocument, answer Answer[protocol.UploadDocumentResult]) {
 	var none protocol.UploadDocumentResult
-	text, id, refusal := c.gather(asked)
+	text, id, refusal := c.gather(asked, c.store.mostFor(nil, c.isLocal))
 	if refusal != nil {
 		answer(none, refusal)
 		return
@@ -213,9 +232,9 @@ func (c *Client) Upload(asked protocol.UploadDocument, answer Answer[protocol.Up
 	c.store.tellOfList()
 }
 
-func (c *Client) gather(asked protocol.UploadDocument) (text, id string, refusal *protocol.Error) {
+func (c *Client) gather(asked protocol.UploadDocument, most int64) (text rope.Rope, id string, refusal *protocol.Error) {
 	if len(asked.Text) > pieceAtMost {
-		return "", "", protocol.InvalidParams()
+		return rope.Rope{}, "", protocol.InvalidParams()
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -224,24 +243,24 @@ func (c *Client) gather(asked protocol.UploadDocument) (text, id string, refusal
 	if id == "" {
 		id = "u_" + rand.Text()[:12]
 	} else if gathered = c.uploads[id]; gathered == nil || gathered.documentID != asked.DocumentID {
-		return "", "", protocol.NotFound("upload", "There's no such upload.")
+		return rope.Rope{}, "", protocol.NotFound("upload", "There's no such upload.")
 	}
-	if gathered.text.Len()+len(asked.Text) > LargestFile {
+	if gathered.size += int64(len(asked.Text)); gathered.size > most {
 		delete(c.uploads, id)
-		return "", "", protocol.Unreadable("tooLarge", "The text is too large.")
+		return rope.Rope{}, "", protocol.TooLarge(gathered.size, most)
 	}
-	gathered.text.WriteString(asked.Text)
+	gathered.text.Add(asked.Text)
 	if !asked.Done {
 		c.uploads[id] = gathered
-		return "", id, nil
+		return rope.Rope{}, id, nil
 	}
 	delete(c.uploads, id)
-	return gathered.text.String(), id, nil
+	return gathered.text.Rope(), id, nil
 }
 
 // addBranch remembers a text that a client's edits are made to.
-func (s *Store) addBranch(d *document, text string) (protocol.Version, *protocol.Error) {
-	if text == d.image.Text && d.image.HasText {
+func (s *Store) addBranch(d *document, text rope.Rope) (protocol.Version, *protocol.Error) {
+	if d.image.HasText && rope.Equal(text, d.image.Text) {
 		return d.image.Version, nil
 	}
 	next := d.image.draft()
@@ -258,7 +277,7 @@ func (s *Store) addBranch(d *document, text string) (protocol.Version, *protocol
 
 // keepText puts a client's text in the document, for a client that may have the only copy. What was
 // there becomes the other side of a conflict.
-func (c *Client) keepText(d *document, text string, asked protocol.UploadDocument) (protocol.Version, []protocol.Change, *protocol.Error) {
+func (c *Client) keepText(d *document, text rope.Rope, asked protocol.UploadDocument) (protocol.Version, []protocol.Change, *protocol.Error) {
 	next := d.image.draft()
 	before := next.Text
 	var changes []protocol.Change
@@ -270,7 +289,7 @@ func (c *Client) keepText(d *document, text string, asked protocol.UploadDocumen
 			conflicts = append(conflicts, d.image.conflictWith(at, before, who))
 		}
 	} else {
-		changes = merging.Changes("", text)
+		changes = merging.Changes(rope.Rope{}, text)
 		next.HasText, next.isWhole = true, true
 		next.HasBase, next.IsUnsaved = !asked.Unsaved, asked.Unsaved
 	}
@@ -296,7 +315,7 @@ func (c *Client) keepText(d *document, text string, asked protocol.UploadDocumen
 
 // givenConflicts are the ones a client brought back. One whose place doesn't fit goes to the nearest
 // line.
-func (c *Client) givenConflicts(text string, given []protocol.Conflict) []conflict {
+func (c *Client) givenConflicts(text rope.Rope, given []protocol.Conflict) []conflict {
 	var conflicts []conflict
 	for _, one := range given {
 		if one.Other.Text == nil {

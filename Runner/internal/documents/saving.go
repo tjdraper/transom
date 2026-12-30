@@ -11,6 +11,7 @@ import (
 	"github.com/tjdraper/transom/Runner/internal/access"
 	"github.com/tjdraper/transom/Runner/internal/files"
 	"github.com/tjdraper/transom/Runner/internal/protocol"
+	"github.com/tjdraper/transom/Runner/internal/rope"
 	"github.com/tjdraper/transom/Runner/internal/saving"
 	"github.com/tjdraper/transom/Runner/internal/textencoding"
 	"github.com/tjdraper/transom/Runner/internal/watching"
@@ -122,7 +123,7 @@ func (s *Store) wrote(d *document, written saving.Identity) *protocol.Error {
 	return s.keep(d, next)
 }
 
-func (s *Store) write(d *document, data []byte, isInPlace func(string) bool) (saving.Identity, error) {
+func (s *Store) write(d *document, data rope.Rope, isInPlace func(string) bool) (saving.Identity, error) {
 	path := d.image.Path
 	claim := func(partial string) {
 		next := d.image.draft()
@@ -147,7 +148,7 @@ func (s *Store) write(d *document, data []byte, isInPlace func(string) bool) (sa
 }
 
 // writeInPlace has both the old and the new text in the journal before it touches the file.
-func (s *Store) writeInPlace(d *document, data []byte) (saving.Identity, error) {
+func (s *Store) writeInPlace(d *document, data rope.Rope) (saving.Identity, error) {
 	old, _, fits := textencoding.Encode(d.image.Base, d.image.FileEncoding)
 	if !fits {
 		return saving.Identity{}, errors.New("the file's own text doesn't fit its encoding")

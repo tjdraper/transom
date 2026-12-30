@@ -1,4 +1,4 @@
-# C10. Quick open and project-wide search and replace
+# C11. Quick open and project-wide search and replace
 
 **Phase C: The Mac app** · UI, 1–2 sessions, needs you
 

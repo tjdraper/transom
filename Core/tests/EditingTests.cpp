@@ -495,6 +495,15 @@ void testSaving() {
     expect("", "¦", save({.trimsLineEnds = true, .endsWithNewline = true}), "¦");
     expect("", "a\r\nb¦\n", save({.convertsLineEndings = true, .lineEnding = LineEnding::Lf}), "a\nb¦\n");
     expect("php", "<?php\n$a = 'one \ntwo'; ¦\n", save({.trimsLineEnds = true}), "<?php\n$a = 'one \ntwo';¦\n");
+    const Editor scanned("", "one  \r\ntwo ¦\n");
+    const SaveRules rules{.trimsLineEnds = true, .convertsLineEndings = true};
+    const SaveScan scan = SaveScan::of(scanned.document->text(), rules);
+    scanned.type("!");
+    check(!scanned.document->prepareToSave(scan) && scanned.marked() == "one  \r\ntwo !¦\n",
+          "an old scan does nothing");
+    check(scanned.document->prepareToSave(SaveScan::of(scanned.document->text(), rules)) &&
+              scanned.marked() == "one\ntwo !¦\n",
+          "a new one does all of it");
     const Editor editor("", "one¦\n");
     editor.type("  ");
     editor.document->prepareToSave({.trimsLineEnds = true});

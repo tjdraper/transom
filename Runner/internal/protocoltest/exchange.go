@@ -40,6 +40,7 @@ type Step struct {
 	Saves      *Saving         `json:"saves"`
 	Resolves   *Resolving      `json:"resolves"`
 	Reverts    *Reverting      `json:"reverts"`
+	Scrolls    *Scrolling      `json:"scrolls"`
 	Drops      bool            `json:"drops"`
 	Connects   bool            `json:"connects"`
 	Relaunches bool            `json:"relaunches"`
@@ -69,6 +70,12 @@ type Resolving struct {
 // Reverting is a person throwing unsaved edits away.
 type Reverting struct {
 	DocumentID string `json:"documentId"`
+}
+
+// Scrolling is a person looking at a line.
+type Scrolling struct {
+	DocumentID string `json:"documentId"`
+	Line       int64  `json:"line"`
 }
 
 // Showing is what a device must have.

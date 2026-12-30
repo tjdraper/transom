@@ -9,6 +9,7 @@ import (
 
 	"github.com/tjdraper/transom/Runner/internal/protocol"
 	"github.com/tjdraper/transom/Runner/internal/protocoltest"
+	"github.com/tjdraper/transom/Runner/internal/rope"
 )
 
 func TestFramingTable(t *testing.T) {
@@ -61,7 +62,7 @@ func TestChangesTable(t *testing.T) {
 	protocoltest.Table(t, "changes.json", &table)
 	for _, test := range table.Cases {
 		t.Run(test.Name, func(t *testing.T) {
-			text := test.Text
+			text := rope.New(test.Text)
 			var composed []protocol.Change
 			var err error
 			for _, changes := range test.Steps {
@@ -76,11 +77,11 @@ func TestChangesTable(t *testing.T) {
 				}
 				return
 			}
-			if err != nil || text != test.Result {
-				t.Fatalf("got %q, %v, want %q", text, err, test.Result)
+			if err != nil || text.String() != test.Result {
+				t.Fatalf("got %q, %v, want %q", text.String(), err, test.Result)
 			}
-			if once, err := protocol.Apply(test.Text, composed); err != nil || once != test.Result {
-				t.Errorf("joined into %v, got %q, %v, want %q", composed, once, err, test.Result)
+			if once, err := protocol.Apply(rope.New(test.Text), composed); err != nil || once.String() != test.Result {
+				t.Errorf("joined into %v, got %q, %v, want %q", composed, once.String(), err, test.Result)
 			}
 		})
 	}

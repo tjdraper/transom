@@ -55,5 +55,12 @@ extension JSONValue {
         }
         return nil
     }
+
+    func number(_ key: String) -> Int? {
+        if case let .object(members) = self, case let .integer(number) = members[key] {
+            return Int(number)
+        }
+        return nil
+    }
 }
 #endif

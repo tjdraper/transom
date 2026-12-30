@@ -10,6 +10,7 @@ import (
 	"hash/crc32"
 	"io"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"time"
@@ -55,7 +56,7 @@ func Open(path string, take func(record []byte) error) (opened *Journal, isDamag
 	}
 	if j.size < info.Size() {
 		if isDamaged = !isTorn; isDamaged {
-			err = j.setAside()
+			err = j.SetAside()
 		}
 		if err == nil {
 			err = file.Truncate(j.size)
@@ -97,7 +98,8 @@ func (j *Journal) read(size int64, take func([]byte) error) (isTorn bool, err er
 	}
 }
 
-func (j *Journal) setAside() error {
+// SetAside copies the file, for when a record that's whole turns out to be of no use.
+func (j *Journal) SetAside() error {
 	from, err := os.Open(j.path)
 	if err != nil {
 		return err //nolint:wrapcheck // The caller says what failed.
@@ -121,6 +123,9 @@ func (j *Journal) Add(record []byte, isFlushed bool) error {
 	if j.isBroken {
 		return errors.New("the journal has to be written afresh")
 	}
+	if len(record) > math.MaxUint32 {
+		return errors.New("a record is too large for a journal")
+	}
 	framed := frame(record)
 	_, err := j.file.WriteAt(framed, j.size)
 	if err == nil && isFlushed {
@@ -138,9 +143,17 @@ func (j *Journal) Add(record []byte, isFlushed bool) error {
 	return nil
 }
 
+// Flush has every record so far survive a power cut.
+func (j *Journal) Flush() error {
+	if err := j.file.Sync(); err != nil {
+		return fmt.Errorf("flushing a journal: %w", withoutPath(err))
+	}
+	return nil
+}
+
 func frame(record []byte) []byte {
 	framed := make([]byte, headerSize, headerSize+len(record))
-	binary.BigEndian.PutUint32(framed, uint32(len(record))) //nolint:gosec // G115: no file that opens is near 4 GiB.
+	binary.BigEndian.PutUint32(framed, uint32(len(record))) //nolint:gosec // G115: whoever adds a record compared it.
 	binary.BigEndian.PutUint32(framed[4:], crc32.Checksum(record, checksums))
 	return append(framed, record...)
 }
@@ -166,6 +179,9 @@ func (j *Journal) WriteAfresh(write func(add func(record []byte) error) error) e
 	buffered := bufio.NewWriterSize(next, 1<<20)
 	size := int64(0)
 	err = write(func(record []byte) error {
+		if len(record) > math.MaxUint32 {
+			return errors.New("a record is too large for a journal")
+		}
 		written, err := buffered.Write(frame(record))
 		size += int64(written)
 		return err //nolint:wrapcheck // It's wrapped below.

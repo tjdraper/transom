@@ -32,11 +32,14 @@ QJsonObject OpenRequest::toJson() const {
     if (have) {
         object.insert(QStringLiteral("have"), have->toJson());
     }
+    if (largest > 0) {
+        object.insert(QStringLiteral("largest"), largest);
+    }
     return object;
 }
 
 OpenResult OpenResult::read(JsonFields& fields) {
-    fields.require({u"documentId", u"version", u"size", u"state"});
+    fields.require({u"documentId", u"version", u"size", u"lines", u"state"});
     // The text, or the changes to the one the client has.
     if (fields.has(u"from")) {
         fields.requireKey(u"changes");
@@ -46,6 +49,7 @@ OpenResult OpenResult::read(JsonFields& fields) {
     OpenResult result{.documentId = fields.string(u"documentId"),
                       .version = versionField(fields, u"version"),
                       .size = {fields.integer(u"size")},
+                      .lines = fields.integer(u"lines"),
                       .text = SentText::read(fields, u"text", fields),
                       .from = std::nullopt,
                       .changes = changesField(fields),
@@ -57,9 +61,12 @@ OpenResult OpenResult::read(JsonFields& fields) {
 }
 
 QJsonObject ReadRequest::toJson() const {
-    QJsonObject object{{QStringLiteral("documentId"), documentId},
-                       {QStringLiteral("offset"), qint64{offset.value}},
-                       {QStringLiteral("length"), length}};
+    QJsonObject object{{QStringLiteral("documentId"), documentId}, {QStringLiteral("length"), qint64{piece.length}}};
+    if (piece.isByLine) {
+        object.insert(QStringLiteral("line"), qint64{piece.line.value});
+    } else {
+        object.insert(QStringLiteral("offset"), qint64{piece.start.value});
+    }
     if (version != TextVersion{}) {
         object.insert(QStringLiteral("version"), number(version));
     }
@@ -70,8 +77,11 @@ QJsonObject ReadRequest::toJson() const {
 }
 
 ReadResult ReadResult::read(JsonFields& fields) {
-    fields.require({u"text", u"size"});
-    return {.text = fields.string(u"text").toUtf8(), .size = {fields.integer(u"size")}};
+    fields.require({u"offset", u"line", u"text", u"size"});
+    return {.offset = {fields.integer(u"offset")},
+            .line = {fields.integer(u"line")},
+            .text = fields.string(u"text").toUtf8(),
+            .size = {fields.integer(u"size")}};
 }
 
 QJsonObject CloseRequest::toJson() const {

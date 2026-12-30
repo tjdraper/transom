@@ -27,12 +27,16 @@ struct LineEdit {
     std::int64_t start = 0;
     std::int64_t removed = 0;
     std::int64_t inserted = 0;
-    bool lineHasTabs = false;
 };
 
 std::vector<PieceStart> layoutLine(const Rope& text, ByteRange line, const LayoutMetrics& metrics);
 
-// Re-lays out from the piece before the edit until the pieces line up with the old ones again.
+// Goes on from the last piece until one starts past an x position and a byte, or the line ends. Reports whether
+// it ended.
+bool extendLayout(std::vector<PieceStart>& pieces, const Rope& text, ByteRange line, const PieceStart& until,
+                  const LayoutMetrics& metrics);
+
+// Lays a wrapped line out again from the piece before the edit until the pieces line up with the old ones.
 void updateLineLayout(std::vector<PieceStart>& pieces, const Rope& text, ByteRange line, const LineEdit& edit,
                       const LayoutMetrics& metrics);
 

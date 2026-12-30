@@ -1,13 +1,13 @@
 package documents
 
 import (
-	"crypto/sha256"
 	"encoding/base64"
 	"fmt"
 	"slices"
 	"time"
 
 	"github.com/tjdraper/transom/Runner/internal/protocol"
+	"github.com/tjdraper/transom/Runner/internal/rope"
 	"github.com/tjdraper/transom/Runner/internal/saving"
 )
 
@@ -32,10 +32,14 @@ type details struct {
 	Version protocol.Version `json:"version"`
 	// Highest is the last version made, which can be one that only a client has.
 	Highest protocol.Version `json:"highest"`
-	// Hash is the text's, which is all that's kept of a document at rest. It's empty when the text has
-	// changed since it was worked out.
-	Hash      string `json:"hash,omitempty"`
-	IsMissing bool   `json:"isMissing,omitempty"`
+	// Hash is the text's, which is all that's kept of a document at rest. It's empty when there's no text,
+	// and when HasUnknownHash.
+	Hash string `json:"hash,omitempty"`
+	// HasUnknownHash is for a text that has changed since, and for a large one, which would take too long
+	// to read again just for this. Reading its file then gives it a new version, unless that's unchanged.
+	HasUnknownHash bool `json:"hasUnknownHash,omitempty"`
+
+	IsMissing bool `json:"isMissing,omitempty"`
 
 	Encoding     string `json:"encoding"`
 	FileEncoding string `json:"fileEncoding"`
@@ -67,18 +71,21 @@ type details struct {
 
 // texts are what's kept of a document that has something to lose, and of one somebody has open.
 type texts struct {
-	Text string `json:"text"`
+	Text rope.Rope
 	// Base is the file's text as it was last read or written.
-	Base string `json:"base"`
+	Base rope.Rope
 	// Writing is what's being written over the file in place.
-	Writing *writing   `json:"writing,omitempty"`
-	Past    []past     `json:"past,omitempty"`
-	Edits   []madeEdit `json:"edits,omitempty"`
+	Writing *writing
+	Past    []past
+	Edits   []madeEdit
+
+	// source is what large texts are kept as parts of.
+	source *source
 }
 
 type writing struct {
-	Text     string `json:"text"`
-	Encoding string `json:"encoding"`
+	Text     rope.Rope
+	Encoding string
 }
 
 // past is a version that isn't the current one, as the changes that make it from another. For one that
@@ -124,7 +131,7 @@ func (i *image) isUnsaved() bool {
 	case !i.HasBase:
 		return i.IsUnsaved
 	default:
-		return i.Encoding != i.FileEncoding || i.Text != i.Base
+		return i.Encoding != i.FileEncoding || !rope.Equal(i.Text, i.Base)
 	}
 }
 
@@ -133,24 +140,25 @@ func (i *image) hasSomethingToLose() bool {
 	return i.isUnsaved() || len(i.Conflicts) > 0 || i.Writing != nil
 }
 
-// atRest is a document with nothing to lose, as it's kept while nobody has it open.
-func (i image) atRest() image {
-	if i.HasText && i.Hash == "" {
-		i.Hash = hashOf(i.Text)
+// atRest is a document with nothing to lose, as it's kept while nobody has it open. Only a small one's
+// hash is worked out for it.
+func (i image) atRest(small int64) image {
+	if i.HasText && i.HasUnknownHash && i.Text.Size() <= small {
+		i.Hash, i.HasUnknownHash = hashOf(i.Text), false
 	}
 	i.HasText, i.HasBase, i.IsUnsaved, i.texts = false, false, false, texts{}
 	return i
 }
 
-func hashOf(text string) string {
-	hash := sha256.Sum256([]byte(text))
+func hashOf(text rope.Rope) string {
+	hash := text.Hash()
 	return base64.StdEncoding.EncodeToString(hash[:])
 }
 
 // at is the text of a version, if it's still known.
-func (i *image) at(version protocol.Version) (string, bool) {
+func (i *image) at(version protocol.Version) (rope.Rope, bool) {
 	if !i.HasText {
-		return "", false
+		return rope.Rope{}, false
 	}
 	if version == i.Version {
 		return i.Text, true
@@ -163,7 +171,7 @@ func (i *image) at(version protocol.Version) (string, bool) {
 	for version != i.Version {
 		step, ok := known[version]
 		if !ok || len(steps) > len(known) {
-			return "", false
+			return rope.Rope{}, false
 		}
 		steps = append(steps, step)
 		version = step.From
@@ -246,9 +254,14 @@ func (t *texts) do(about *details, next operation) error {
 		}
 		// It may have been only a client's until now.
 		t.Past = slices.DeleteFunc(slices.Clone(t.Past), func(p past) bool { return p.Version == next.Version })
-		t.Past = append(t.Past, past{Version: about.Version, From: next.Version, Changes: inverse(t.Text, next.Changes), By: next.By})
+		if removedBy(next.Changes) > changesAtMost {
+			// Going back past it would take more than is ever kept.
+			t.Past = nil
+		} else {
+			t.Past = append(t.Past, past{Version: about.Version, From: next.Version, Changes: inverse(t.Text, next.Changes), By: next.By})
+		}
 		t.Text = text
-		about.Hash = ""
+		about.Hash, about.HasUnknownHash = "", true
 		about.Version, about.Highest = next.Version, max(about.Highest, next.Version)
 	case branch:
 		t.Past = append(t.Past, past{Version: next.Version, From: next.From, Changes: next.Changes})
@@ -282,7 +295,7 @@ func (t *texts) forget(current protocol.Version) {
 			size += len(change.Text)
 		}
 	}
-	isShorter := false
+	isShorter := len(t.Past) == 0
 	for len(t.Past) > versionsAtMost || (size > changesAtMost && len(t.Past) > 0) {
 		gone := map[protocol.Version]bool{t.Past[0].Version: true}
 		// A client's own version can't be made without the one it was made from.
@@ -308,14 +321,22 @@ func (t *texts) forget(current protocol.Version) {
 	t.Edits = slices.DeleteFunc(slices.Clone(t.Edits), func(edit madeEdit) bool { return !known[edit.Version] })
 }
 
+func removedBy(changes []protocol.Change) protocol.ByteOffset {
+	removed := protocol.ByteOffset(0)
+	for _, change := range changes {
+		removed += change.End - change.Start
+	}
+	return removed
+}
+
 // inverse takes the text that the changes make back to the one they were made to.
-func inverse(text string, changes []protocol.Change) []protocol.Change {
+func inverse(text rope.Rope, changes []protocol.Change) []protocol.Change {
 	back := make([]protocol.Change, 0, len(changes))
 	moved := protocol.ByteOffset(0)
 	for _, change := range changes {
 		start := change.Start + moved
 		end := start + protocol.ByteOffset(len(change.Text))
-		back = append(back, protocol.Change{Start: start, End: end, Text: text[change.Start:change.End]})
+		back = append(back, protocol.Change{Start: start, End: end, Text: between(text, change.Start, change.End)})
 		moved += protocol.ByteOffset(len(change.Text)) - (change.End - change.Start)
 	}
 	return back

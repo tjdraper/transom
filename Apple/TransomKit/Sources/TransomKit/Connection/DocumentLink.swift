@@ -9,6 +9,8 @@ public struct DocumentStatus: Equatable, Sendable {
     public var saveRefusal: RunnerError?
     /// Whether something typed hasn't reached the runner's disk yet.
     public var isWaiting = false
+    /// How much of the text has arrived, in percent, until all of it has.
+    public var progress: Int?
     /// Set when the file turned out to be open already under another path, with that document.
     public var sameAs: DocumentLink?
 
@@ -18,7 +20,8 @@ public struct DocumentStatus: Equatable, Sendable {
 
     public static func == (lhs: DocumentStatus, rhs: DocumentStatus) -> Bool {
         lhs.path == rhs.path && lhs.state == rhs.state && lhs.refusal == rhs.refusal
-            && lhs.saveRefusal == rhs.saveRefusal && lhs.isWaiting == rhs.isWaiting && lhs.sameAs === rhs.sameAs
+            && lhs.saveRefusal == rhs.saveRefusal && lhs.isWaiting == rhs.isWaiting
+            && lhs.progress == rhs.progress && lhs.sameAs === rhs.sameAs
     }
 }
 
@@ -32,6 +35,7 @@ public final class DocumentLink: DocumentScreen, Sendable {
         var isTyping = false
         var arrivals: [TextArrival] = []
         var status: DocumentStatus
+        var wanted: Int64?
 
         mutating func takeArrivals() -> [TextArrival] {
             defer { arrivals = [] }
@@ -81,6 +85,21 @@ public final class DocumentLink: DocumentScreen, Sendable {
     /// What has to be made to the text on screen.
     public func takeArrivals() -> [TextArrival] {
         contents.withLock { $0.takeArrivals() }
+    }
+
+    /// Says that someone is looking at a line that hasn't arrived, so it's asked for next.
+    public func want(line: Int64) {
+        let isNew = contents.withLock { contents in
+            defer { contents.wanted = line }
+            return contents.wanted != line
+        }
+        if isNew {
+            onTyped()
+        }
+    }
+
+    func takeWanted() -> Int64? {
+        contents.withLock { $0.wanted.take() }
     }
 
     var isAhead: Bool {

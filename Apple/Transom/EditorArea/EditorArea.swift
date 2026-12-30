@@ -381,7 +381,9 @@ extension EditorArea {
             let part = makePart()
             for tab in record.tabs {
                 part.insert(
-                    FileTab(tab.path, in: project, at: tab.position, isPinned: tab.isPinned), at: part.tabs.count
+                    FileTab(
+                        tab.path, in: project, at: tab.position, isPinned: tab.isPinned, isReturning: true
+                    ), at: part.tabs.count
                 )
             }
             if let front = record.front, part.tabs.indices.contains(front) {

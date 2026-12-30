@@ -1,4 +1,5 @@
 #include "Checks.h"
+#include "TransomCore/ArrivingText.h"
 #include "TransomCore/Document.h"
 #include "TransomCore/DocumentView.h"
 #include "TransomCore/LineTable.h"
@@ -144,7 +145,7 @@ void testACursorStaysWithItsText() {
     check(moved.anchor == ByteOffset{6} && moved.head == ByteOffset{9}, "the same word is still selected");
 
     document.view->setSelection({1}, {1});
-    document.document->replaceFromElsewhere("first\nzwei\n3\n");
+    document.document->replaceFromElsewhere(Rope::fromText("first\nzwei\n3\n"));
     check(document.document->string() == "first\nzwei\n3\n", "a whole new text");
     check(document.view->primarySelection().head == ByteOffset{1}, "the cursor before the change stays");
     document.view->undo();
@@ -156,7 +157,7 @@ void testANewTextOfWholeCharacters() {
         std::mt19937 random(seed);
         const Opened document = documentWith(randomText(random, 6));
         const std::string next = randomText(random, 6);
-        document.document->replaceFromElsewhere(next);
+        document.document->replaceFromElsewhere(Rope::fromText(next));
         check(document.document->string() == next, "a whole new text, byte for byte");
         const ByteOffset head = document.view->primarySelection().head;
         check(characterStart(next, static_cast<std::size_t>(head.value)) == static_cast<std::size_t>(head.value),
@@ -165,9 +166,13 @@ void testANewTextOfWholeCharacters() {
 }
 
 void testATextThatArrivesInPieces() {
-    const Opened document = documentWith("one\ntw");
-    document.document->append("o\nthree");
-    document.document->append("\n");
+    const Opened document = documentWith("");
+    ArrivingText arriving(14, 4, Rope::fromText("one\ntw"));
+    document.document->showText(arriving.text());
+    check(document.document->lines() == 4, "every line has its place from the start");
+    const TextPiece asked = arriving.next();
+    check(arriving.take(asked, {6}, {1}, 14, Rope::fromText("o\nthree\n")), "the rest");
+    document.document->takeArrived(arriving.text(), {.start = {6}, .end = {14}});
     check(document.document->string() == "one\ntwo\nthree\n", "the pieces together");
     check(document.document->lines() == 4, "their lines");
     check(!document.document->canUndo() && document.document->pendingChangeCount() == 0, "arriving isn't an edit");
@@ -371,8 +376,8 @@ void testLineTableMatchesAList() {
                                    static_cast<std::int64_t>(expected.size()) - first);
         std::vector<LineInfo> replacement((random() % (step % 30 == 1 ? 2000 : 4)) + 1);
         for (LineInfo& info : replacement) {
-            info = {.length = static_cast<std::uint32_t>(random() % 200),
-                    .rows = static_cast<std::uint32_t>((random() % 5) + 1)};
+            info = {.length = static_cast<std::int64_t>(random() % 200),
+                    .rows = static_cast<std::int64_t>(random() % 5) + 1};
         }
         table.replace({first}, count, replacement);
         expected.erase(expected.begin() + first, expected.begin() + first + count);
@@ -380,7 +385,6 @@ void testLineTableMatchesAList() {
 
         std::int64_t rows = 0;
         const auto probe = static_cast<std::int64_t>(random() % expected.size());
-        std::uint32_t longest = 0;
         for (std::size_t line = 0; line < expected.size(); ++line) {
             if (std::cmp_equal(line, probe)) {
                 check(table.firstRow({probe}) == rows, "a line's first row");
@@ -389,11 +393,9 @@ void testLineTableMatchesAList() {
                 check(table.locate(rows + expected[line].rows - 1).line.value == probe, "the line at its last row");
             }
             rows += expected[line].rows;
-            longest = std::max(longest, expected[line].length);
         }
         check(table.rowCount() == rows, "how many rows");
         check(table.lineCount() == static_cast<std::int64_t>(expected.size()), "how many lines");
-        check(table.longestLine() == longest, "the longest line");
     }
 }
 
@@ -401,8 +403,8 @@ void testALongLineIsLaidOutInPlace() {
     // The same edits on every run, so a failure can be found again.
     std::mt19937 random(3); // NOLINT(bugprone-random-generator-seed)
     static constexpr std::array<const char*, 3> kInsertions = {"", "x", "日本 語"};
-    for (const double wrapWidth : {0.0, 400.0}) {
-        const LayoutMetrics metrics{.wrapWidth = wrapWidth};
+    {
+        const LayoutMetrics metrics{.wrapWidth = 400};
         std::string text;
         while (text.size() < 30000) {
             std::string piece = randomText(random, 5);
@@ -420,18 +422,9 @@ void testALongLineIsLaidOutInPlace() {
             updateLineLayout(pieces, rope, line,
                              {.start = range.start.value,
                               .removed = range.length(),
-                              .inserted = static_cast<std::int64_t>(inserted.size()),
-                              .lineHasTabs = true},
+                              .inserted = static_cast<std::int64_t>(inserted.size())},
                              metrics);
-            if (wrapWidth > 0) {
-                check(pieces == layoutLine(rope, line, metrics), "wrapped rows after an edit");
-            } else if (step % 50 == 0) {
-                // They may be cut in other places after an edit, but have to agree on where the text is.
-                for (const PieceStart& piece : pieces) {
-                    const double x = measureWidth(rope, {.start = {0}, .end = {piece.byte}}, 0, metrics);
-                    check(std::abs(x - piece.x) < 0.01, "where a piece starts");
-                }
-            }
+            check(pieces == layoutLine(rope, line, metrics), "wrapped rows after an edit");
         }
     }
 }

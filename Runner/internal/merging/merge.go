@@ -3,9 +3,9 @@ package merging
 import (
 	"cmp"
 	"slices"
-	"strings"
 
 	"github.com/tjdraper/transom/Runner/internal/protocol"
+	"github.com/tjdraper/transom/Runner/internal/rope"
 )
 
 // Conflict is lines that both sides changed differently: where they are in the merged text, which has
@@ -24,7 +24,7 @@ type Known struct {
 
 // Merged is the two sides' changes in one text.
 type Merged struct {
-	Text      string
+	Text      rope.Rope
 	Conflicts []Conflict
 	// Replaced are the known conflicts whose lines theirs changed again, by their index. The new
 	// conflicts cover the lines of those that aren't settled now.
@@ -40,10 +40,15 @@ type side struct {
 }
 
 // Merge makes both sides' changes to base. Where they differ over the same lines, mine stay.
-func Merge(base, mine, theirs string, known ...Known) Merged {
-	m := merger{base: linesOf(base), mine: linesOf(mine), theirs: linesOf(theirs)}
+func Merge(base, mine, theirs rope.Rope, known ...Known) Merged {
+	m := merger{base: lines{base}, mine: lines{mine}, theirs: lines{theirs}}
 	sides := m.mySides(known)
-	for _, found := range compare(m.base, m.theirs) {
+	ours := sides
+	isAlone := func(joined hunk) bool {
+		first, _ := slices.BinarySearchFunc(ours, joined.fromStart, func(s side, line int) int { return cmp.Compare(s.fromEnd, line) })
+		return first == len(ours) || ours[first].fromStart > joined.fromEnd
+	}
+	for _, found := range joinTouching(compare(m.base, m.theirs), isAlone) {
 		sides = append(sides, side{hunk: found})
 	}
 	// An insertion goes before what replaces the line after it.
@@ -58,14 +63,13 @@ func Merge(base, mine, theirs string, known ...Known) Merged {
 		m.take(sides[start:end])
 		start = end
 	}
-	m.text.WriteString(m.mine.text[m.mine.starts[m.written]:])
-	m.result.Text = m.text.String()
+	m.result.Text = m.text.Append(m.mine.between(m.written, m.mine.count()))
 	return m.result
 }
 
 type merger struct {
 	base, mine, theirs lines
-	text               strings.Builder
+	text               rope.Rope
 	// written is how many lines of mine are in the text already, or were replaced.
 	written int
 	// myShift and theirShift take a line of base to the same one of each side, after the last change.
@@ -140,7 +144,7 @@ func (m *merger) wouldRunOn(last, added side) bool {
 		return false
 	}
 	text := m.of(last).between(last.toStart, last.toEnd)
-	return text != "" && !strings.HasSuffix(text, "\n")
+	return text.Size() > 0 && text.LineStart(text.Newlines()) < text.Size()
 }
 
 func (m *merger) of(from side) lines {
@@ -172,22 +176,22 @@ func (m *merger) take(group []side) {
 	}
 	mineStart, mineEnd := start+myShift, end+m.myShift
 	theirStart, theirEnd := start+theirShift, end+m.theirShift
-	m.text.WriteString(m.mine.between(m.written, mineStart))
+	m.text = m.text.Append(m.mine.between(m.written, mineStart))
 	m.written = mineEnd
-	at := protocol.ByteOffset(m.text.Len())
+	at := protocol.ByteOffset(m.text.Size())
 	theirs := m.theirs.between(theirStart, theirEnd)
 	if !isMine {
-		m.text.WriteString(theirs)
+		m.text = m.text.Append(theirs)
 		return
 	}
 	mine := m.mine.between(mineStart, mineEnd)
-	m.text.WriteString(mine)
+	m.text = m.text.Append(mine)
 	m.result.Replaced = append(m.result.Replaced, known...)
-	if mine == theirs {
+	if rope.Equal(mine, theirs) {
 		return
 	}
 	conflict := Conflict{
-		Start: at, End: at + protocol.ByteOffset(len(mine)),
+		Start: at, End: at + protocol.ByteOffset(mine.Size()),
 		TheirStart: m.theirs.offset(theirStart), TheirEnd: m.theirs.offset(theirEnd),
 	}
 	// Neighboring ones are easier to settle as one.
@@ -202,8 +206,8 @@ func (m *merger) take(group []side) {
 }
 
 // Differences are the lines two texts don't agree on, with nothing to say which side changed them.
-func Differences(mine, theirs string) []Conflict {
-	ours, others := linesOf(mine), linesOf(theirs)
+func Differences(mine, theirs rope.Rope) []Conflict {
+	ours, others := lines{mine}, lines{theirs}
 	var conflicts []Conflict
 	for _, found := range compare(ours, others) {
 		conflict := Conflict{

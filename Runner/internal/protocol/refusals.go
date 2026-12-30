@@ -94,6 +94,16 @@ func Unreadable(reason, message string) *Error {
 	return withData(CodeUnreadable, message, map[string]string{"reason": reason})
 }
 
+// TooLarge is for a file that would take more memory than its runner's computer can spare.
+func TooLarge(size, largest int64) *Error {
+	return withData(CodeUnreadable, "The file is too large to open.", map[string]any{"reason": "tooLarge", "size": size, "largest": largest})
+}
+
+// OverLargest is for a file that's larger than the client said it would open.
+func OverLargest(size int64) *Error {
+	return withData(CodeUnreadable, "The file is larger than was asked for.", map[string]any{"reason": "overLargest", "size": size})
+}
+
 // NeedsAccess is for a folder macOS guards, with where in System Settings to allow it.
 func NeedsAccess(folder, setting, message string) *Error {
 	return withData(CodeUnreadable, message, map[string]string{"reason": "needsAccess", "folder": folder, "setting": setting})
@@ -145,8 +155,8 @@ func NotText() *Error {
 }
 
 // CannotEncode is for text that the file's encoding can't hold, from offset on.
-func CannotEncode(offset int) *Error {
-	return withData(CodeCannotEncode, "The file's encoding can't hold this text.", map[string]int{"offset": offset})
+func CannotEncode(offset int64) *Error {
+	return withData(CodeCannotEncode, "The file's encoding can't hold this text.", map[string]int64{"offset": offset})
 }
 
 func withData[Value any](code Code, message string, data map[string]Value) *Error {

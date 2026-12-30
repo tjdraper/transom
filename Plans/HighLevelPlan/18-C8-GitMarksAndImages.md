@@ -1,4 +1,4 @@
-# C7. Git marks and images
+# C8. Git marks and images
 
 **Phase C: The Mac app** · UI, 1 session
 

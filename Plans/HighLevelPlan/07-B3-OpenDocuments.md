@@ -58,7 +58,6 @@ References like §3 point to [00-Info.md](00-Info.md).
 ## Limits
 
 - On Linux, a file that another program moves to a different folder isn't followed, since the system can't say where it went. Its unsaved edits stay at the old path.
-- A file over 256 MiB isn't opened, until C5.
 - The last 1,000 versions of a file are kept, up to 16 MiB of changes. A device that was away for longer gives its text back, and is merged from that.
 - When Linux's limit on watching is reached, an open file's changes are noticed only when it's opened or saved. Only the log says so for a file outside a project.
 
@@ -66,5 +65,5 @@ References like §3 point to [00-Info.md](00-Info.md).
 
 - **B4:** `documents.Store.NewClient` takes the device's name, which others see beside its changes and conflicts. Every client on the Unix socket has the computer's name.
 - **B5:** search has to read unsaved edits from `documents.Store`, which doesn't give out texts yet. `files.RevisionOf` is the `revision` that `documents/changeTogether` compares.
-- **C9:** two conflicts can cover the same lines, one with the file and one with a device. Use the File's has to settle them one at a time.
+- **C10:** two conflicts can cover the same lines, one with the file and one with a device. Use the File's has to settle them one at a time.
 - **D2:** move `saveInPlace` to its own settings.

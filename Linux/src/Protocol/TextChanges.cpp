@@ -66,12 +66,7 @@ QJsonObject Change::toJson() const {
 }
 
 bool isBoundary(const transom::Rope& text, transom::ByteOffset offset) {
-    if (offset == text.endOffset()) {
-        return true;
-    }
-    const transom::Rope::Chunk chunk = text.chunk(offset);
-    const auto position = static_cast<std::size_t>(offset - chunk.start);
-    return position < chunk.text.size() && (static_cast<unsigned char>(chunk.text[position]) & 0xC0U) != 0x80U;
+    return text.boundary(offset) == offset;
 }
 
 std::optional<transom::Rope> applied(const transom::Rope& text, const Changes& changes) {

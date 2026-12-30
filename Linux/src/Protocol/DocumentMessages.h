@@ -3,6 +3,7 @@
 #include "Protocol/DocumentState.h"
 #include "Protocol/ProtocolError.h"
 #include "Protocol/TextChanges.h"
+#include "TransomCore/ArrivingText.h"
 
 #include <QByteArray>
 #include <QJsonObject>
@@ -27,6 +28,8 @@ struct Have {
 struct OpenRequest {
     QString path;
     std::optional<Have> have;
+    // The most bytes to open without asking a person, or 0.
+    qint64 largest = 0;
 
     [[nodiscard]] QJsonObject toJson() const;
 };
@@ -36,6 +39,7 @@ struct OpenResult {
     QString documentId;
     TextVersion version{};
     transom::ByteOffset size;
+    qint64 lines = 0;
     SentText text;
     std::optional<TextVersion> from;
     // Nothing when they're too many to send, or when there's no from.
@@ -50,13 +54,14 @@ struct ReadRequest {
     QString documentId;
     TextVersion version{};
     QString conflictId;
-    transom::ByteOffset offset;
-    qint64 length = 0;
+    transom::TextPiece piece;
 
     [[nodiscard]] QJsonObject toJson() const;
 };
 
 struct ReadResult {
+    transom::ByteOffset offset;
+    transom::LineIndex line;
     QByteArray text;
     transom::ByteOffset size;
 

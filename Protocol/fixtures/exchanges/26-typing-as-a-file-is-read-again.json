@@ -22,7 +22,7 @@
     {"on": "laptop", "runner": {"id": 3, "result": {"documentId": "doc_9", "version": 1, "size": 13, "lines": 4, "text": "one\ntw", "state": {"path": "/home/sam/shop/large.log", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": false, "conflicts": []}}}},
     {"on": "laptop", "client": {"id": 4, "method": "document/read", "params": {"documentId": "doc_9", "version": 1, "offset": 6, "length": 1048576}}},
     {"on": "laptop", "types": {"documentId": "doc_9", "changes": [{"start": 3, "end": 3, "text": "!"}]}},
-    {"on": "laptop", "runner": {"id": 4, "result": {"text": "o\nfour\n", "size": 13, "line": 1}}},
+    {"on": "laptop", "runner": {"id": 4, "result": {"offset": 6, "text": "o\nfour\n", "size": 13, "line": 1}}},
     {"on": "laptop", "shows": {"documentId": "doc_9", "text": "one!\ntwo\nthree\n", "unsaved": false, "conflicts": []}},
     {"on": "laptop", "client": {"id": 5, "method": "document/edit", "params": {"documentId": "doc_7", "version": 1, "editId": {"$": "edit1"}, "changes": [{"start": 3, "end": 3, "text": "!"}]}}},
     {"on": "laptop", "runner": {"id": 5, "error": {"code": 1011, "message": "There's no such document.", "data": {"kind": "document"}}}},

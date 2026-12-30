@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstring>
 #include <iterator>
+#include <limits>
 #include <string_view>
 #include <utility>
 
@@ -16,10 +17,6 @@ namespace {
 constexpr std::int64_t kLongLineBytes = 4096;
 // More than fit on a tall screen, since laying out all of them again for every frame would be far too slow.
 constexpr std::size_t kLongLinesKept = 256;
-
-bool contains(std::string_view text, char character) {
-    return text.find(character) != std::string_view::npos;
-}
 
 } // namespace
 
@@ -46,26 +43,43 @@ DocumentView::~DocumentView() {
 }
 
 void DocumentView::readLines() {
+    lines_ = LineTable();
+    if (!isWrapped()) {
+        return;
+    }
     std::vector<LineInfo> lines;
     lines.reserve(static_cast<std::size_t>(rope().lineCount()));
     std::int64_t length = 0;
+    const auto endLine = [&] {
+        lines.push_back({.length = length, .rows = estimatedRows(length)});
+        length = 0;
+    };
+    MissingText gap = rope().nextMissing({0});
     for (ByteOffset offset{0}; offset < rope().endOffset();) {
+        if (gap.isFound && gap.range.start == offset) {
+            const std::int64_t each = gap.range.length() / (gap.newlines + 1);
+            for (std::int64_t line = 0; line < gap.newlines; ++line) {
+                length += each;
+                endLine();
+            }
+            length += each;
+            offset = gap.range.end;
+            gap = rope().nextMissing(offset);
+            continue;
+        }
         const std::string_view chunk = rope().chunk(offset).text;
         const char* cursor = chunk.data();
         const char* limit = cursor + chunk.size();
         while (const void* newline = std::memchr(cursor, '\n', static_cast<std::size_t>(limit - cursor))) {
             const char* found = static_cast<const char*>(newline);
             length += found - cursor;
-            lines.push_back({.length = static_cast<std::uint32_t>(length),
-                             .rows = estimatedRows(static_cast<std::uint32_t>(length))});
-            length = 0;
+            endLine();
             cursor = found + 1;
         }
         length += limit - cursor;
         offset = offset + static_cast<std::int64_t>(chunk.size());
     }
-    lines.push_back(
-        {.length = static_cast<std::uint32_t>(length), .rows = estimatedRows(static_cast<std::uint32_t>(length))});
+    endLine();
     lines_.reset(std::move(lines));
 }
 
@@ -80,29 +94,62 @@ void DocumentView::startOver() {
     marked_.reset();
 }
 
+void DocumentView::textArrived(ByteRange range) {
+    const LineIndex first = rope().line(range.start);
+    const LineIndex last = rope().line(range.end);
+    if (isWrapped()) {
+        updateLines(first, last.value - first.value, last.value - first.value);
+    }
+    std::erase_if(longLines_, [&](LongLine& entry) {
+        const bool isTouched = entry.line >= first && entry.line <= last;
+        entry.isWhole = entry.isWhole && !isTouched;
+        return isTouched && isWrapped();
+    });
+    if (rope().missingBytes() == 0) {
+        // One made in a part that was missing can be inside a character.
+        isUnsettled_ = true;
+        settleSelections();
+    }
+}
+
+std::int64_t DocumentView::firstRow(LineIndex line) const {
+    return isWrapped() ? lines_.firstRow(line) : line.value;
+}
+
+LineTable::Location DocumentView::locate(std::int64_t row) const {
+    if (isWrapped()) {
+        return lines_.locate(row);
+    }
+    return {.line = {std::clamp<std::int64_t>(row, 0, rope().lineCount() - 1)}, .rowInLine = 0};
+}
+
 void DocumentView::linesChanged(LineIndex first, std::int64_t removedNewlines, std::int64_t insertedNewlines,
                                 const LineEdit& edit) {
-    updateLines(first, removedNewlines, insertedNewlines);
+    if (isWrapped()) {
+        updateLines(first, removedNewlines, insertedNewlines);
+    }
     updateLongLines(first, removedNewlines, insertedNewlines, edit);
     if (first < anchor_.line) {
         anchor_.line = std::max(anchor_.line + (insertedNewlines - removedNewlines), first);
     }
 }
 
-std::uint32_t DocumentView::estimatedRows(std::uint32_t length) const {
-    if (metrics_.wrapWidth <= 0) {
-        return 1;
-    }
+std::int64_t DocumentView::estimatedRows(std::int64_t length) const {
     const double columns = std::max(std::floor(metrics_.wrapWidth / metrics_.cellWidth), 1.0);
-    return static_cast<std::uint32_t>(std::max(std::ceil(length / columns), 1.0));
+    return static_cast<std::int64_t>(std::max(std::ceil(static_cast<double>(length) / columns), 1.0));
 }
 
 void DocumentView::setLayoutMetrics(const LayoutMetrics& metrics) {
     if (metrics == metrics_) {
         return;
     }
+    const bool wasWrapped = isWrapped();
     metrics_ = metrics;
     longLines_.clear();
+    if (!wasWrapped || !isWrapped()) {
+        readLines();
+        return;
+    }
     lines_.transform([&](LineInfo& line) {
         line.rows = estimatedRows(line.length);
         line.isExact = false;
@@ -110,55 +157,58 @@ void DocumentView::setLayoutMetrics(const LayoutMetrics& metrics) {
 }
 
 double DocumentView::contentWidth() const {
-    return metrics_.wrapWidth > 0 ? metrics_.wrapWidth
-                                  : static_cast<double>(lines_.longestLine() + 1) * metrics_.cellWidth;
+    return isWrapped() ? metrics_.wrapWidth : static_cast<double>(rope().longestLine() + 1) * metrics_.cellWidth;
 }
 
 double DocumentView::anchoredTopRow() const {
-    return static_cast<double>(lines_.firstRow(anchor_.line)) + anchor_.row;
+    return static_cast<double>(firstRow(anchor_.line)) + anchor_.row;
 }
 
 void DocumentView::scrollTo(LineIndex line, double row) {
-    anchor_ = {.line = std::clamp(line, LineIndex{0}, LineIndex{lines_.lineCount() - 1}), .row = std::max(row, 0.0)};
+    anchor_ = {.line = std::clamp(line, LineIndex{0}, LineIndex{rope().lineCount() - 1}), .row = std::max(row, 0.0)};
 }
 
-std::vector<PieceStart> DocumentView::piecesOf(LineIndex line) {
-    const ByteRange range = lineRange(line);
+std::span<const PieceStart> DocumentView::piecesOf(LineIndex line, const PieceStart& until) {
+    const ByteRange range = arrivedLine(line).range;
     if (range.length() < kLongLineBytes) {
-        return layoutLine(rope(), range, metrics_);
+        shortLine_ = layoutLine(rope(), range, metrics_);
+        return shortLine_;
     }
-    const auto found = std::ranges::find(longLines_, line, &LongLine::line);
-    if (found != longLines_.end()) {
-        return found->pieces;
+    auto found = std::ranges::find(longLines_, line, &LongLine::line);
+    if (found == longLines_.end()) {
+        if (longLines_.size() >= kLongLinesKept) {
+            longLines_.erase(longLines_.begin());
+        }
+        found = longLines_.insert(longLines_.end(), {.line = line, .pieces = {{}}});
     }
-    if (longLines_.size() >= kLongLinesKept) {
-        longLines_.erase(longLines_.begin());
+    if (!found->isWhole) {
+        constexpr PieceStart kEverything{.byte = std::numeric_limits<std::int64_t>::max(),
+                                         .x = std::numeric_limits<double>::infinity()};
+        found->isWhole = extendLayout(found->pieces, rope(), range, isWrapped() ? kEverything : until, metrics_);
     }
-    LongLine laidOut{.line = line, .pieces = layoutLine(rope(), range, metrics_)};
-    for (ByteOffset offset = range.start; offset < range.end && !laidOut.hasTabs;) {
-        const Rope::Chunk chunk = rope().chunk(offset);
-        laidOut.hasTabs = contains(chunk.text, '\t');
-        offset = chunk.start + static_cast<std::int64_t>(chunk.text.size());
-    }
-    longLines_.push_back(laidOut);
-    return laidOut.pieces;
+    return found->pieces;
 }
 
 bool DocumentView::makeExact(LineIndex line) {
+    if (!isWrapped()) {
+        return false;
+    }
     LineInfo info = lines_.at(line);
     if (info.isExact) {
         return false;
     }
-    const std::uint32_t before = info.rows;
-    info.rows = metrics_.wrapWidth > 0 ? static_cast<std::uint32_t>(piecesOf(line).size()) : 1;
+    const std::int64_t before = info.rows;
+    if (arrivedLine(line).isStarted) {
+        info.rows = std::ssize(piecesOf(line, {}));
+    }
     info.isExact = true;
     lines_.update(line, info);
     return info.rows != before;
 }
 
 double DocumentView::layoutViewport(double topRow, double rowsShown, double left, double right) {
-    const LineIndex oldAnchor = std::min(anchor_.line, LineIndex{lines_.lineCount() - 1});
-    std::int64_t anchorRow = lines_.firstRow(oldAnchor);
+    const LineIndex oldAnchor = std::min(anchor_.line, LineIndex{rope().lineCount() - 1});
+    std::int64_t anchorRow = firstRow(oldAnchor);
     // Negative while a view is pulled past its top.
     const double lowest = std::min(topRow, 0.0);
     bool isSettled = false;
@@ -166,47 +216,60 @@ double DocumentView::layoutViewport(double topRow, double rowsShown, double left
         isSettled = true;
         const auto first = static_cast<std::int64_t>(std::floor(std::max(topRow, 0.0)));
         const auto last = static_cast<std::int64_t>(std::ceil(topRow + rowsShown));
-        LineTable::Location location = lines_.locate(first);
+        LineTable::Location location = locate(first);
         std::int64_t row = first - location.rowInLine;
-        while (row <= last && row < lines_.rowCount()) {
+        while (row <= last && row < rowCount()) {
             if (makeExact(location.line)) {
                 isSettled = false;
             }
-            row += lines_.at(location.line).rows;
-            location = lines_.locate(row);
+            row += isWrapped() ? lines_.at(location.line).rows : 1;
+            location = locate(row);
         }
-        const std::int64_t movedAnchorRow = lines_.firstRow(oldAnchor);
+        const std::int64_t movedAnchorRow = firstRow(oldAnchor);
         topRow = std::max(topRow + static_cast<double>(movedAnchorRow - anchorRow), lowest);
         anchorRow = movedAnchorRow;
     }
     rebuildFragments(topRow, rowsShown, left, right);
-    const LineTable::Location top = lines_.locate(static_cast<std::int64_t>(std::floor(std::max(topRow, 0.0))));
-    anchor_ = {.line = top.line, .row = topRow - static_cast<double>(lines_.firstRow(top.line))};
+    const LineTable::Location top = locate(static_cast<std::int64_t>(std::floor(std::max(topRow, 0.0))));
+    anchor_ = {.line = top.line, .row = topRow - static_cast<double>(firstRow(top.line))};
     return topRow;
 }
 
 void DocumentView::rebuildFragments(double topRow, double rowsShown, double left, double right) {
     fragments_.clear();
     const auto first = static_cast<std::int64_t>(std::floor(std::max(topRow, 0.0)));
-    const std::int64_t last = std::min(static_cast<std::int64_t>(std::ceil(topRow + rowsShown)), lines_.rowCount() - 1);
+    const std::int64_t last = std::min(static_cast<std::int64_t>(std::ceil(topRow + rowsShown)), rowCount() - 1);
     if (last < first) {
         return;
     }
-    document_->prepareStyles(lines_.locate(first).line, lines_.locate(last).line + 1);
+    document_->prepareStyles(locate(first).line, locate(last).line + 1);
     for (std::int64_t row = first; row <= last;) {
-        const LineTable::Location location = lines_.locate(row);
-        const std::vector<PieceStart> pieces = piecesOf(location.line);
-        const ByteRange line = lineRange(location.line);
+        const LineTable::Location location = locate(row);
+        const ArrivedLine arrived = arrivedLine(location.line);
+        const ByteRange line = arrived.range;
+        const std::span<const PieceStart> pieces = piecesOf(location.line, {.byte = 0, .x = right});
         const auto piece = [&](std::size_t index) {
             const ByteOffset end = index + 1 < pieces.size() ? line.start + pieces[index + 1].byte : line.end;
             return ByteRange{.start = line.start + pieces[index].byte, .end = end};
         };
-        if (metrics_.wrapWidth > 0) {
-            const std::int64_t firstRow = row - location.rowInLine;
-            for (auto index = static_cast<std::size_t>(location.rowInLine); index < pieces.size() && row <= last;
-                 ++index, ++row) {
-                addFragment(location.line, piece(index), firstRow + static_cast<std::int64_t>(index), 0, line.start);
+        const auto markCut = [&](std::size_t next) {
+            fragments_.back().info.isCut = next >= pieces.size() && (arrived.isCut || !arrived.isStarted);
+        };
+        if (isWrapped()) {
+            const std::int64_t firstOfLine = row - location.rowInLine;
+            auto index = static_cast<std::size_t>(location.rowInLine);
+            if (!arrived.isStarted) {
+                // How many rows it takes isn't known, so each is shown as still to come.
+                addFragment(location.line, line, row, 0, line.start);
+                fragments_.back().info.startsLine = location.rowInLine == 0;
+                markCut(1);
+                ++row;
+                continue;
             }
+            for (; index < pieces.size() && row <= last; ++index, ++row) {
+                addFragment(location.line, piece(index), firstOfLine + static_cast<std::int64_t>(index), 0, line.start);
+            }
+            markCut(index);
             continue;
         }
         const auto after = std::ranges::upper_bound(pieces, left, {}, &PieceStart::x);
@@ -219,8 +282,17 @@ void DocumentView::rebuildFragments(double topRow, double rowsShown, double left
             addFragment(location.line, piece(index), row, pieces[index].x, line.start);
             ++index;
         } while (index < pieces.size() && pieces[index].x < right);
+        markCut(index);
         ++row;
     }
+}
+
+bool DocumentView::isSelectionMissing() const {
+    return std::ranges::any_of(selections_, [&](const Selection& selection) {
+        // With nothing selected, it's the whole line that's copied.
+        const ArrivedLine line = arrivedLine(rope().line(selection.head));
+        return selection.range().isEmpty() ? line.isCut || !line.isStarted : rope().isMissingIn(selection.range());
+    });
 }
 
 void DocumentView::addFragment(LineIndex line, ByteRange bytes, std::int64_t row, double x, ByteOffset lineStart) {
@@ -333,25 +405,25 @@ std::int32_t DocumentView::utf16InFragment(std::int32_t index, ByteOffset offset
 RowPosition DocumentView::position(ByteOffset offset) {
     const LineIndex line = rope().line(offset);
     makeExact(line);
-    const ByteRange range = lineRange(line);
-    const std::vector<PieceStart> pieces = piecesOf(line);
+    const ByteRange range = arrivedLine(line).range;
+    offset = std::clamp(offset, range.start, range.end);
     const std::int64_t byte = offset - range.start;
+    const std::span<const PieceStart> pieces = piecesOf(line, {.byte = byte, .x = 0});
     const auto after = std::ranges::upper_bound(pieces, byte, {}, &PieceStart::byte);
     const auto index = std::distance(pieces.begin(), after) - 1;
     const PieceStart piece = pieces[static_cast<std::size_t>(index)];
     const double width = measureWidth(rope(), {.start = range.start + piece.byte, .end = offset}, piece.x, metrics_);
-    const std::int64_t row = lines_.firstRow(line) + (metrics_.wrapWidth > 0 ? index : 0);
-    return {.row = row, .x = piece.x + width};
+    return {.row = firstRow(line) + (isWrapped() ? index : 0), .x = piece.x + width};
 }
 
 ByteOffset DocumentView::offsetAt(std::int64_t row, double x) {
-    const LineIndex line = lines_.locate(row).line;
+    const LineIndex line = locate(row).line;
     makeExact(line);
-    const std::int64_t rowInLine = std::max<std::int64_t>(row - lines_.firstRow(line), 0);
-    const ByteRange range = lineRange(line);
-    const std::vector<PieceStart> pieces = piecesOf(line);
+    const std::int64_t rowInLine = std::max<std::int64_t>(row - firstRow(line), 0);
+    const ByteRange range = arrivedLine(line).range;
+    const std::span<const PieceStart> pieces = piecesOf(line, {.byte = 0, .x = x});
     std::size_t index = 0;
-    if (metrics_.wrapWidth > 0) {
+    if (isWrapped()) {
         index = std::min(static_cast<std::size_t>(rowInLine), pieces.size() - 1);
     } else {
         const auto after = std::ranges::upper_bound(pieces, x, {}, &PieceStart::x);
@@ -362,7 +434,7 @@ ByteOffset DocumentView::offsetAt(std::int64_t row, double x) {
     const ByteOffset end = isLast ? range.end : range.start + pieces[index + 1].byte;
     const ByteOffset offset = offsetAtWidth(rope(), {.start = start, .end = end}, pieces[index].x, x, metrics_);
     // The end of a wrapped row is the start of the next one, so stop a character short of it.
-    if (!isLast && offset == end && metrics_.wrapWidth > 0) {
+    if (!isLast && offset == end && isWrapped()) {
         return previousCharacterBoundary(rope(), offset);
     }
     if (isLast && offset == end && offset > start && characterBefore(rope(), offset).character == '\r') {
@@ -378,7 +450,7 @@ void DocumentView::updateLines(LineIndex first, std::int64_t removedNewlines, st
     for (std::int64_t index = 0; index <= insertedNewlines; ++index) {
         const LineIndex line = first + index;
         const ByteOffset end = rope().lineEnd(line);
-        const auto length = static_cast<std::uint32_t>(end - start);
+        const std::int64_t length = std::max<std::int64_t>(end - start, 0);
         replacement.push_back({.length = length, .rows = estimatedRows(length)});
         start = end + 1;
     }
@@ -395,13 +467,15 @@ void DocumentView::updateLongLines(LineIndex first, std::int64_t removedNewlines
         if (entry.line > first) {
             entry.line = entry.line + (insertedNewlines - removedNewlines);
         } else if (entry.line == first) {
-            const ByteRange range = lineRange(first);
-            const ByteOffset start = range.start + edit.start;
-            entry.hasTabs =
-                entry.hasTabs || contains(rope().string({.start = start, .end = start + edit.inserted}), '\t');
-            LineEdit described = edit;
-            described.lineHasTabs = entry.hasTabs;
-            updateLineLayout(entry.pieces, rope(), range, described, metrics_);
+            if (isWrapped()) {
+                updateLineLayout(entry.pieces, rope(), arrivedLine(first).range, edit, metrics_);
+                continue;
+            }
+            // Only what's from here to the right edge is laid out again, however long the line is.
+            const auto edited = std::ranges::lower_bound(entry.pieces, edit.start, {}, &PieceStart::byte);
+            const auto kept = std::max<std::ptrdiff_t>(std::distance(entry.pieces.begin(), edited) - 1, 1);
+            entry.pieces.resize(static_cast<std::size_t>(kept));
+            entry.isWhole = false;
         }
     }
 }

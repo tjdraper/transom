@@ -26,7 +26,15 @@ extension transom.DocumentView {
     }
 
     func restore(_ position: EditorPosition, in document: transom.Document) {
+        restoreSelection(of: position, in: document)
+        showTop(of: position)
+    }
+
+    func restoreSelection(of position: EditorPosition, in document: transom.Document) {
         setSelection(document.offset(of: position.anchor), document.offset(of: position.head))
+    }
+
+    func showTop(of position: EditorPosition) {
         scrollTo(transom.LineIndex(value: position.topLine), position.rowInTopLine)
     }
 }

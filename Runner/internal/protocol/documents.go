@@ -73,13 +73,17 @@ type DocumentState struct {
 type Have struct {
 	DocumentID string  `json:"documentId"`
 	Version    Version `json:"version"`
-	Hash       string  `json:"hash"`
+	Hash       string  `json:"hash,omitempty"`
+	// Size is given in place of Hash by a client that no longer has the text itself.
+	Size *int64 `json:"size,omitempty"`
 }
 
 // OpenDocument follows a file.
 type OpenDocument struct {
 	Path string `json:"path"`
 	Have *Have  `json:"have,omitempty"`
+	// Largest is the most bytes the client opens without asking a person, if there's a limit.
+	Largest int64 `json:"largest,omitempty"`
 }
 
 // OpenDocumentResult has the text's start, or the changes since the text the client has.
@@ -108,18 +112,21 @@ func (r *OpenDocumentResult) UnmarshalJSON(body []byte) error {
 
 // ReadDocument asks for part of a version's text, or of a conflict's other text.
 type ReadDocument struct {
-	DocumentID string     `json:"documentId"`
-	Version    Version    `json:"version,omitempty"`
-	ConflictID string     `json:"conflictId,omitempty"`
-	Offset     ByteOffset `json:"offset"`
-	Length     int64      `json:"length"`
+	DocumentID string  `json:"documentId"`
+	Version    Version `json:"version,omitempty"`
+	ConflictID string  `json:"conflictId,omitempty"`
+	// Offset is where to start, unless there's a Line.
+	Offset *ByteOffset `json:"offset,omitempty"`
+	Line   *int64      `json:"line,omitempty"`
+	Length int64       `json:"length"`
 }
 
 // ReadDocumentResult is that part.
 type ReadDocumentResult struct {
-	Text string `json:"text"`
-	Size int64  `json:"size"`
-	Line int64  `json:"line"`
+	Offset ByteOffset `json:"offset"`
+	Text   string     `json:"text"`
+	Size   int64      `json:"size"`
+	Line   int64      `json:"line"`
 }
 
 // DocumentID names a document.

@@ -70,8 +70,8 @@ public:
     void cancel(qint64 id);
 
     // Follows a file. One that's open already is given back, and one that turns out to be open under
-    // another path says so with sameAs.
-    std::shared_ptr<OpenDocument> open(const QString& path);
+    // another path says so with sameAs. A file with more bytes than `largest` is refused, unless that's 0.
+    std::shared_ptr<OpenDocument> open(const QString& path, qint64 largest = 0);
     // Finds an open document by its ID, or null.
     [[nodiscard]] std::shared_ptr<OpenDocument> document(const QString& documentId) const;
     // Saves documents once everything typed in them has been answered. One that can't be saved is

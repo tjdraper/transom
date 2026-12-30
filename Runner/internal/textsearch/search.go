@@ -96,7 +96,7 @@ func (s *search) run(ctx context.Context, edited []documents.Edited, tell func([
 	pieces := []piece{{folder: "", rules: s.Rules.For(s.root), isIn: s.selection.start()}}
 	for _, one := range edited {
 		s.edited[one.Path] = true
-		if s.takesEdited(one.Path) {
+		if one.Text.Size() <= searchedAtMost && s.takesEdited(one.Path) {
 			pieces = append(pieces, piece{edited: &one})
 		}
 	}
@@ -137,7 +137,7 @@ func (s *search) work(ctx context.Context, p piece) []piece {
 	case s.isEnough.Load():
 		return nil
 	case p.edited != nil:
-		if found := s.look([]byte(p.edited.Text), s.limit); len(found.matches) > 0 {
+		if found := s.look([]byte(p.edited.Text.String()), s.limit); len(found.matches) > 0 {
 			s.give(ctx, result{found: found, file: protocol.FoundText{
 				Path: p.edited.Path, DocumentID: p.edited.DocumentID, Version: p.edited.Version,
 			}})

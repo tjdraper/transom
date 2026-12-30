@@ -1,0 +1,23 @@
+{
+  "description": "While a file arrives in pieces, someone scrolls past what's here. That part is asked for next, and then what's after it and what's missing before it, at the same time.",
+  "connections": {
+    "mac": {"transport": "local", "client": {"kind": "app", "version": "1.0", "platform": "macOS"}, "interactive": true}
+  },
+  "steps": [
+    {"on": "mac", "client": {"id": 1, "method": "hello", "params": {"protocol": {"version": 1, "oldest": 1}, "features": [], "client": {"kind": "app", "version": "1.0", "platform": "macOS"}, "interactive": true}}},
+    {"on": "mac", "runner": {"id": 1, "result": {"protocol": {"version": 1, "oldest": 1}, "features": [], "signedIn": true, "runner": {"name": "Desk", "version": "1.0", "platform": "linux"}}}},
+    {"on": "mac", "client": {"id": 2, "method": "document/open", "params": {"path": "/home/sam/shop/large.log", "largest": 262144000}}},
+    {"on": "mac", "runner": {"id": 2, "result": {"documentId": "doc_7", "version": 1, "size": 40, "lines": 9, "text": "one\ntwo\n", "state": {"path": "/home/sam/shop/large.log", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": false, "conflicts": []}}}},
+    {"on": "mac", "client": {"id": 3, "method": "document/read", "params": {"documentId": "doc_7", "version": 1, "offset": 8, "length": 1048576}}},
+    {"on": "mac", "scrolls": {"documentId": "doc_7", "line": 6}},
+    {"on": "mac", "runner": {"id": 3, "result": {"offset": 8, "text": "three\n", "size": 40, "line": 2}}},
+    {"on": "mac", "client": {"id": 4, "method": "document/read", "params": {"documentId": "doc_7", "version": 1, "line": 6, "length": 1048576}}},
+    {"on": "mac", "runner": {"id": 4, "result": {"offset": 28, "text": "seven\n", "size": 40, "line": 6}}},
+    {"on": "mac", "shows": {"documentId": "doc_7", "text": "one\ntwo\nthree\n", "unsaved": false, "conflicts": []}},
+    {"on": "mac", "client": {"id": 5, "method": "document/read", "params": {"documentId": "doc_7", "version": 1, "offset": 34, "length": 1048576}}},
+    {"on": "mac", "client": {"id": 6, "method": "document/read", "params": {"documentId": "doc_7", "version": 1, "offset": 14, "length": 14}}},
+    {"on": "mac", "runner": {"id": 5, "result": {"offset": 34, "text": "eight\n", "size": 40, "line": 7}}},
+    {"on": "mac", "runner": {"id": 6, "result": {"offset": 14, "text": "four\nfive\nsix\n", "size": 40, "line": 3}}},
+    {"on": "mac", "shows": {"documentId": "doc_7", "text": "one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\n", "unsaved": false, "conflicts": []}}
+  ]
+}
