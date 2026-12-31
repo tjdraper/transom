@@ -10,14 +10,16 @@ extension AppDelegate {
 
     /// Shows where the settings, themes, and font files are, with a folder ready for each kind.
     @objc func showSettingsFolder(_: Any?) {
-        let folder = Settings.shared.folder
+        let folder = Settings.shared.folder.url
         do {
-            for name in ["Themes", "Fonts"] {
+            for name in SettingsFolder.foldersOfFiles where Settings.shared.found.problem == nil {
                 try FileManager.default.createDirectory(
                     at: folder.appending(path: name), withIntermediateDirectories: true
                 )
             }
-            NSWorkspace.shared.open(folder)
+            guard NSWorkspace.shared.open(folder) else {
+                throw CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: folder.path(percentEncoded: false)])
+            }
         } catch {
             let title = String(localized: "The settings folder can’t be shown")
             FailureAlert.show(title, error.localizedDescription, over: NSApp.keyWindow)
@@ -39,7 +41,7 @@ extension AppDelegate {
     }
 
     func changeDisplay(_ change: (inout DisplaySettings) -> Void) {
-        SettingsAlert.showIfNeeded(for: "settings.json") {
+        SettingsAlert.showIfNeeded(for: .settings) {
             try Settings.shared.changeDisplay(change)
         }
     }

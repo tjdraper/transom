@@ -14,10 +14,12 @@ struct ShortcutSettings {
     /// From the file. A shortcut that isn't one is left out, and a command this version doesn't have means
     /// nothing here.
     init(_ values: [String: Any]) {
-        for (id, value) in values where Command.withID(id) != nil {
-            if let texts = value as? [String] {
-                changed[id] = Self.apart(texts.compactMap { Shortcut($0) })
+        for (id, value) in values {
+            guard let command = Command.withID(id), let texts = value as? [String] else {
+                continue
             }
+            let shortcuts = Self.apart(texts.compactMap { Shortcut($0) })
+            changed[id] = shortcuts == command.standardShortcuts ? nil : shortcuts
         }
         findHolders()
     }

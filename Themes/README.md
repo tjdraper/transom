@@ -1,6 +1,6 @@
 # Themes
 
-A theme is a JSON file with the editor's colors. Transom's own are here, and both apps come with them. User themes go in the `Themes` folder of Transom's settings folder, which Transom > Show Settings Folder in Finder opens on a Mac. Choose one in View > Theme.
+A theme is a JSON file with the editor's colors. Transom's own are here, and both apps come with them. User themes go in the `Themes` folder of Transom's settings folder, which Transom > Show Settings Folder in Finder opens on a Mac. Choose one in Settings, under Themes, or in View > Theme.
 
 This is a whole theme:
 

@@ -20,6 +20,8 @@ final class Runner: Identifiable {
     /// The most recently opened first.
     private(set) var projects: [Project] = []
     private(set) var setup: RunnerStatus?
+    /// The last device that paired in a window opened here.
+    private(set) var lastPairing: PairingCompleted?
     /// False when this Mac's disk can't take what's typed before the runner has it.
     private(set) var isKeepingEdits = true
     @ObservationIgnored let client: RunnerClient
@@ -92,6 +94,10 @@ final class Runner: Identifiable {
         }
     }
 
+    func readSetup() async throws {
+        setup = try await client.request("runner/status", Nothing())
+    }
+
     private var openProjects: [OpenProject] {
         followers.compactMap(\.project)
     }
@@ -114,6 +120,8 @@ final class Runner: Identifiable {
             for project in openProjects where project.project.id == unsaved.projectID {
                 project.unsaved = unsaved.documents
             }
+        case let .paired(pairing):
+            lastPairing = pairing
         case let .keepingEdits(isKeeping):
             setKeepingEdits(isKeeping)
         }
@@ -150,7 +158,7 @@ final class Runner: Identifiable {
         do {
             let list: ProjectList = try await client.request("projects/list", Nothing())
             projects = list.projects
-            setup = try await client.request("runner/status", Nothing())
+            try await readSetup()
         } catch {
             // The connection was lost again, and the next one asks again.
             Self.logger.info("a runner went away while saying how it is")

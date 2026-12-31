@@ -3,15 +3,15 @@ import Testing
 @testable import Transom
 
 struct FontSettingsTests {
-    private let folder = FileManager.default.temporaryDirectory.appending(path: "TransomTests-\(UUID().uuidString)")
+    private let home = FileManager.default.temporaryDirectory.appending(path: "TransomTests-\(UUID().uuidString)")
 
-    private var file: SettingsFile {
-        SettingsFile(url: folder.appending(path: "settings.json"))
+    private var file: URL {
+        home.appending(path: "Settings/settings.json")
     }
 
-    @Test func fontsComeBackWithTheirSettings() throws {
+    @Test func fontsComeBackWithTheirSettings() async throws {
         // Arrange
-        let settings = Settings(folder: folder)
+        let settings = Settings(home: home)
 
         // Act
         try settings.changeDisplay { $0.fonts.chosen = [.init(name: "Menlo", size: 15), .init(name: "Not Here")] }
@@ -23,27 +23,31 @@ struct FontSettingsTests {
             display.fonts.change(nil) { $0.changeSize(by: -1) }
             display.themes.dark = "mine"
         }
+        await settings.settled()
 
         // Assert
-        #expect(Settings(folder: folder).display == Settings(folder: folder).display)
-        let fonts = Settings(folder: folder).display.fonts
+        #expect(Settings(home: home).display == Settings(home: home).display)
+        let fonts = Settings(home: home).display.fonts
         #expect(fonts.chosen.map(\.name) == ["Menlo", "Not Here"] && fonts.chosen.map(\.size) == [15, 13])
         #expect(fonts.chosen.map(\.lineSpacing) == [1.6, 1.25] && fonts.chosen.map(\.hasLigatures) == [true, false])
-        #expect(fonts.system.size == 12 && Settings(folder: folder).display.themes.dark == "mine")
-        let written = try String(contentsOf: file.url, encoding: .utf8)
+        #expect(fonts.system.size == 12 && Settings(home: home).display.themes.dark == "mine")
+        let written = try String(contentsOf: file, encoding: .utf8)
         #expect(written.contains("\"lineSpacing\" : 1.6,"))
     }
 
-    @Test func whatIsntKnownAboutAFontIsKept() throws {
+    @Test func whatIsntKnownAboutAFontIsKept() async throws {
         // Arrange
-        try file.change(["fonts": [["name": "Not Here", "size": 400, "weight": "medium"], ["size": 12]]])
-        let settings = Settings(folder: folder)
+        try write(#"{"fonts": [{"name": "Not Here", "size": 400, "weight": "medium"}, {"size": 12}]}"#, to: file)
+        let settings = Settings(home: home)
 
         // Act
         try settings.changeDisplay { $0.fonts.chosen.insert(.init(name: "Menlo"), at: 0) }
+        await settings.settled()
 
         // Assert
-        let fonts = try #require(try file.read()["fonts"] as? [[String: Any]])
+        let fonts = try #require(
+            try SettingsValues(try Data(contentsOf: file)).settings["fonts"] as? [[String: Any]]
+        )
         #expect(fonts.map { $0["name"] as? String } == ["Menlo", "Not Here"])
         #expect(fonts.last?["weight"] as? String == "medium" && fonts.last?["size"] as? Double == 13)
     }

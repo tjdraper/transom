@@ -1,11 +1,13 @@
 #if os(macOS)
 import Foundation
+import Observation
 import os
 import TransomCore
 
 /// Transom's own themes, and those in the settings folder's `Themes` folder.
+@Observable
 final class Themes {
-    static let shared = Themes(folder: Settings.shared.folder.appending(path: "Themes"))
+    static let shared = Themes(folder: Settings.shared.filesInUse.appending(path: "Themes"))
 
     private static let logger = Logger(subsystem: "transom.app", category: "themes")
 
@@ -27,11 +29,11 @@ final class Themes {
     }()
 
     private let folder: URL
-    private var stamps: [FileStamp] = []
+    @ObservationIgnored private var stamps: [FileStamp] = []
     private var own: [ThemeFile] = []
     /// The names of the files that aren't themes.
     private(set) var unusable: [String] = []
-    private var ready: [String: EditorTheme] = [:]
+    @ObservationIgnored private var ready: [String: EditorTheme] = [:]
 
     init(folder: URL) {
         self.folder = folder
@@ -73,7 +75,7 @@ final class Themes {
     /// Reads the folder, and says whether anything in it had changed.
     @discardableResult
     func readAgain() -> Bool {
-        let found = FileStamp.files(in: folder).filter { $0.url.pathExtension.lowercased() == "json" }
+        let found = (FileStamp.files(in: folder) ?? []).filter { $0.url.pathExtension.lowercased() == "json" }
         guard found != stamps else {
             return false
         }

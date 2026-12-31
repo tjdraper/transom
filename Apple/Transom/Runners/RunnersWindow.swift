@@ -102,6 +102,10 @@ private struct RunnerDetail: View {
                 Section {
                     RunnerOnThisMacView()
                         .frame(maxWidth: .infinity)
+                    Button("Addresses and Paired Devices…") {
+                        (NSApp.delegate as? AppDelegate)?.showSettings(at: .runner)
+                    }
+                    .frame(maxWidth: .infinity)
                 }
             } else {
                 Section {

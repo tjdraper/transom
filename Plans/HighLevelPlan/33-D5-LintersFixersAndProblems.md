@@ -12,7 +12,7 @@ References like §3 point to [00-Info.md](00-Info.md).
 - **Files changed but not open,** such as after Rename, are checked once they're saved.
 - **Inline:** underlines, the message on hover or beside the line, gutter marks, and F2 for the next problem.
 - **The problems list** for the file or the project, grouped by tool.
-- **Fixing:** the file, the project, or one problem, and optionally on save. It's one undo step, and never runs on an automatic save.
+- **Fixing:** the file, the project, or one problem, and optionally on save. It's one undo step, and never runs on an automatic save (C17).
 - **A tool that fails** says why, in full, such as a broken config or a missing PHP extension.
 
 **Done when:** a file in a sub-project is checked with that sub-project's config and copy of the tool, and every fixer in §8 has been run on a real file.

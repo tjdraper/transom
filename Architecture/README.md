@@ -112,13 +112,16 @@ The runner writes the text to the new path, and moves the document there, in `do
 
 ## Settings
 
-`Settings` has how the app looks and behaves, and the shortcuts that were changed, from the JSON files in one folder. Changing one tells every window. A project's own settings are its runner's, and never go there.
+1. **`Settings`** has how the app looks and behaves, and the shortcuts that were changed. Changing one tells every window. A project's own settings are its runner's, and never go there.
+2. **`KeptSettings`** is what's on this device: a copy of the folder's files, the values that are only here, and the changes the folder doesn't have yet. The app reads nothing else.
+3. **`SettingsFolder`** gives the folder what's waiting, and brings back what it has, away from the main thread. `SettingsFolderWatcher` says when to.
+4. **`SettingsValues`** is one file's settings, with when each was changed. `SettingsConflicts` finds the versions that two devices made at once, and they're put together by those times.
 
 ## Themes and fonts
 
 1. **`Themes/`** has Transom's own themes, and the settings folder's `Themes` folder has others. The core's `Theme` works out every color from one, and what a file leaves out comes from Transom's own.
 2. **`Themes`,** in the app, has all of them, and which one goes with each of the system's appearances. `EditorTheme` has its colors, ready to draw with.
-3. **`FontLibrary`** finds fonts, installed or in the settings folder's `Fonts` folder. The files are never registered with the system.
+3. **`FontLibrary`** finds fonts, installed or in the copy of the settings folder's `Fonts` folder. The files are never registered with the system.
 4. **`FontSettings`** is the list, in order, with a size, space between lines, and ligatures for each. `EditorFont` is the first one that's here, measured for the layout.
 
 ## EditorConfig

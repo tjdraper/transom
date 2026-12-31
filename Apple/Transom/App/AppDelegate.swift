@@ -8,7 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var runnersWindow = RunnersWindow(runners: runners)
     private lazy var recentProjects = RecentProjectsMenu(runners: runners)
     private lazy var palette = CommandPalette()
-    private lazy var settingsWindow = SettingsWindow()
+    private lazy var settingsWindow = SettingsWindow(runners: runners)
     private var fontWatching: Task<Void, Never>?
 
     func applicationWillFinishLaunching(_: Notification) {
@@ -25,6 +25,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Settings.shared.onShortcutsChange = {
             MainMenu.shortcutsChanged()
         }
+        Settings.shared.onFilesChange = {
+            FontLibrary.shared.readAgain()
+            Themes.shared.readAgain()
+            ProjectWindows.shared.displayChanged()
+        }
     }
 
     func applicationDidFinishLaunching(_: Notification) {
@@ -37,11 +42,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidBecomeActive(_: Notification) {
         runners.retryAll()
-        // Both are read, whatever the first one says.
-        let changes = [FontLibrary.shared.readAgain(), Themes.shared.readAgain()]
-        if changes.contains(true) {
-            ProjectWindows.shared.displayChanged()
-        }
+        // Not every disk or server says when something on it changes.
+        Settings.shared.synchronize()
     }
 
     func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows: Bool) -> Bool {
@@ -97,8 +99,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         palette.toggle()
     }
 
-    @objc func showSettings(_: Any?) {
-        settingsWindow.show()
+    @objc func showSettings(_ sender: Any?) {
+        let value = (sender as? NSMenuItem)?.representedObject as? String
+        settingsWindow.show(value.flatMap(SettingsWindow.Pane.init))
+    }
+
+    func showSettings(at pane: SettingsWindow.Pane) {
+        settingsWindow.show(pane)
     }
 
     @objc func showRunners(_: Any?) {
@@ -121,10 +128,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc func toggleFollowingOpenFile(_: Any?) {
-        ProjectWindows.shared.followsOpenFile.toggle()
-        for project in ProjectWindows.shared.projects {
-            ProjectWindows.shared.window(of: project)?.followOpenFile()
-        }
+        changeDisplay { $0[.followOpenFile].toggle() }
+        ProjectWindows.shared.followOpenFiles()
     }
 }
 
@@ -132,7 +137,7 @@ extension AppDelegate: NSMenuItemValidation {
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
         case #selector(toggleFollowingOpenFile(_:)):
-            item.state = ProjectWindows.shared.followsOpenFile ? .on : .off
+            item.state = Settings.shared.display[.followOpenFile] ? .on : .off
             return true
         case #selector(toggleDisplay(_:)), #selector(showInvisibles(_:)):
             item.state = isChosen(item) ? .on : .off

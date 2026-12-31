@@ -25,15 +25,12 @@ extension ThemeChoice {
         dark = values[Self.darkName] as? String ?? dark
     }
 
-    func changes(since before: ThemeChoice) -> [String: Any] {
-        var changes: [String: Any] = [:]
-        if light != before.light {
-            changes[Self.lightName] = light
-        }
-        if dark != before.dark {
-            changes[Self.darkName] = dark
-        }
-        return changes
+    var values: [String: Any] {
+        [Self.lightName: light, Self.darkName: dark]
+    }
+
+    static func name(for appearance: ThemeFile.Appearance) -> String {
+        appearance == .dark ? darkName : lightName
     }
 }
 #endif

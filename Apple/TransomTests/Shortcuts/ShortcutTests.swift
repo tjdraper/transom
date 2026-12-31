@@ -94,14 +94,13 @@ struct ShortcutTests {
         #expect(["alt+shift+up", "ctrl+alt+i", "alt+cmd+s", "alt+tab"].allSatisfy { Shortcut($0)?.typesText == false })
     }
 
-    @Test func aChangeIsKeptAndSharedWithoutTheRest() throws {
+    @Test func aChangeIsKeptAndSharedWithoutTheRest() async throws {
         // Arrange
-        let folder = FileManager.default.temporaryDirectory.appending(path: "TransomTests-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let file = folder.appending(path: "shortcuts-apple.json")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try Data(#"{"aLaterCommand": ["cmd+j"], "zoom": ["nonsense", "cmd+j"]}"#.utf8).write(to: file)
-        let settings = Settings(folder: folder)
+        let home = FileManager.default.temporaryDirectory.appending(path: "TransomTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: home) }
+        let file = home.appending(path: "Settings/shortcuts-apple.json")
+        try write(#"{"aLaterCommand": ["cmd+j"], "zoom": ["nonsense", "cmd+j"]}"#, to: file)
+        let settings = Settings(home: home)
         let save = try #require(Command.withID("save")), quit = try #require(Command.withID("quit"))
         let zoom = try #require(Command.withID("zoom"))
         #expect(settings.shortcuts.of(zoom).map(\.text) == ["cmd+j"])
@@ -109,27 +108,30 @@ struct ShortcutTests {
         // Act
         try settings.changeShortcuts([(save, [Shortcut("cmd+s"), Shortcut("f2")].compactMap(\.self)), (quit, [])])
         try settings.changeShortcuts([(zoom, nil)])
+        await settings.settled()
 
         // Assert
-        let written = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: [String]]
+        let written = try SettingsValues(try Data(contentsOf: file)).settings as? [String: [String]]
         #expect(written == ["aLaterCommand": ["cmd+j"], "save": ["cmd+s", "f2"], "quit": []])
-        let again = Settings(folder: folder).shortcuts
+        let again = Settings(home: home).shortcuts
         #expect(again.of(save).map(\.text) == ["cmd+s", "f2"] && again.of(quit).isEmpty)
         #expect(!again.isChanged(zoom) && again.of(zoom) == zoom.standardShortcuts)
     }
 
-    @Test func aFileThatCantBeReadIsLeftAlone() throws {
+    @Test func aFileThatCantBeReadIsLeftAlone() async throws {
         // Arrange
-        let folder = FileManager.default.temporaryDirectory.appending(path: "TransomTests-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let file = folder.appending(path: "shortcuts-apple.json")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try Data("{ broken".utf8).write(to: file)
-        let settings = Settings(folder: folder)
+        let home = FileManager.default.temporaryDirectory.appending(path: "TransomTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: home) }
+        let file = home.appending(path: "Settings/shortcuts-apple.json")
+        try write("{ broken", to: file)
+        let settings = Settings(home: home)
         let save = try #require(Command.withID("save"))
 
-        // Act and assert
-        #expect(throws: SettingsFile.Unreadable.self) { try settings.changeShortcuts([(save, [])]) }
+        // Act
+        try settings.changeShortcuts([(save, [])])
+        await settings.settled()
+
+        // Assert
         #expect(settings.shortcuts.of(save).isEmpty)
         #expect(try String(contentsOf: file, encoding: .utf8) == "{ broken")
     }

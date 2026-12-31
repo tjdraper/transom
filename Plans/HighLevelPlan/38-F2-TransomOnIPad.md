@@ -14,6 +14,7 @@ References like §3 point to [00-Info.md](00-Info.md).
 - **Finding, folding, and how files look,** as in C7. The folding arrows always show, since a finger can't point at the gutter first.
 - **Git marks, images, PDFs, and previews of SVGs,** as in C8, with the border of a file that's new to Git, and the tree's marks, as in C9. Any other binary file is offered to other apps from the share sheet, as a copy.
 - **Files changed by other programs and devices,** as in C11: the bar over the editor, Compare, and the marks on tabs. In a narrow window or on iPhone, Compare shows one version above the other for each change, since there's no room side by side.
+- **Automatic saving,** as in C17, on iPhone too. Leaving the app also counts as leaving the file.
 - **The Markdown preview,** as in C16: beside the code, scrolling with it, and edited in place. The commands for bold, lists, and the rest are above the keyboard too.
 - **Dragging files in and out,** as in C6, to and from the Files app and others beside it. On iPhone, the same is in a file's menu.
 - **Themes, and the list of fonts with a size, space between lines, and ligatures for each,** as in C13, on iPhone too.
@@ -24,7 +25,7 @@ References like §3 point to [00-Info.md](00-Info.md).
   - iOS downloads a file only when it's asked for, so the app asks for the settings when it opens and when it comes back from the background.
   - Files in its `Fonts` folder are downloaded and loaded too, and the next font in the list is used until they're here.
   - Fonts from C13's list that iPadOS has are used, including ones an app has installed, which iPadOS lets Transom use only after asking.
-  - Everything else follows C14's rules. Shortcuts are the Mac's.
+  - Everything else follows C14's rules, `changedAt` and values that are only on one device included. Shortcuts are the Mac's.
 - **Debugging** shows in the same layout as the Mac's.
 
 **Done when:** you can do an hour of real work on the iPad with a keyboard, make a small fix without one, and see a setting changed on the Mac, and a font that only the settings folder has.

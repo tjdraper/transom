@@ -52,8 +52,8 @@ extension FontSettings.Choice {
 }
 
 extension FontSettings {
-    private static let chosenName = "fonts"
-    private static let systemName = "systemFont"
+    static let chosenName = "fonts"
+    static let systemName = "systemFont"
 
     init(_ values: [String: Any]) {
         chosen = (values[Self.chosenName] as? [[String: Any]] ?? []).map { Choice($0) }.filter { $0.name != nil }
@@ -61,15 +61,8 @@ extension FontSettings {
         system.name = nil
     }
 
-    func changes(since before: FontSettings) -> [String: Any] {
-        var changes: [String: Any] = [:]
-        if chosen != before.chosen {
-            changes[Self.chosenName] = chosen.map(\.values)
-        }
-        if system != before.system {
-            changes[Self.systemName] = system.values
-        }
-        return changes
+    var values: [String: Any] {
+        [Self.chosenName: chosen.map(\.values), Self.systemName: system.values]
     }
 }
 
@@ -97,15 +90,10 @@ private extension FontSettings.Choice {
     var values: [String: Any] {
         var values = written as? [String: Any] ?? [:]
         values[Key.name] = name
-        values[Key.size] = Self.plain(size)
-        values[Key.lineSpacing] = Self.plain(lineSpacing)
+        values[Key.size] = Double(size)
+        values[Key.lineSpacing] = Double(lineSpacing)
         values[Key.ligatures] = hasLigatures
         return values
-    }
-
-    /// Written as `1.6`, and not as the nearest that a computer has to it.
-    static func plain(_ value: CGFloat) -> NSDecimalNumber {
-        NSDecimalNumber(string: String(Double(value)))
     }
 }
 #endif

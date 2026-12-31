@@ -135,7 +135,7 @@ final class ProjectWindowController: EditorWindowController {
 
     /// Selects the file in front in the tree, when that's turned on.
     func followOpenFile() {
-        if ProjectWindows.shared.followsOpenFile, let tab = area.front {
+        if Settings.shared.display[.followOpenFile], let tab = area.front {
             split.pane.reveal(tab.path)
         }
     }

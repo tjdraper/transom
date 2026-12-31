@@ -1,26 +1,30 @@
 #if os(macOS)
 import CoreText
 import Foundation
+import Observation
 import os
 
 /// The fonts there are for code: those installed on this Mac, and the files in the settings folder's `Fonts`
 /// folder, which only Transom sees.
+@Observable
 final class FontLibrary {
     /// Why a file in the folder can't be used.
     enum Problem {
         case notAFont, notMonospaced
     }
 
-    static let shared = FontLibrary(folder: Settings.shared.folder.appending(path: "Fonts"))
+    static let shared = FontLibrary(folder: Settings.shared.filesInUse.appending(path: "Fonts"))
 
     private static let logger = Logger(subsystem: "transom.app", category: "fonts")
 
     private let folder: URL
-    private var stamps: [FileStamp] = []
+    @ObservationIgnored private var stamps: [FileStamp] = []
     /// By the family's name, in lowercase.
     private var fromFiles: [String: FontFamily] = [:]
     private(set) var problems: [(file: String, problem: Problem)] = []
-    private var known: [String: FontFamily?] = [:]
+    @ObservationIgnored private var known: [String: FontFamily?] = [:]
+    /// Has whoever shows fonts ask again, since `known` says nothing of its changes.
+    private var timesForgotten = 0
 
     init(folder: URL) {
         self.folder = folder
@@ -29,6 +33,7 @@ final class FontLibrary {
 
     /// The font with a name, or nil when it isn't here, or isn't one for code. An installed one goes before a file.
     func family(_ name: String) -> FontFamily? {
+        _ = timesForgotten
         let key = name.lowercased()
         if let family = known[key] {
             return family
@@ -52,12 +57,13 @@ final class FontLibrary {
     /// For when fonts were installed or removed.
     func forget() {
         known = [:]
+        timesForgotten += 1
     }
 
     /// Reads the folder, and says whether anything in it had changed.
     @discardableResult
     func readAgain() -> Bool {
-        let found = FileStamp.files(in: folder)
+        let found = FileStamp.files(in: folder) ?? []
         guard found != stamps else {
             return false
         }

@@ -7,7 +7,6 @@ final class ThemeMenu: NSObject, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        Themes.shared.readAgain()
         add(.light, titled: String(localized: "When the Mac Is Light"), to: menu)
         add(.dark, titled: String(localized: "When the Mac Is Dark"), to: menu)
         addProblems(to: menu)
@@ -44,7 +43,7 @@ final class ThemeMenu: NSObject, NSMenuDelegate {
         guard let theme = sender.representedObject as? ThemeFile else {
             return
         }
-        SettingsAlert.showIfNeeded(for: "settings.json") {
+        SettingsAlert.showIfNeeded(for: .settings) {
             try Settings.shared.changeDisplay { $0.themes[theme.appearance] = theme.id }
         }
     }

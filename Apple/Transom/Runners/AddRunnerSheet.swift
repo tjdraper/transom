@@ -17,8 +17,9 @@ struct AddRunnerSheet: View {
             Text("Add a Runner")
                 .font(.headline)
             Text("""
-            On the other computer, run “transom listen” with an address this Mac can reach, and then \
-            “transom pair”. Paste the code it shows here within 5 minutes.
+            On the other computer, open the runner’s part of Transom’s settings. Add an address this Mac can \
+            reach, and then choose Pair a Device…. Without the app there, run “transom listen” with the address, and \
+            then “transom pair”. Paste the code it shows here within 5 minutes.
             """)
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)

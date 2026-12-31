@@ -321,6 +321,8 @@ extension RunnerClient {
             try passOnProjectChange(envelope.method, params)
         case "search/found":
             try passOnFound(params)
+        case "pairing/completed":
+            report.yield(.paired(try params.decode(as: PairingCompleted.self)))
         case "documents/unsaved":
             report.yield(.unsaved(try params.decode(as: UnsavedDocuments.self)))
         default:

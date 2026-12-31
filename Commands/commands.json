@@ -194,8 +194,7 @@
         {"submenu": "theme", "title": "Theme"},
         {"submenu": "font", "title": "Font", "groups": [
           [
-            {"submenu": "chosenFonts", "title": "Fonts in Order"},
-            {"submenu": "addFont", "title": "Add Font"}
+            {"id": "showSettings.fonts", "title": "Choose Fonts…", "value": "fonts"}
           ],
           [
             {"id": "largerText", "title": "Larger Text", "apple": ["ctrl+shift+."]},

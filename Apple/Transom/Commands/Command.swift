@@ -6,7 +6,7 @@ import AppKit
 struct Command {
     enum Submenu: String {
         case services, openRecent, showFileTab, language, indentation, encoding, rereadAs, lineEndings
-        case find, folding, invisibles, picture, preview, conflict, font, chosenFonts, addFont, theme
+        case find, folding, invisibles, picture, preview, conflict, font, theme
     }
 
     enum ContextMenu: String, Decodable {

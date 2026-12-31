@@ -13,13 +13,16 @@ struct ShortcutsView: View {
         let others: [Command]
     }
 
-    @State private var settings = Settings.shared.shortcuts
     @State private var typed = ""
     @State private var pressed: Shortcut?
     @State private var filter = ShortcutList.Filter.all
     @State private var recording = KeyRecording()
     @State private var taken: Taken?
     @State private var isResettingAll = false
+
+    private var settings: ShortcutSettings {
+        Settings.shared.shortcuts
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -133,8 +136,14 @@ struct ShortcutsView: View {
             }
             ForEach(settings.of(command), id: \.self) { chip(for: $0, of: command) }
             addButton(for: command)
+            OnlyHereButton(names: [command.id], in: .shortcuts)
         }
         .frame(minHeight: 24)
+        .contextMenu {
+            if Settings.shared.folder.isShared {
+                OnlyHereToggle(names: [command.id], in: .shortcuts)
+            }
+        }
     }
 
     private func chip(for shortcut: Shortcut, of command: Command) -> some View {
@@ -239,10 +248,9 @@ struct ShortcutsView: View {
     }
 
     private func change(_ changes: [(command: Command, shortcuts: [Shortcut]?)]) {
-        SettingsAlert.showIfNeeded(for: "shortcuts-apple.json") {
+        SettingsAlert.showIfNeeded(for: .shortcuts) {
             try Settings.shared.changeShortcuts(changes)
         }
-        settings = Settings.shared.shortcuts
     }
 }
 

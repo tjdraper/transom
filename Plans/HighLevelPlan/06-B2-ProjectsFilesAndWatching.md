@@ -56,4 +56,4 @@ References like §3 point to [00-Info.md](00-Info.md).
 ## For the slices that build on this
 
 - **B3:** `watching.Tree` already reports `InFolder` for a change to a file's text, and `Below` when there were too many to name. Only `RulesChanged` has a use yet, in `connections/watching.go`. An open file in an ignored folder needs `Watcher.Folder`, which doesn't report a change to a file's text yet. `textencoding.Decode` reads every encoding but writes none. `projects/open` always answers with no unsaved files, and `files/move`, `files/create`, and `projects/remove` don't look for any.
-- **C17:** go-git and what it needs have Apache and BSD licenses, whose notices have to come with the download.
+- **C18:** go-git and what it needs have Apache and BSD licenses, whose notices have to come with the download.

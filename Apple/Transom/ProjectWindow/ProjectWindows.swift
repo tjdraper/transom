@@ -30,7 +30,6 @@ enum ProjectPlacement {
 final class ProjectWindows: NSObject {
     static let shared = ProjectWindows()
 
-    private static let followsOpenFileKey = "FollowsOpenFile"
     private static let closedTabsKept = 50
 
     private struct ClosedTab {
@@ -47,12 +46,6 @@ final class ProjectWindows: NSObject {
     }
 
     private var entries: [Entry] = []
-
-    /// Whether the tree always selects the file in front.
-    var followsOpenFile: Bool {
-        get { UserDefaults.standard.object(forKey: Self.followsOpenFileKey) as? Bool ?? false }
-        set { UserDefaults.standard.set(newValue, forKey: Self.followsOpenFileKey) }
-    }
 
     var isEmpty: Bool {
         entries.isEmpty
@@ -87,6 +80,13 @@ final class ProjectWindows: NSObject {
     func displayChanged() {
         for part in projects.flatMap(windows(of:)).flatMap(\.parts) {
             part.displayChanged()
+        }
+    }
+
+    /// Has every tree select the file in front, when that's turned on.
+    func followOpenFiles() {
+        for project in projects {
+            window(of: project)?.followOpenFile()
         }
     }
 

@@ -24,9 +24,7 @@ public struct PairingCode: Decodable, Equatable, Sendable {
         addresses = try container.decode([String].self, forKey: .addresses)
         keyHash = try container.decode(String.self, forKey: .keyHash)
         token = try container.decode(String.self, forKey: .token)
-        let expiry = try container.decode(String.self, forKey: .expiresAt)
-        expiresAt = try (try? Date(expiry, strategy: .iso8601))
-            ?? Date(expiry, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))
+        expiresAt = try Date(fromRunner: container.decode(String.self, forKey: .expiresAt))
     }
 
     /// Reads a code, with any space around it left out.

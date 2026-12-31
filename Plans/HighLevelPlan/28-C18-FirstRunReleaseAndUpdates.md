@@ -1,4 +1,4 @@
-# C17. First run, release, and updates
+# C18. First run, release, and updates
 
 **Phase C: The Mac app** · Mixed, 2 sessions, installed build, needs you
 

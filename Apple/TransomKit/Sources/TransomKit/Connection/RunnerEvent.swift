@@ -7,6 +7,8 @@ public enum RunnerEvent: Equatable, Sendable {
     /// The last commit of a repository in the project may be a different one.
     case lastCommitChanged(projectID: String)
     case unsaved(UnsavedDocuments)
+    /// A device paired in the window that this connection opened.
+    case paired(PairingCompleted)
     /// Whether this computer's disk takes the edits the runner hasn't answered.
     case keepingEdits(Bool)
 }
