@@ -300,6 +300,34 @@
         ]}
       ]
     ]},
+    {"id": "format", "title": "Format", "groups": [
+      [
+        {"id": "format.bold", "title": "Bold", "value": "bold", "where": "editor", "language": "markdown", "apple": ["cmd+b"]},
+        {"id": "format.italic", "title": "Italic", "value": "italic", "where": "editor", "language": "markdown", "apple": ["cmd+i"]},
+        {"id": "format.strikethrough", "title": "Strikethrough", "value": "strikethrough", "where": "editor", "language": "markdown", "apple": ["shift+cmd+x"]},
+        {"id": "format.code", "title": "Code", "value": "code", "where": "editor", "language": "markdown"},
+        {"id": "format.link", "title": "Link", "value": "link", "where": "editor", "language": "markdown", "apple": ["cmd+k"]}
+      ],
+      [
+        {"id": "format.paragraph", "title": "Plain Paragraph", "value": "paragraph", "where": "editor", "language": "markdown", "apple": ["ctrl+shift+0"]},
+        {"id": "format.heading1", "title": "Heading 1", "value": "heading1", "where": "editor", "language": "markdown", "apple": ["ctrl+shift+1"]},
+        {"id": "format.heading2", "title": "Heading 2", "value": "heading2", "where": "editor", "language": "markdown", "apple": ["ctrl+shift+2"]},
+        {"id": "format.heading3", "title": "Heading 3", "value": "heading3", "where": "editor", "language": "markdown", "apple": ["ctrl+shift+3"]},
+        {"id": "format.heading4", "title": "Heading 4", "value": "heading4", "where": "editor", "language": "markdown", "apple": ["ctrl+shift+4"]},
+        {"id": "format.heading5", "title": "Heading 5", "value": "heading5", "where": "editor", "language": "markdown", "apple": ["ctrl+shift+5"]},
+        {"id": "format.heading6", "title": "Heading 6", "value": "heading6", "where": "editor", "language": "markdown", "apple": ["ctrl+shift+6"]}
+      ],
+      [
+        {"id": "format.numberedList", "title": "Numbered List", "value": "numberedList", "where": "editor", "language": "markdown", "apple": ["ctrl+shift+7"]},
+        {"id": "format.bulletedList", "title": "Bulleted List", "value": "bulletedList", "where": "editor", "language": "markdown", "apple": ["ctrl+shift+8"]},
+        {"id": "format.taskList", "title": "Task List", "value": "taskList", "where": "editor", "language": "markdown", "apple": ["ctrl+shift+9"]},
+        {"id": "format.checkTask", "title": "Check Task", "value": "checkTask", "where": "editor", "language": "markdown"}
+      ],
+      [
+        {"id": "format.quote", "title": "Quote", "value": "quote", "where": "editor", "language": "markdown"},
+        {"id": "format.codeBlock", "title": "Code Block", "value": "codeBlock", "where": "editor", "language": "markdown"}
+      ]
+    ]},
     {"id": "window", "title": "Window", "groups": [
       [
         {"id": "minimize", "title": "Minimize", "apple": ["cmd+m"]},

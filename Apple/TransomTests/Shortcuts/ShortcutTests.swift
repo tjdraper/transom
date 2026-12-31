@@ -29,7 +29,7 @@ struct ShortcutTests {
         let settings = ShortcutSettings()
         func command(_ keyCode: UInt16, _ typed: String, _ modifiers: NSEvent.ModifierFlags) throws -> String? {
             try settings.shortcut(pressed: event(keyCode, typed, modifiers)).flatMap {
-                settings.command(with: $0, in: .editor)?.id
+                settings.command(with: $0, in: Command.Focus(place: .editor))?.id
             }
         }
 
@@ -151,10 +151,47 @@ struct ShortcutTests {
         #expect(settings.conflicts(of: fold, over: minus).map(\.id) == ["save"])
         #expect(Set(settings.conflicts(of: save, over: minus).map(\.id)) == ["fold", "zoomOut"])
         #expect(settings.hasConflict(zoomOut))
-        #expect(settings.command(with: minus, in: .editor)?.id == "fold")
+        #expect(settings.command(with: minus, in: Command.Focus(place: .editor))?.id == "fold")
         #expect(settings.command(with: minus, in: .tree)?.id == "save")
         let list = ShortcutList(settings, typed: "", pressed: nil, filter: .conflicts)
         #expect(Set(list.sections.flatMap(\.commands).map(\.id)) == ["save", "fold", "zoomOut"])
+    }
+
+    @Test func twoCommandsShareAShortcutWhenNoLanguageHasBoth() throws {
+        // Arrange
+        func command(_ id: String, _ languages: Command.Languages?) -> Command {
+            Command(
+                id: id, title: id, action: #selector(NSText.copy(_:)), menus: [], place: .editor, languages: languages
+            )
+        }
+        let markdowns = command("a", .only("markdown")), others = command("b", .allBut("markdown"))
+        let phps = command("c", .only("php")), everyones = command("d", nil)
+
+        // Act and assert
+        #expect(!markdowns.canMeet(others) && !others.canMeet(markdowns) && !markdowns.canMeet(phps))
+        #expect(phps.canMeet(others) && others.canMeet(phps) && markdowns.canMeet(markdowns) && others.canMeet(others))
+        #expect([markdowns, others, phps].allSatisfy { everyones.canMeet($0) && $0.canMeet(everyones) })
+        for (language, expected) in [("markdown", "a"), ("swift", "b"), ("", "b")] {
+            let focus = Command.Focus(place: .editor, language: language)
+            #expect(ShortcutSettings.command(among: [others, markdowns], in: focus)?.id == expected)
+        }
+        #expect(ShortcutSettings.command(among: [others, markdowns], in: .tree) == nil)
+    }
+
+    @Test func aFormatsShortcutIsInTheWayOfWhatWorksEverywhere() throws {
+        // Arrange
+        var settings = ShortcutSettings()
+        let bold = try #require(Command.withID("format.bold")), save = try #require(Command.withID("save"))
+        let shortcut = try #require(Shortcut("cmd+b"))
+        #expect(bold.languages == .only("markdown") && !settings.hasConflict(bold))
+
+        // Act
+        settings.change(save, to: [shortcut])
+
+        // Assert
+        #expect(settings.conflicts(of: save, over: shortcut).map(\.id) == ["format.bold"])
+        #expect(settings.command(with: shortcut, in: .init(place: .editor, language: "markdown"))?.id == "format.bold")
+        #expect(settings.command(with: shortcut, in: .init(place: .editor, language: "php"))?.id == "save")
     }
 
     @Test func shortcutsAreFoundByNameAndByKeys() {

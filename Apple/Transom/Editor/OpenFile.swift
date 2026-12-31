@@ -118,24 +118,6 @@ final class OpenFile {
         }
     }
 
-    // MARK: Highlighting
-
-    func highlight(as language: transom.Language) {
-        chosenLanguage = language
-        highlight()
-        showText()
-    }
-
-    fileprivate func highlight() {
-        document.highlight(chosenLanguage ?? transom.Language(ofFileAt: path, document))
-    }
-
-    func parseIfNeeded() {
-        parsing.startIfNeeded { [weak self] in
-            self?.showText()
-        }
-    }
-
     // MARK: EditorConfig
 
     /// Asks the runner for the `.editorconfig` files that cover this one. Without a connection, the next
@@ -379,6 +361,31 @@ extension OpenFile {
         foundIndentation = document.indentation()
         highlight()
         applyEditorConfig()
+    }
+}
+
+// MARK: - Highlighting
+
+extension OpenFile {
+    func highlight(as language: transom.Language) {
+        chosenLanguage = language
+        highlight()
+        showText()
+    }
+
+    fileprivate func highlight() {
+        let before = String(document.language().id())
+        document.highlight(chosenLanguage ?? transom.Language(ofFileAt: path, document))
+        if String(document.language().id()) != before {
+            // Some shortcuts are only for one language.
+            MainMenu.showShortcuts(in: .active)
+        }
+    }
+
+    func parseIfNeeded() {
+        parsing.startIfNeeded { [weak self] in
+            self?.showText()
+        }
     }
 }
 #endif

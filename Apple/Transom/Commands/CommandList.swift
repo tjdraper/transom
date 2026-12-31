@@ -64,7 +64,7 @@ private struct ListedMenus: Decodable {
     struct Entry: Decodable {
         // swiftlint:disable:next nesting
         private enum CodingKeys: String, CodingKey {
-            case id, submenu, title, groups, value, each, apple
+            case id, submenu, title, groups, value, each, apple, language, notLanguage
             case place = "where"
             case contextMenus = "in"
         }
@@ -76,6 +76,8 @@ private struct ListedMenus: Decodable {
         let value: String?
         let each: EachOf?
         let place: Command.Place?
+        let language: String?
+        let notLanguage: String?
         let apple: [String]?
         let contextMenus: Set<Command.ContextMenu>?
     }
@@ -140,6 +142,10 @@ private struct CommandListReading {
         guard let id = listed.id, let action = CommandActions.action(of: id) else {
             throw Wrong(what: "nothing is done for \(listed.id ?? "a command with no ID")")
         }
+        for language in [listed.language, listed.notLanguage].compactMap(\.self)
+            where String(transom.Language.withId(std.string(language)).id()) != language {
+            throw Wrong(what: "\(language) isn't a language")
+        }
         let shortcuts = try (listed.apple ?? []).map { text in
             guard let shortcut = Shortcut(text) else {
                 throw Wrong(what: "\(text) isn't a shortcut")
@@ -148,6 +154,7 @@ private struct CommandListReading {
         }
         return Command(
             id: id, title: "", action: action, menus: menus, value: listed.value, place: listed.place,
+            languages: listed.language.map { .only($0) } ?? listed.notLanguage.map { .allBut($0) },
             standardShortcuts: shortcuts, contextMenus: listed.contextMenus ?? []
         )
     }

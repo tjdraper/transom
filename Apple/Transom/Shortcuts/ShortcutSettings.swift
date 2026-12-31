@@ -72,13 +72,17 @@ struct ShortcutSettings {
     }
 
     /// The one command a shortcut runs, given where the keyboard is.
-    func command(with shortcut: Shortcut, in place: Command.Place?) -> Command? {
-        let commands = commands(with: shortcut)
+    func command(with shortcut: Shortcut, in focus: Command.Focus) -> Command? {
+        Self.command(among: commands(with: shortcut), in: focus)
+    }
+
+    static func command(among commands: [Command], in focus: Command.Focus) -> Command? {
         guard commands.count > 1 else {
             return commands.first
         }
+        let commands = commands.filter { $0.isFor(focus.language) }
         // The editor's own are the only ones that can't be meant when the keyboard is somewhere unknown.
-        return commands.first { $0.place != nil && $0.place == place } ?? commands.first { $0.place == nil }
+        return commands.first { $0.place != nil && $0.place == focus.place } ?? commands.first { $0.place == nil }
             ?? commands.first { $0.place != .editor }
     }
 

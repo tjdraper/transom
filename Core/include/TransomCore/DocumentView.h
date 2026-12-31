@@ -4,6 +4,7 @@
 #include "TransomCore/Document.h"
 #include "TransomCore/FoldedLines.h"
 #include "TransomCore/LineTable.h"
+#include "TransomCore/MarkdownFormat.h"
 #include "TransomCore/Positions.h"
 #include "TransomCore/Rope.h"
 #include "TransomCore/RowLayout.h"
@@ -193,6 +194,10 @@ public:
     void typeInPreview(const std::string& text);
     // Checks a task's box, or clears it. False when there's no box there.
     bool toggleTask(ByteOffset box);
+
+    // Does one of the Format menu's commands to the selections of a Markdown file, or undoes it when all of what's
+    // selected has it already. False when there's nothing there that it can be done to, and then nothing changes.
+    bool formatMarkdown(MarkdownFormat format);
 
     // The selected text, or the cursors' lines when nothing is selected.
     [[nodiscard]] bool copiesWholeLines() const;

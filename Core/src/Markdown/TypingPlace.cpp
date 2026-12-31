@@ -42,6 +42,24 @@ bool hasOnlyMarks(std::string_view text) {
     }
 }
 
+// Whether a place is between marks that have nothing in them yet, such as the middle of `****`, or a link's brackets.
+bool isBetweenMarks(std::string_view before, std::string_view after) {
+    if (before.ends_with('[') && !before.ends_with("![") && !before.ends_with("\\[") && after.starts_with("](")) {
+        return true;
+    }
+    const char mark = before.empty() ? ' ' : before.back();
+    if (std::string_view("*_~`").find(mark) == std::string_view::npos) {
+        return false;
+    }
+    const std::size_t start = before.find_last_not_of(mark) + 1;
+    const std::size_t end = std::min(after.find_first_not_of(mark), after.size());
+    const auto isBlank = [](std::string_view text) {
+        return text.empty() || kSpaces.find(text) != std::string_view::npos;
+    };
+    return before.size() - start == end && isBlank(before.substr(0, start).substr(start == 0 ? 0 : start - 1)) &&
+           isBlank(after.substr(end, 1));
+}
+
 } // namespace
 
 bool endsWithMarker(std::string_view lineStart) {
@@ -55,8 +73,10 @@ std::optional<TypingPlace> TypingPlace::of(std::string_view text, ByteOffset cur
     const std::size_t newline = text.substr(0, place).rfind('\n');
     const std::size_t start = newline == std::string_view::npos ? 0 : newline + 1;
     const std::size_t end = std::min(text.find_first_of("\r\n", place), text.size());
-    if (text.substr(place, end - place).find_first_not_of(kSpaces) != std::string_view::npos ||
-        !hasOnlyMarks(text.substr(start, place - start))) {
+    const std::string_view before = text.substr(start, place - start);
+    const std::string_view after = text.substr(place, end - place);
+    const bool isEmptyLine = after.find_first_not_of(kSpaces) == std::string_view::npos && hasOnlyMarks(before);
+    if (!isEmptyLine && !isBetweenMarks(before, after)) {
         return std::nullopt;
     }
     std::string with(text);

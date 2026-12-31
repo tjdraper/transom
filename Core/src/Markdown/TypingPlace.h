@@ -13,7 +13,7 @@ bool endsWithMarker(std::string_view lineStart);
 
 // Text that's read as if something was typed at the cursor, when that's on a line with nothing but marks. Markdown
 // gives such a line no place, or takes it for something else: an empty `- ` right below a paragraph makes that a
-// heading.
+// heading. The same goes for a place between marks with nothing in them, which are only text, or a rule.
 class TypingPlace {
 public:
     // Nothing when the text can be read as it is.

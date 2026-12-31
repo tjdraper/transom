@@ -40,7 +40,7 @@ struct CommandListTests {
         #expect(Set(Command.all.map(\.id)).subtracting(shown).isEmpty)
         #expect(Set(listed) == Set(Command.all.map(\.id)))
         #expect(menu.items.compactMap(\.submenu?.title) == [
-            "Transom", "File", "Edit", "Selection", "View", "Go", "Code", "Window", "Help",
+            "Transom", "File", "Edit", "Selection", "View", "Go", "Code", "Format", "Window", "Help",
         ])
     }
 
@@ -51,11 +51,11 @@ struct CommandListTests {
         let inTree = try #require(Self.item("moveToTrash"))
 
         // Act and assert
-        MainMenu.showShortcuts(in: .editor)
+        MainMenu.showShortcuts(in: Command.Focus(place: .editor))
         #expect(inEditor.keyEquivalent == "\u{8}" && inTree.keyEquivalent.isEmpty)
         MainMenu.showShortcuts(in: .tree)
         #expect(inEditor.keyEquivalent.isEmpty && inTree.keyEquivalent == "\u{8}")
-        MainMenu.showShortcuts(in: nil)
+        MainMenu.showShortcuts(in: .unknown)
         #expect(inEditor.keyEquivalent.isEmpty && inTree.keyEquivalent == "\u{8}")
     }
 

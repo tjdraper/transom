@@ -384,6 +384,10 @@ void testTheCursorsLineShows() {
         {"a\\\n¦", "a\n/"},
         {"```\na\n¦\nb\n```", "a\n\nb/"},
         {"", "/"},
+        {"**¦**", "{**}{**}/"},
+        {"a *¦* b", "a {*}{*} b/"},
+        {"a [¦](b)", "a {[}{](b)}/"},
+        {"a *¦*b*", "a *{*}b{*}/"},
     };
     for (const auto& [text, shown] : cases) {
         const std::string mark = "¦";

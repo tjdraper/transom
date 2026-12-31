@@ -107,7 +107,8 @@ A file with a preview opens as text. `FilePreview` shows what it looks like, bes
   4. **`MarkdownReading`,** in the Mac app, does all of that on another thread, and has `MarkdownBuilder` make the text of the parts that changed. Only those are replaced on screen.
   5. **`MarkdownParts`** knows where in the file everything on screen is from. `MarkdownFollowing` goes by it to scroll the code and the preview together.
   6. **`MarkdownEditing`** has typing in the preview change the file, through the code's own `DocumentView`. It's read with `readForEditing` then, which leaves out no mark or space. `MarkdownBlocks`, in the core, has what Return, Tab, and Backspace do to lists and quotes, and `TypingPlace` gives the cursor somewhere to be on an empty line. `MarkdownParts.take` shows what's typed before the file is read again, and `MarkdownHiding` lays out the marks that don't show.
-  7. **`MarkdownLink`** says where a link may lead, and `MarkdownImages` which images are read. Every address in a file goes through the first. `PreviewSettings` has how it looks, and `ImageDomains` the servers that images need no click from.
+  7. **`formatMarkdown`,** in the core's `DocumentView`, does the Format menu's commands, in the code and the preview alike. `MarkdownSpans` has bold, links, and the rest within a line, and `MarkdownBlockFormat` headings, lists, quotes, and blocks of code. Both read what they made before it's used, and do nothing when the text would say something else.
+  8. **`MarkdownLink`** says where a link may lead, and `MarkdownImages` which images are read. Every address in a file goes through the first. `PreviewSettings` has how it looks, and `ImageDomains` the servers that images need no click from.
 
 ## Opening from outside
 
@@ -121,7 +122,7 @@ A file with a preview opens as text. `FilePreview` shows what it looks like, bes
 
 1. **`Commands/commands.json`** has every command, with its menu, its shortcuts, and where it works. `CommandActions`, in the app, has what each one does.
 2. **`MainMenu`** makes the menu bar from it. macOS asks whatever has the keyboard whether each command can run, and the palette goes by the same answers.
-3. **`ShortcutSettings`** has every command's shortcuts as they are now, and says which command one runs when two in different places share it.
+3. **`ShortcutSettings`** has every command's shortcuts as they are now, and says which command one runs when two in different places, or for different languages, share it. `Command.Focus` is where the keyboard is, and the language there.
 4. **`CommandPalette`** lists them all, found with the core's `NameQuery`.
 
 ## Saving as another file

@@ -89,7 +89,7 @@ final class EditorCanvas: NSView {
     }
 
     override func becomeFirstResponder() -> Bool {
-        MainMenu.showShortcuts(in: .editor)
+        MainMenu.showShortcuts(in: focus)
         surface.showsCarets = true
         editor?.onFocus?()
         editor?.refresh()
@@ -178,7 +178,7 @@ final class EditorCanvas: NSView {
         // The menu would give a shortcut that the file tree has too to the tree.
         let shortcuts = Settings.shared.shortcuts
         if window?.firstResponder === self, let shortcut = shortcuts.shortcut(pressed: event),
-           shortcuts.commands(with: shortcut).count > 1, perform(shortcuts.command(with: shortcut, in: .editor)) {
+           shortcuts.commands(with: shortcut).count > 1, perform(shortcuts.command(with: shortcut, in: focus)) {
             return true
         }
         return super.performKeyEquivalent(with: event)
@@ -190,7 +190,7 @@ final class EditorCanvas: NSView {
         guard let shortcut = shortcuts.shortcut(pressed: event) else {
             return false
         }
-        if perform(shortcuts.command(with: shortcut, in: .editor)) {
+        if perform(shortcuts.command(with: shortcut, in: focus)) {
             return true
         }
         if NSApp.mainMenu?.performKeyEquivalent(with: event) == true {
@@ -202,11 +202,16 @@ final class EditorCanvas: NSView {
         return shortcut.typesText
     }
 
+    private var focus: Command.Focus {
+        .editor(document.language())
+    }
+
     private func perform(_ command: Command?) -> Bool {
-        guard let command, command.place == .editor, validateMenuItem(command.menuItem(withShortcut: false)) else {
+        guard let command, command.place == .editor else {
             return false
         }
-        return NSApp.sendAction(command.action, to: self, from: nil)
+        let item = command.menuItem(withShortcut: false)
+        return validateMenuItem(item) && NSApp.sendAction(command.action, to: self, from: item)
     }
 
     func move(_ motion: transom.Motion, extending: Bool = false) {

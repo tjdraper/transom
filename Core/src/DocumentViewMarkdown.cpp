@@ -1,22 +1,30 @@
 #include "TransomCore/DocumentView.h"
 
+#include "Editing/MarkdownBlockFormat.h"
 #include "Editing/MarkdownBlocks.h"
+#include "Editing/MarkdownSpans.h"
 #include "Markdown/TypingPlace.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
-// What a key does in a Markdown file's preview, where that isn't what it does in the code.
+// The commands that go by what a Markdown file says, and what a key does in its preview, where that isn't what it does
+// in the code.
 
 namespace transom {
 
 namespace {
 
 constexpr std::string_view kSpaces = " \t";
+
+// Reading a longer one takes long enough to notice.
+constexpr std::int64_t kLongestToFormat = 8'000'000;
 
 } // namespace
 
@@ -72,6 +80,42 @@ bool DocumentView::toggleTask(ByteOffset box) {
     const std::vector<Edit> edits{
         {.range = {.start = box + 1, .end = box + 2}, .text = Rope::fromText(found == "[ ]" ? "x" : " ")}};
     applyEdits(edits, Document::EditKind::Other);
+    return true;
+}
+
+bool DocumentView::formatMarkdown(MarkdownFormat format) {
+    document_->endComposing(*this);
+    if (rope().byteCount() > kLongestToFormat || rope().isMissingIn({.start = {0}, .end = rope().endOffset()})) {
+        return false;
+    }
+    const std::string text = rope().string();
+    const auto find = [&]() -> std::optional<FormattedMarkdown> {
+        const auto toggled = [&](markdown::NodeKind kind) { return MarkdownSpans(text, selections_).toggled(kind); };
+        switch (format) {
+        case MarkdownFormat::Bold:
+            return toggled(markdown::NodeKind::Strong);
+        case MarkdownFormat::Italic:
+            return toggled(markdown::NodeKind::Emphasis);
+        case MarkdownFormat::Strikethrough:
+            return toggled(markdown::NodeKind::Strikethrough);
+        case MarkdownFormat::Code:
+            return toggled(markdown::NodeKind::CodeSpan);
+        case MarkdownFormat::Link:
+            return MarkdownSpans(text, selections_).linked();
+        default:
+            return MarkdownBlockFormat::formatted(text, selections_, format, document_->indentation().usesTabs,
+                                                  Document::lineBreak(document_->lineEnding()));
+        }
+    };
+    std::optional<FormattedMarkdown> found = find();
+    if (!found) {
+        return false;
+    }
+    std::vector<Edit> edits;
+    for (const TextChange& change : found->changes) {
+        edits.push_back({.range = change.range, .text = Rope::fromText(change.text)});
+    }
+    applyEdits(edits, std::move(found->selections), Document::EditKind::Other);
     return true;
 }
 

@@ -10,6 +10,7 @@ module TransomCore {
     header "TransomCore/FoldedLines.h"
     header "TransomCore/Language.h"
     header "TransomCore/LineTable.h"
+    header "TransomCore/MarkdownFormat.h"
     header "TransomCore/MarkdownPreview.h"
     header "TransomCore/NameQuery.h"
     header "TransomCore/ParseJob.h"

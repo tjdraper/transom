@@ -65,7 +65,7 @@ PHPStorm has none for these either, or they're Transom's own. Any can be given o
 
 - **Shortcuts taken from PHPStorm's keymap here:** ⇧F6 beside ⌥R for Rename in the tree, F5 for Duplicate, ⌥F1 for Select File in Tree, ⇧F4 for Move File Tab to New Window, ⌃⌘= for a window's Zoom, and ⌃⇧/ as a second one for a block comment.
 - **Left out of it:** ⌃← and ⌃→ for tabs, which are macOS's own for going between spaces, ⇧⌘/, which opens the Help menu, ⇧⌘A for Find Action, which is ⌘P here, and ⌫ alone for deleting a file, which is too easy to press.
-- **A command can say the one place it works:** the editor, the tree, or what shows images, PDFs, and previews. Two can have the same shortcut in different ones of these, and anything else is a conflict.
+- **A command can say the one place it works:** the editor, the tree, or what shows images, PDFs, and previews. Two can have the same shortcut in different ones of these, and anything else is a conflict. Since C16, it can also be for one language only, or for all but one.
 - **An Option shortcut never types its character,** even where its command can't run. ⌥R does nothing in the editor until D4, and beeps.
 - **The palette's matching is in the core,** and ranks as the runner's finding of files does. A command used lately gets a head start, and isn't always first: a whole name that's typed still wins. With nothing typed, the ones used lately are first.
 - **The palette shows what can't run,** dimmed and after everything else, as the menus do. A choice in a menu inside another says what it's a choice of, such as “Line Endings: Windows (CRLF)”.

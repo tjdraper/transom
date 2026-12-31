@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+import TransomCore
 
 /// Makes menus from the list of commands.
 enum MainMenu {
@@ -55,7 +56,7 @@ enum MainMenu {
     }
 
     /// A menu drops a shortcut that two of its items have, so only the one that would work now has it.
-    static func showShortcuts(in place: Command.Place?) {
+    static func showShortcuts(in focus: Command.Focus) {
         let settings = Settings.shared.shortcuts
         // Those that lose theirs come first, so no two ever have the same.
         var given: [(item: NSMenuItem, shortcut: Shortcut)] = []
@@ -63,7 +64,7 @@ enum MainMenu {
             let shortcuts = settings.of(command)
             for (index, item) in (items[command.id] ?? []).enumerated() {
                 if shortcuts.indices.contains(index),
-                   settings.command(with: shortcuts[index], in: place)?.id == command.id {
+                   settings.command(with: shortcuts[index], in: focus)?.id == command.id {
                     given.append((item, shortcuts[index]))
                 } else {
                     item.show(nil)
@@ -77,7 +78,7 @@ enum MainMenu {
 
     /// For a view that's losing the keyboard, before anyone knows what gets it.
     static func focusLeft() {
-        showShortcuts(in: nil)
+        showShortcuts(in: .unknown)
         Task { showShortcuts(in: .active) }
     }
 
@@ -151,19 +152,19 @@ enum MainMenu {
     }
 }
 
-extension Command.Place? {
-    /// Where the keyboard is.
-    static var active: Command.Place? {
+extension Command.Focus {
+    static var active: Command.Focus {
         guard let window = NSApp.keyWindow else {
-            return nil
+            return .unknown
         }
-        if window.firstResponder is EditorCanvas || window.firstResponder is MarkdownEditingView {
-            return .editor
+        let canvas = window.firstResponder as? EditorCanvas ?? (window.firstResponder as? MarkdownEditingView)?.canvas
+        if let canvas {
+            return .editor(canvas.document.language())
         }
         if window.firstResponder is FileTreeOutline {
             return .tree
         }
-        return (window.windowController as? EditorWindowController)?.front?.zoomable == nil ? nil : .viewer
+        return (window.windowController as? EditorWindowController)?.front?.zoomable == nil ? .unknown : .viewer
     }
 }
 #endif

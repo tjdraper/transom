@@ -33,6 +33,8 @@ extension EditorCanvas: NSMenuItemValidation {
             return file.isReady && (document.canUndo() || file.lastReplacement != nil)
         case #selector(redo(_:)):
             return file.isReady && document.canRedo()
+        case #selector(formatMarkdown(_:)):
+            return file.isReady && document.isMarkdown
         case let action where Self.foldingCommands.contains(action):
             return file.isReady && !document.language().isPlainText()
         default:
@@ -98,6 +100,20 @@ extension EditorCanvas: NSMenuItemValidation {
     @objc func indentLines(_: Any?) { edit { $0.indentLines() } }
     @objc func outdentLines(_: Any?) { edit { $0.outdentLines() } }
     @objc func autoIndentLines(_: Any?) { edit { $0.autoIndentLines() } }
+
+    // MARK: Format
+
+    @objc func formatMarkdown(_ sender: Any?) {
+        let value = (sender as? NSMenuItem)?.representedObject as? String
+        guard let format = value.flatMap({ MarkdownFormatName(rawValue: $0) })?.format else {
+            return
+        }
+        edit { textView in
+            if !textView.formatMarkdown(format) {
+                NSSound.beep()
+            }
+        }
+    }
 
     // MARK: Selecting
 

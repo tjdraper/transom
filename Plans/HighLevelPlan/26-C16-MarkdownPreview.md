@@ -56,7 +56,8 @@ References like §3 point to [00-Info.md](00-Info.md).
   - [x] Trying the trial: it's good, and fast. A heading's marks shouldn't be outside of the text's edge
   - [x] Paragraphs, headings, lists, and quotes: Backspace at the start of an item or a quote, Tab in every list, and task boxes that can be clicked
   - [x] Trying those: all good, once a new task's text went after its box and not in its brackets
-  - [ ] The Format menu, with its commands in the code too
+  - [x] The Format menu, with its commands in the code too
+  - [ ] Trying the Format menu
   - [ ] Tables, blocks of code, and images: a new row from the last cell, the lines around a block of code, and an image's code below it
   - [ ] HTML as its code, footnotes where they're written, what doesn't show at all, several cursors, and Find and Replace in the file's text
 
@@ -113,10 +114,34 @@ Editing, in a Debug build:
 - **Return in an empty item** goes out a level, and at the end, out of the list. In an empty line of a quote, it goes out of the quote. In a list with empty lines between its items, the next item has one too.
 - **Copying gives the Markdown,** and a link opens with ⌘-click.
 - **A whole block of HTML will be edited as its code,** with any Markdown inside it.
-- **⌘B will be Bold in Markdown files,** and Go to Definition (D3) in others.
+
+**The Format menu:**
+
+- **Its shortcuts,** which work in Markdown files only:
+
+  | Command | Shortcut |
+  | --- | --- |
+  | Bold, Italic, Link, Strikethrough | ⌘B, ⌘I, ⌘K, ⇧⌘X |
+  | Plain Paragraph, Heading 1 to 6 | ⌃⇧0, ⌃⇧1 to ⌃⇧6 |
+  | Numbered, Bulleted, and Task List | ⌃⇧7, ⌃⇧8, ⌃⇧9 |
+  | Code, Quote, Code Block, Check Task | None |
+
+- **⌘B is Bold in Markdown files,** and will be Go to Definition (D3) in others. The list of commands can say which language a command is for, or isn't, and the shortcut settings go by it.
+- **Edit Block as Code** waits for the HTML step.
+- **A command does the same in the code and in the preview,** at every cursor, and is one undo step. When everything selected has it already, it's taken off.
+- **With nothing selected,** Bold and the like go by the word the cursor is in, or all of the bold text it's in. Elsewhere they add marks to type between. Again at the end of what was typed, the cursor goes on after them, and a space typed last goes along.
+- **Bold never takes in the space around the text,** or crosses the edge of a link or of other marks, since Markdown would show the marks. It becomes several bold parts instead.
+- **Code keeps what it shows:** `**` around part of it goes around the code, and what's escaped or needs to be gets its `\` changed.
+- **Link** puts the cursor where the address goes. In a link, it selects the address. For an address by itself, it puts the cursor where the text goes.
+- **A heading is one line,** so the lines of a paragraph are joined.
+- **A list with only a cursor** makes one item of the whole paragraph. With several lines selected, each is an item. New items go on with the numbers of a list right above, and have the bullet that the file uses.
+- **Task List keeps a number,** as in `1. [ ]`, and takes a heading's marks off, since a task can't be one.
+- **Plain Paragraph** takes off one thing at a time: the heading, then the list, then the quote. In code, it takes off the fences.
+- **A command does nothing, and beeps,** where it can't be done, such as Bold in a block of code, or where the text would come to say something else.
 
 ## Limits
 
+- **The Format menu does nothing in a file over 8 MB.** Below that, a command takes about 30 ms for each MB. One for all of a 1 MB file takes up to a few seconds, since the highlighting follows each of its thousands of changes, as with Replace All.
 - **A file over 1 MB** has no preview, and says so.
 - **Text doesn't flow around an image** with `align="left"` or `align="right"`.
 - **GitHub's emoji names, math, and Mermaid** show as they're written.
@@ -127,3 +152,4 @@ Editing, in a Debug build:
 
 - **F2, F3:** `MarkdownLink`, `MarkdownParts`, and `MarkdownFollowing.bands` have the rules, and use little or nothing of AppKit's. The boxes and tables that `MarkdownBuilder` makes have to be drawn another way.
 - **G3:** the core's `MarkdownPreview` has everything to draw, down to each cell's place in its table.
+- **F2, F3, G3:** `DocumentView::formatMarkdown` does all of the Format menu. An app only has to say which command it was.

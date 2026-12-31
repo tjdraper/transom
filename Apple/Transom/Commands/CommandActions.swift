@@ -8,7 +8,7 @@ enum CommandActions {
         all[id.split(separator: ".").first.map(String.init) ?? id]
     }
 
-    private static let all = [app, file, conflict, edit, selection, view, navigate, code, window]
+    private static let all = [app, file, conflict, edit, selection, view, navigate, code, format, window]
         .reduce(into: [:]) { $0.merge($1) { first, _ in first } }
 
     private static let app: [String: Selector] = [
@@ -155,6 +155,10 @@ enum CommandActions {
         "unfoldNested": #selector(EditorCanvas.unfoldNested(_:)),
         "foldAll": #selector(EditorCanvas.foldAll(_:)),
         "unfoldAll": #selector(EditorCanvas.unfoldAll(_:)),
+    ]
+
+    private static let format: [String: Selector] = [
+        "format": #selector(EditorCanvas.formatMarkdown(_:)),
     ]
 
     private static let window: [String: Selector] = [

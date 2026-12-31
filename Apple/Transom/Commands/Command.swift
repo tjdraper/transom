@@ -1,5 +1,7 @@
 #if os(macOS)
 import AppKit
+import CxxStdlib
+import TransomCore
 
 /// One thing the app can do. The menus, the palette, the tree's own menu, and the status bar's are all made
 /// from `Command.all`.
@@ -18,6 +20,32 @@ struct Command {
         case editor, tree, viewer
     }
 
+    /// The languages a command is for, when it isn't for all of them.
+    enum Languages: Equatable {
+        case only(String), allBut(String)
+
+        func contains(_ language: String?) -> Bool {
+            switch self {
+            case let .only(one): one == language
+            case let .allBut(one): one != language
+            }
+        }
+    }
+
+    /// Where the keyboard is, and the language of the text that's there.
+    struct Focus {
+        var place: Place?
+        var language: String?
+
+        static let tree = Focus(place: .tree)
+        static let viewer = Focus(place: .viewer)
+        static let unknown = Focus()
+
+        static func editor(_ language: transom.Language) -> Focus {
+            Focus(place: .editor, language: String(language.id()))
+        }
+    }
+
     var id: String
     var title: String
     let action: Selector
@@ -26,6 +54,7 @@ struct Command {
     /// Which of several choices this is, for commands that share an action.
     var value: String?
     var place: Place?
+    var languages: Languages?
     /// Its shortcuts when nobody has changed them. The first is shown in menus.
     var standardShortcuts: [Shortcut] = []
     var contextMenus: Set<ContextMenu> = []
@@ -44,7 +73,17 @@ struct Command {
 
     /// Whether there's anywhere that both would work.
     func canMeet(_ other: Command) -> Bool {
-        place == nil || other.place == nil || place == other.place
+        guard place == nil || other.place == nil || place == other.place else {
+            return false
+        }
+        return switch (languages, other.languages) {
+        case let (.only(one)?, rule?), let (rule?, .only(one)?): rule.contains(one)
+        default: true
+        }
+    }
+
+    func isFor(_ language: String?) -> Bool {
+        languages?.contains(language) ?? true
     }
 
     func menuItem(withShortcut: Bool = true) -> NSMenuItem {

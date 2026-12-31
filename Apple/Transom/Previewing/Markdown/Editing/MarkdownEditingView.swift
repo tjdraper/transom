@@ -59,7 +59,7 @@ final class MarkdownEditingView: MarkdownTextView {
     }
 
     override func becomeFirstResponder() -> Bool {
-        MainMenu.showShortcuts(in: .editor)
+        MainMenu.showShortcuts(in: focus)
         return super.becomeFirstResponder()
     }
 
@@ -139,14 +139,19 @@ final class MarkdownEditingView: MarkdownTextView {
         return shortcut.typesText
     }
 
+    private var focus: Command.Focus {
+        canvas.map { .editor($0.document.language()) } ?? .unknown
+    }
+
     private func perform(_ shortcut: Shortcut) -> Bool {
         let shortcuts = Settings.shared.shortcuts
-        if let command = shortcuts.command(with: shortcut, in: .editor), command.place == .editor,
+        if let command = shortcuts.command(with: shortcut, in: focus), command.place == .editor,
            !Self.onlyInCode.contains(command.action) {
-            guard canvas?.validateMenuItem(command.menuItem(withShortcut: false)) == true else {
+            let item = command.menuItem(withShortcut: false)
+            guard canvas?.validateMenuItem(item) == true else {
                 return false
             }
-            editing?.run(command.action)
+            editing?.run(command.action, from: item)
             return true
         }
         guard let command = shortcuts.command(with: shortcut, in: .viewer), command.place == .viewer else {
@@ -165,7 +170,7 @@ final class MarkdownEditingView: MarkdownTextView {
     override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
         let theCodes: Set<Selector> = [
             #selector(undo(_:)), #selector(redo(_:)), #selector(copy(_:)), #selector(cut(_:)), #selector(paste(_:)),
-            #selector(selectAll(_:)),
+            #selector(selectAll(_:)), #selector(formatMarkdown(_:)),
         ]
         if let item = item as? NSMenuItem, let action = item.action, theCodes.contains(action) {
             return canvas?.validateMenuItem(item) == true
@@ -198,6 +203,10 @@ final class MarkdownEditingView: MarkdownTextView {
 
     @objc func redo(_: Any?) {
         editing?.run(#selector(EditorCanvas.redo(_:)))
+    }
+
+    @objc func formatMarkdown(_ sender: Any?) {
+        editing?.run(#selector(EditorCanvas.formatMarkdown(_:)), from: sender)
     }
 
     /// As it's written in the file, marks included.

@@ -84,13 +84,13 @@ final class MarkdownEditing {
     }
 
     /// Does one of the code's own commands.
-    func run(_ action: Selector) {
+    func run(_ action: Selector, from sender: Any? = nil) {
         guard canType else {
             NSSound.beep()
             return
         }
         isChanging = true
-        NSApp.sendAction(action, to: canvas, from: nil)
+        NSApp.sendAction(action, to: canvas, from: sender)
         isChanging = false
         follow(isUrgent: false)
         view.scrollRangeToVisible(view.selectedRange())
