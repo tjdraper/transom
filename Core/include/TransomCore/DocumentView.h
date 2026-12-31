@@ -12,6 +12,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -26,6 +27,7 @@ void transomReleaseDocumentView(transom::DocumentView* view);
 
 namespace transom {
 
+class MarkdownBlocks;
 class MatchList;
 class Surroundings;
 struct SurroundingLine;
@@ -179,6 +181,18 @@ public:
     // Only at the main cursor.
     void insertParagraph();
     void insertLineBreak();
+    // The items of a list with a selection, moved into the item before them or out of the one they're in. False when
+    // there's nowhere to move them to.
+    bool indentItems();
+    bool outdentItems();
+    // Takes off the innermost mark in front of a line's text: a task's box, an item's marker, or a quote's `>`. False
+    // when there is none.
+    bool removeBlockMark(ByteOffset textStart);
+    // Types a character in a Markdown file's preview, where a task turns into a box as soon as its brackets are there.
+    // So a space or an `x` after `- [` makes all of it, and going on to type the rest of it changes nothing.
+    void typeInPreview(const std::string& text);
+    // Checks a task's box, or clears it. False when there's no box there.
+    bool toggleTask(ByteOffset box);
 
     // The selected text, or the cursors' lines when nothing is selected.
     [[nodiscard]] bool copiesWholeLines() const;
@@ -305,6 +319,8 @@ private:
     explicit DocumentView(Document* document);
 
     [[nodiscard]] std::string markdownPrefix(ByteOffset place) const;
+    [[nodiscard]] ByteRange primaryRange() const;
+    bool changeMarkdown(const std::function<std::vector<TextChange>(const MarkdownBlocks&)>& change);
     ~DocumentView();
 
     [[nodiscard]] const Rope& rope() const { return document_->text(); }

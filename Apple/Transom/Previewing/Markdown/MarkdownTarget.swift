@@ -10,6 +10,8 @@ nonisolated final class MarkdownTarget: NSObject, Sendable {
         case loadImage(String)
         /// One that shows or hides what's in it, by how many come before it in its part.
         case details(Int)
+        /// A task's box, by where it is in the file, in bytes from where its part starts.
+        case task(Int)
     }
 
     let kind: Kind
@@ -25,7 +27,7 @@ nonisolated final class MarkdownTarget: NSObject, Sendable {
     override var hash: Int {
         switch kind {
         case let .address(address), let .loadImage(address): address.hashValue
-        case let .details(index): index
+        case let .details(index), let .task(index): index
         }
     }
 }

@@ -4,8 +4,35 @@ import AppKit
 nonisolated extension NSAttributedString.Key {
     /// On a mark that's in the text and takes up no room.
     static let markdownHidden = NSAttributedString.Key("transom.markdownHidden")
+    /// On what an item or a quote starts with, its bullet included, up to its text.
+    static let markdownBlockMark = NSAttributedString.Key("transom.markdownBlockMark")
+    /// On a bullet that's only there while the mark it stands for is hidden.
+    static let markdownBullet = NSAttributedString.Key("transom.markdownBullet")
+    /// On the space after a mark, which shows when it does.
+    static let markdownWithMark = NSAttributedString.Key("transom.markdownWithMark")
     /// On the `#` that a heading starts with.
     static let markdownHeadingMark = NSAttributedString.Key("transom.markdownHeadingMark")
+}
+
+nonisolated extension NSAttributedString {
+    /// Whether a character is one of the marks, hidden or not, and not of the text.
+    func isMark(at place: Int) -> Bool {
+        let marks: [Key] = [.markdownHidden, .markdownBlockMark, .markdownHeadingMark]
+        let attributes = attributes(at: place, effectiveRange: nil)
+        return marks.contains { attributes[$0] != nil }
+    }
+}
+
+extension NSTextStorage {
+    /// Puts some text in place of other, looking like what's before it, or like what's after a mark or a new line.
+    func type(_ added: String, over place: NSRange) {
+        let before = place.location - 1
+        let isAfterText = before >= 0 && (string as NSString).character(at: before) != 0x0A && !isMark(at: before)
+        var attributes = attributes(at: isAfterText ? before : place.location, effectiveRange: nil)
+        attributes[.attachment] = nil
+        attributes[.markdownHidden] = nil
+        replaceCharacters(in: place, with: NSAttributedString(string: added, attributes: attributes))
+    }
 }
 
 /// Lays out hidden marks without any width.

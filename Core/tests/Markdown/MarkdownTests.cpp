@@ -299,8 +299,11 @@ void testPlaces() {
     }
 }
 
-Preview editingOf(const std::string& markdown) {
-    return {MarkdownPreview::readForEditing(nullptr, Rope::fromText(markdown)), transomReleaseMarkdownPreview};
+// The cursor starts where nothing changes how the text is read.
+Preview editingOf(const std::string& markdown, std::int64_t cursor = -1) {
+    const std::size_t text = std::min(markdown.find_first_not_of("\r\n"), markdown.size());
+    const ByteOffset place{cursor >= 0 ? cursor : static_cast<std::int64_t>(std::min(text + 1, markdown.size()))};
+    return {MarkdownPreview::readForEditing(nullptr, Rope::fromText(markdown), place), transomReleaseMarkdownPreview};
 }
 
 // Its paragraphs and headings, a line for each, with its marks in brackets.
@@ -366,6 +369,46 @@ void testWhatEditingShows() {
     check(code->runs()[0].source.start == ByteOffset{4}, "where text goes in an empty block of code");
 }
 
+// Written with ¦ for the cursor, whose line always shows.
+void testTheCursorsLineShows() {
+    const std::vector<std::pair<std::string, std::string>> cases = {
+        {"a\n\n¦", "a//"},
+        {"a\n\n¦\n\nb", "a//b/"},
+        {"a¦\n\n\n\nb", "a//b/"},
+        {"- a\n- ¦", "a//"},
+        {"- a\n  - ¦", "a//"},
+        {"- a\n\n¦\n- b", "a//b/"},
+        {"- [ ] ¦", "/"},
+        {"> a\n>\n> ¦", "a//"},
+        {"> ¦", "/"},
+        {"a\\\n¦", "a\n/"},
+        {"```\na\n¦\nb\n```", "a\n\nb/"},
+        {"", "/"},
+    };
+    for (const auto& [text, shown] : cases) {
+        const std::string mark = "¦";
+        const std::size_t cursor = std::min(text.find(mark), text.size());
+        std::string markdown = text;
+        markdown.erase(cursor, mark.size());
+        const Preview preview = editingOf(markdown, static_cast<std::int64_t>(cursor));
+        const std::string found = marked(*preview);
+        std::string name = "with its cursor, " + text;
+        name += " shows as " + found;
+        check(found == shown, name);
+        checkPlaces(markdown, *preview, "with a cursor, " + text);
+    }
+    const Preview items = editingOf("> - a\n> - [x] b\n12. c\n");
+    std::string marks;
+    for (std::int32_t index = 0; index < items->blockCount(); ++index) {
+        const PreviewBlock& block = items->blocks()[index];
+        if (block.markLength > 0) {
+            marks += std::string(items->text() + block.markStart, static_cast<std::size_t>(block.markLength)) + "@" +
+                     std::to_string(block.mark.start.value) + "-" + std::to_string(block.textStart.value) + " ";
+        }
+    }
+    check(marks == ">@0-2 -@2-4 -@8-14 12.@16-20 ", "what items and quotes start with: " + marks);
+}
+
 void testMarksShowByTheCursor() {
     const Preview preview = editingOf("a **b *c*** d");
     const auto shownAt = [&](std::int64_t place) {
@@ -392,7 +435,10 @@ void testEditingLeavesNothingOut() {
             pieces.push_back(example.markdown);
         }
     }
-    const auto checkCovered = [](const std::string& text) {
+    std::mt19937 random(26); // NOLINT(bugprone-random-generator-seed)
+    const auto checkCovered = [&](const std::string& text) {
+        const auto cursor = static_cast<std::int64_t>(random() % (text.size() + 1));
+        checkPlaces(text, *editingOf(text, cursor), "editing with the cursor at " + std::to_string(cursor) + text);
         const Preview preview = editingOf(text);
         checkPlaces(text, *preview, "editing " + text);
         // Tags can put blocks in the middle of a paragraph, and footnotes show below where they are.
@@ -417,7 +463,6 @@ void testEditingLeavesNothingOut() {
     for (const std::string& piece : pieces) {
         checkCovered(piece);
     }
-    std::mt19937 random(26); // NOLINT(bugprone-random-generator-seed)
     constexpr std::array<std::string_view, 7> kStarts = {"", "", "> ", "- ", "   ", "\t", "# "};
     for (int round = 0; round < 3000; ++round) {
         std::string text;
@@ -467,6 +512,7 @@ void testMarkdown() {
     testLineEndings();
     testPlaces();
     testWhatEditingShows();
+    testTheCursorsLineShows();
     testMarksShowByTheCursor();
     testEditingLeavesNothingOut();
     testDeepNesting();

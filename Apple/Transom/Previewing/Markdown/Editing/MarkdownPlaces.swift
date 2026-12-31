@@ -10,7 +10,7 @@ extension MarkdownParts {
             return 0
         }
         let inside = source - sources[index], pieces = parts[index].pieces
-        guard let piece = pieces.first(where: { $0.source.lowerBound <= inside && inside <= $0.source.upperBound })
+        guard let piece = pieces.last(where: { $0.source.lowerBound <= inside && inside <= $0.source.upperBound })
             ?? pieces.last(where: { $0.source.upperBound < inside }) ?? pieces.first else {
             return places[index]
         }

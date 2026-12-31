@@ -75,11 +75,12 @@ extension MarkdownEditingView {
             scrollRangeToVisible(selectedRange())
         } else if isInCode {
             editing?.change { isBackward ? $0.outdentLines() : $0.insertIndent() }
-        } else if shownText.substring(with: line).hasPrefix("\t") {
-            // Only what has a bullet starts with one.
-            editing?.change { isBackward ? $0.outdentLines() : $0.indentLines() }
         } else {
-            NSSound.beep()
+            var isMoved = false
+            editing?.change { isMoved = isBackward ? $0.outdentItems() : $0.indentItems() }
+            if !isMoved {
+                NSSound.beep()
+            }
         }
     }
 
@@ -112,12 +113,20 @@ extension MarkdownEditingView {
         if isHeadingMark(at: place), let marks = parts.piece(beside: place, isBefore: false) {
             // In front of a heading's marks, which would only be text at the end of the paragraph above.
             remove(marks.source) { _ in true }
+        } else if !isHeadingMark(at: place - 1), let start = blockTextStart(around: place) {
+            var isRemoved = false
+            editing.change { isRemoved = $0.removeBlockMark(.init(value: Int64(start))) }
+            if !isRemoved {
+                editing.change { $0.removeBackward() }
+            }
         } else if place == shownText.paragraphRange(for: range).location {
             guard place > 0, cell(at: place) == nil, let before = parts.source(at: place - 1, in: shownText) else {
                 return
             }
             // What's between two paragraphs goes as one, since none of it shows.
-            remove(before ..< max(before, source)) { $0.allSatisfy(\.isWhitespace) }
+            remove(before ..< max(before, source)) { between in
+                between.allSatisfy { $0.isWhitespace || $0 == ">" }
+            }
         } else if let piece = parts.piece(beside: place, isBefore: true),
                   !piece.isVerbatim || isHeadingMark(at: place - 1) {
             remove(piece.source) { _ in true }
@@ -127,7 +136,25 @@ extension MarkdownEditingView {
     }
 
     private func isHeadingMark(at place: Int) -> Bool {
-        place < shownText.length && textStorage?.attribute(.markdownHeadingMark, at: place, effectiveRange: nil) != nil
+        guard let textStorage, place >= 0, place < textStorage.length else {
+            return false
+        }
+        return textStorage.attribute(.markdownHeadingMark, at: place, effectiveRange: nil) != nil
+    }
+
+    /// Where a line's text starts in the file, for a place in what an item or a quote starts with, or right after it.
+    private func blockTextStart(around place: Int) -> Int? {
+        let line = shownText.paragraphRange(for: NSRange(location: place, length: 0))
+        guard let textStorage, line.length > 0, line.location < textStorage.length else {
+            return nil
+        }
+        var marks = NSRange()
+        guard textStorage.attribute(
+            .markdownBlockMark, at: line.location, longestEffectiveRange: &marks, in: line
+        ) != nil, place <= NSMaxRange(marks) else {
+            return nil
+        }
+        return editing?.preview?.parts.source(at: NSMaxRange(marks), in: shownText)
     }
 
     /// Removes some of the file, or only the character before the cursor when that isn't what was meant.

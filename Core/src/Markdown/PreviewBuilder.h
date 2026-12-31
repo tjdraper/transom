@@ -2,6 +2,7 @@
 
 #include "Elements.h"
 #include "TransomCore/MarkdownPreview.h"
+#include "TypingPlace.h"
 
 #include <cstdint>
 #include <string>
@@ -17,7 +18,7 @@ public:
     // With one reference to it, which is the caller's.
     static MarkdownPreview* make(std::vector<markdown::Element> elements, const MarkdownPreview* earlier);
     static MarkdownPreview* makeForEditing(std::vector<markdown::Element> elements, const MarkdownPreview* earlier,
-                                           std::string_view file);
+                                           std::string_view file, const markdown::TypingPlace* place);
 
 private:
     PreviewBuilder(std::vector<markdown::Element> elements, const MarkdownPreview* earlier, MarkdownPreview& preview)
@@ -72,7 +73,9 @@ private:
     void coverGap(ByteRange gap, std::vector<PreviewRun>& runs);
     [[nodiscard]] PreviewRun markRun(ByteRange source, ByteRange span);
     [[nodiscard]] ByteRange spanAround(ByteRange mark);
+    void noteMark(std::int32_t index, const Element& element);
     void addEmptyLines();
+    void takeOut(const markdown::TypingPlace& place);
     [[nodiscard]] std::vector<ByteRange> emptyLines(ByteRange between, bool isAtStart, bool isAtEnd) const;
 
     void takeNames(const Element& element);
@@ -101,6 +104,7 @@ private:
     // The whole file, when it's for editing.
     std::string_view file_;
     bool isForEditing_ = false;
+    const markdown::TypingPlace* place_ = nullptr;
     // What marks in the text being read belong to, and the heading it is.
     std::vector<ByteRange> spans_;
     // Where they start and end, in order. And while going through the text, those it's in, and how many have started.

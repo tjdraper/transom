@@ -4,6 +4,7 @@
 #include "Letters.h"
 #include "PreviewBuilder.h"
 #include "Tree.h"
+#include "TypingPlace.h"
 
 namespace transom {
 
@@ -15,9 +16,19 @@ MarkdownPreview* MarkdownPreview::readAfter(const MarkdownPreview* earlier, cons
     return PreviewBuilder::make(markdown::elementsOf(markdown::readMarkdown(text.string())), earlier);
 }
 
-MarkdownPreview* MarkdownPreview::readForEditing(const MarkdownPreview* earlier, const Rope& text) {
+MarkdownPreview* MarkdownPreview::readForEditing(const MarkdownPreview* earlier, const Rope& text, ByteOffset cursor) {
     const std::string file = text.string();
-    return PreviewBuilder::makeForEditing(markdown::elementsOf(markdown::readMarkdown(file)), earlier, file);
+    const auto place = markdown::TypingPlace::of(file, cursor);
+    const std::string& read = place ? place->text() : file;
+    return PreviewBuilder::makeForEditing(markdown::elementsOf(markdown::readMarkdown(read)), earlier, read,
+                                          place ? &*place : nullptr);
+}
+
+bool MarkdownPreview::isEmptyPlace(const Rope& text, ByteOffset cursor) {
+    const LineIndex line = text.line(cursor);
+    const ByteOffset start = text.lineStart(line);
+    return markdown::TypingPlace::of(text.string({.start = start, .end = text.lineEnd(line)}), {cursor - start})
+        .has_value();
 }
 
 bool MarkdownPreview::showsMark(ByteRange span, ByteOffset anchor, ByteOffset head) {

@@ -1,9 +1,14 @@
 #include "TransomCore/DocumentView.h"
 
+#include "Editing/MarkdownBlocks.h"
+#include "Markdown/TypingPlace.h"
+
 #include <algorithm>
 #include <cstddef>
+#include <functional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 // What a key does in a Markdown file's preview, where that isn't what it does in the code.
 
@@ -12,15 +17,6 @@ namespace transom {
 namespace {
 
 constexpr std::string_view kSpaces = " \t";
-
-bool isMarkedItem(std::string_view text) {
-    if (text.starts_with("- ") || text.starts_with("* ") || text.starts_with("+ ")) {
-        return true;
-    }
-    const std::size_t digits = std::min(text.find_first_not_of("0123456789"), text.size());
-    const std::string_view after = text.substr(digits);
-    return digits > 0 && digits < 10 && (after.starts_with(". ") || after.starts_with(") "));
-}
 
 } // namespace
 
@@ -31,32 +27,105 @@ std::string DocumentView::markdownPrefix(ByteOffset place) const {
     return before.substr(0, std::min(before.find_first_not_of(" \t>"), before.size()));
 }
 
+// Makes changes to the lists and quotes around the main cursor, which stays with its text. False when there are none.
+bool DocumentView::changeMarkdown(const std::function<std::vector<TextChange>(const MarkdownBlocks&)>& change) {
+    document_->endComposing(*this);
+    const std::string text = rope().string();
+    const auto place = markdown::TypingPlace::of(text, primarySelection().head);
+    const MarkdownBlocks blocks(place ? place->text() : text, document_->indentation().usesTabs,
+                                Document::lineBreak(document_->lineEnding()));
+    std::vector<Edit> edits;
+    for (const TextChange& each : change(blocks)) {
+        edits.push_back({.range = place ? place->original(each.range) : each.range, .text = Rope::fromText(each.text)});
+    }
+    if (edits.empty()) {
+        return false;
+    }
+    applyEdits(edits, Document::EditKind::Other);
+    return true;
+}
+
+ByteRange DocumentView::primaryRange() const {
+    const SelectionSpan span = primarySelection();
+    return {.start = std::min(span.anchor, span.head), .end = std::max(span.anchor, span.head)};
+}
+
+bool DocumentView::indentItems() {
+    return changeMarkdown([&](const MarkdownBlocks& blocks) { return blocks.indented(primaryRange()); });
+}
+
+bool DocumentView::outdentItems() {
+    return changeMarkdown([&](const MarkdownBlocks& blocks) { return blocks.outdented(primaryRange()); });
+}
+
+bool DocumentView::removeBlockMark(ByteOffset textStart) {
+    setSelection(textStart, textStart);
+    return changeMarkdown([&](const MarkdownBlocks& blocks) { return blocks.withoutMark(textStart); });
+}
+
+bool DocumentView::toggleTask(ByteOffset box) {
+    const std::string found = rope().string({.start = box, .end = box + 3});
+    if (found != "[ ]" && found != "[x]" && found != "[X]") {
+        return false;
+    }
+    document_->endComposing(*this);
+    const std::vector<Edit> edits{
+        {.range = {.start = box + 1, .end = box + 2}, .text = Rope::fromText(found == "[ ]" ? "x" : " ")}};
+    applyEdits(edits, Document::EditKind::Other);
+    return true;
+}
+
+void DocumentView::typeInPreview(const std::string& text) {
+    const ByteOffset place = primarySelection().head;
+    const LineIndex line = rope().line(place);
+    const std::string before = rope().string({.start = rope().lineStart(line), .end = place});
+    const std::string after = rope().string({.start = place, .end = document_->visibleEnd(line)});
+    const bool isAtEnd = after.find_first_not_of(kSpaces) == std::string::npos;
+    const auto isAfter = [&](std::string_view ending) {
+        return before.ends_with(ending) &&
+               markdown::endsWithMarker(std::string_view(before).substr(0, before.size() - ending.size()));
+    };
+    if (selectionCount() > 1 || !primaryRange().isEmpty()) {
+        typeText(text);
+        return;
+    }
+    const bool isMark = text == " " || text == "x" || text == "X";
+    const bool isClosing = text == "]" && (isAfter("[ ") || isAfter("[x") || isAfter("[X"));
+    if ((isMark && isAfter("[") && after.starts_with(']')) || isClosing) {
+        const std::string box = isClosing ? "] " : text + "] ";
+        const std::size_t bracket = after.starts_with(']') ? 1 : 0;
+        const std::size_t replaced = bracket + (after.substr(bracket).starts_with(' ') ? 1 : 0);
+        replace({.start = place, .end = place + static_cast<std::int64_t>(replaced)}, box);
+        return;
+    }
+    if (isAtEnd && (isAfter("[ ] ") || isAfter("[x] ") || isAfter("[X] ")) && (text == "]" || text == " ")) {
+        return;
+    }
+    const bool isRightAfterBox = isAtEnd && (isAfter("[ ]") || isAfter("[x]") || isAfter("[X]"));
+    if (isRightAfterBox && text != " ") {
+        insertText(" " + text);
+        return;
+    }
+    typeText(text);
+}
+
 void DocumentView::insertParagraph() {
     document_->endComposing(*this);
-    const ByteRange range = primarySelection().anchor <= primarySelection().head
-                                ? ByteRange{.start = primarySelection().anchor, .end = primarySelection().head}
-                                : ByteRange{.start = primarySelection().head, .end = primarySelection().anchor};
-    const LineIndex line = rope().line(range.start);
-    const std::string ending(Document::lineBreak(document_->lineEnding()));
-    const std::string prefix = markdownPrefix(range.start);
-    const std::string before = rope().string({.start = rope().lineStart(line), .end = range.start});
-    const std::string_view text = std::string_view(before).substr(prefix.size());
-    if (isMarkedItem(text)) {
-        const std::string_view content = text.substr(text.find(' ') + 1);
-        if (content.find_first_not_of(kSpaces) != std::string_view::npos) {
-            insertNewline();
-            return;
-        }
-        // An empty item ends the list.
-        replace({.start = rope().lineStart(line), .end = range.end}, prefix + ending + prefix);
-        const ByteOffset end = range.start - static_cast<std::int64_t>(before.size()) +
-                               static_cast<std::int64_t>(2 * prefix.size() + ending.size());
+    keepOnlyPrimary();
+    const ByteRange range = primaryRange();
+    if (changeMarkdown([&](const MarkdownBlocks& blocks) { return blocks.nextLine(range); })) {
+        const ByteOffset end = primaryRange().end;
         setSelection(end, end);
         return;
     }
+    const std::string ending(Document::lineBreak(document_->lineEnding()));
+    const std::string prefix = markdownPrefix(range.start);
+    const ByteOffset start = rope().lineStart(rope().line(range.start));
+    const bool isAtStart = range.start == start + static_cast<std::int64_t>(prefix.size());
     // Without a space at the end of the line in between.
     const std::string between = prefix.substr(0, prefix.find_last_not_of(kSpaces) + 1);
-    insertText(text.empty() ? ending + prefix : ending + between + ending + prefix);
+    const bool isEmptyLine = isAtStart && document_->visibleEnd(rope().line(range.start)) == range.start;
+    insertText(isEmptyLine ? ending + prefix : ending + between + ending + prefix);
 }
 
 void DocumentView::insertLineBreak() {

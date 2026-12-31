@@ -15,6 +15,9 @@ nonisolated final class MarkdownBuilder {
         var listDepth = 0
         /// What goes in front of the next paragraph, which is where an item starts.
         var marker: NSAttributedString?
+        /// The item that's of, and the quote whose first line comes next, when they're to be edited.
+        var item: transom.PreviewBlock?
+        var quote: transom.PreviewBlock?
         var isQuiet = false
     }
 
@@ -118,6 +121,13 @@ nonisolated final class MarkdownBuilder {
         // Footnotes have no list around them.
         let indent = context.listDepth == 0 ? indentStep : 0
         context.marker = marks.marker(for: block(index), depth: context.listDepth)
+        context.item = look.isEditing ? block(index) : nil
+        if look.isEditing, block(index).task != .None {
+            let box = NSMutableAttributedString(attributedString: context.marker ?? NSAttributedString())
+            let target = MarkdownTarget(.task(draft.inPart(block(index).taskSource.start)))
+            box.addAttribute(.link, value: target, range: NSRange(location: 0, length: box.length))
+            context.marker = box
+        }
         context.indent += indent
         addInside(index, &context)
         context.indent -= indent
@@ -133,8 +143,10 @@ nonisolated final class MarkdownBuilder {
                 addLine(marks.title(of: alert), in: &inside, spacing: spacing / 2)
             } else {
                 inside.isQuiet = true
+                inside.quote = look.isEditing && block(index).markLength > 0 ? inside.quote ?? block(index) : nil
             }
             addInside(index, &inside)
+            inside.quote = nil
         }
     }
 
@@ -279,8 +291,14 @@ nonisolated extension MarkdownBuilder {
         default: .natural
         }
         let from = draft.length
-        addMarker(&inside)
+        addMarker(&inside, before: block)
+        if let quote = inside.quote {
+            draft.addMark(of: quote, before: block, size: size)
+        }
+        draft.noteBlockMarks(from: from)
         context.marker = nil
+        context.quote = nil
+        let textStart = draft.length
         draft.addRuns(
             of: block, size: size, base: [.foregroundColor: context.isQuiet ? look.secondary : look.text],
             isBold: isHeading
@@ -288,17 +306,9 @@ nonisolated extension MarkdownBuilder {
         draft.addNewline([.font: look.prose(size: size, isBold: isHeading, isItalic: false)])
         draft.style(style, from: from)
         if isHeading {
-            noteMarks(from: from)
+            draft.noteHeadingMark(at: textStart)
         }
         draft.addLeaf(index, block, from: from)
-    }
-
-    /// Tells a heading's `#` from the other marks, since Backspace takes all of it.
-    private func noteMarks(from: Int) {
-        if let mark = draft.pieces.last(where: { $0.place.location == from }), mark.span != nil,
-           draft.text.attributedSubstring(from: mark.place).string.hasPrefix("#") {
-            draft.text.addAttribute(.markdownHeadingMark, value: true, range: mark.place)
-        }
     }
 
     private func paragraphStyle(in context: Context, spacing: CGFloat, size: CGFloat) -> NSMutableParagraphStyle {
@@ -319,15 +329,15 @@ nonisolated extension MarkdownBuilder {
         return style
     }
 
-    private func addMarker(_ context: inout Context) {
+    /// `block` is the text that comes after it, when that can be edited.
+    private func addMarker(_ context: inout Context, before block: transom.PreviewBlock? = nil) {
         guard let marker = context.marker else {
             return
         }
-        let tab = NSAttributedString(string: "\t", attributes: [.font: plainFont])
-        draft.text.append(tab)
-        draft.text.append(marker)
-        draft.text.append(tab)
+        draft.addMarker(marker, of: context.item, before: block)
         context.marker = nil
+        context.item = nil
+        context.quote = nil
     }
 
     private var plainFont: NSFont {

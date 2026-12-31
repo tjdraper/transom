@@ -337,4 +337,58 @@ void PreviewBuilder::addEmptyLines() {
     }
 }
 
+// Takes note of what an item or a quote starts with.
+void PreviewBuilder::noteMark(std::int32_t index, const Element& element) {
+    PreviewBlock& added = block(index);
+    const std::size_t start = transom::index(element.source.start);
+    if (element.origin != Origin::Markdown || start >= file_.size()) {
+        return;
+    }
+    std::size_t end = start + 1;
+    std::string_view between = kSpaces;
+    if (added.kind == PreviewBlockKind::Item) {
+        end = std::min(file_.find_first_not_of("0123456789", start), file_.size() - 1) + 1;
+    } else if (added.kind == PreviewBlockKind::Quote && file_[start] == '>') {
+        between = " \t>";
+    } else {
+        return;
+    }
+    const std::size_t line = lineEnd(file_, start);
+    std::size_t text = std::min(file_.find_first_not_of(between, end), line);
+    if (added.task != PreviewTask::None) {
+        text = std::min(file_.find_first_not_of(kSpaces, transom::index(element.taskSource.end)), line);
+    }
+    added.mark = {.start = offsetOf(start), .end = offsetOf(end)};
+    added.markStart = static_cast<std::int64_t>(preview_.text_.size());
+    added.markLength = added.mark.length();
+    added.textStart = offsetOf(text);
+    preview_.text_ += textOf(file_, added.mark);
+}
+
+// Has everything be as if nothing stood in for what's typed next.
+void PreviewBuilder::takeOut(const markdown::TypingPlace& place) {
+    for (PreviewBlock& block : preview_.blocks_) {
+        block.source = place.original(block.source);
+        block.taskSource = place.original(block.taskSource);
+        block.mark = place.original(block.mark);
+        block.textStart = place.original(block.textStart);
+    }
+    for (PreviewRun& run : preview_.runs_) {
+        const std::string_view text =
+            std::string_view(preview_.text_)
+                .substr(static_cast<std::size_t>(run.textStart), static_cast<std::size_t>(run.textLength));
+        const std::size_t found = text.find(markdown::TypingPlace::kStandIn);
+        const ByteRange source = place.original(run.source);
+        if (found != std::string_view::npos && source.length() < run.source.length()) {
+            std::string without(text);
+            without.erase(found, markdown::TypingPlace::kStandIn.size());
+            run.textStart = static_cast<std::int64_t>(preview_.text_.size());
+            run.textLength = static_cast<std::int64_t>(without.size());
+            preview_.text_ += without;
+        }
+        run.source = source;
+        run.span = place.original(run.span);
+    }
+}
+
 } // namespace transom

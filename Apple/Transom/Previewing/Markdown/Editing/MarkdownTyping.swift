@@ -29,7 +29,7 @@ extension MarkdownEditingView {
             if let replaced {
                 textView.replaceTyped(replaced, text)
             } else if text.size() == 1, !isComposed {
-                textView.typeText(text)
+                textView.typeInPreview(text)
             } else {
                 textView.insertText(text)
             }

@@ -33,6 +33,8 @@ nonisolated enum MarkdownReading {
         /// What's on screen, unless all of it has to be made again, as in another look.
         let shown: Shown?
         let isAllNew: Bool
+        /// Where the cursor is in the file, for editing.
+        var cursor = 0
     }
 
     @concurrent
@@ -42,7 +44,9 @@ nonisolated enum MarkdownReading {
 
     static func readNow(_ request: Request) -> Update {
         let preview: transom.MarkdownPreview = if request.look.isEditing {
-            transom.MarkdownPreview.readForEditing(request.shown?.preview, request.text.rope)
+            transom.MarkdownPreview.readForEditing(
+                request.shown?.preview, request.text.rope, .init(value: Int64(request.cursor))
+            )
         } else if let earlier = request.shown?.preview {
             transom.MarkdownPreview.readAfter(earlier, request.text.rope)
         } else {

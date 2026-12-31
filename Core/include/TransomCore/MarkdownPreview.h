@@ -74,6 +74,13 @@ struct PreviewBlock {
     std::int32_t columns = 0;
     std::int32_t row = 0;
     std::int32_t column = 0;
+    // For editing, the `-` or `1.` of an item, and the `>` that a quote's first line starts with, in the bytes of
+    // `text` too. Empty for one that isn't written that way, as in HTML.
+    ByteRange mark;
+    std::int64_t markStart = 0;
+    std::int64_t markLength = 0;
+    // Where the text after it and after a task's box starts.
+    ByteOffset textStart;
     bool isHeader = false;
     // Whether a `<details>` starts open.
     bool isOpen = false;
@@ -161,8 +168,12 @@ public:
     static MarkdownPreview* readAfter(const MarkdownPreview* earlier, const Rope& text) TRANSOM_RETURNS_RETAINED;
     // For editing in the preview, where the cursor has to have a place for all that can be typed. The runs of a
     // paragraph or a heading leave out nothing of its text, marks and spaces included, and empty lines that aren't
-    // only between two blocks are paragraphs. HTML that's a block of its own is as in any other preview.
-    static MarkdownPreview* readForEditing(const MarkdownPreview* earlier, const Rope& text) TRANSOM_RETURNS_RETAINED;
+    // only between two blocks are paragraphs. So is one with the cursor, which is read as if something was typed there.
+    // HTML that's a block of its own is as in any other preview.
+    static MarkdownPreview* readForEditing(const MarkdownPreview* earlier, const Rope& text,
+                                           ByteOffset cursor) TRANSOM_RETURNS_RETAINED;
+    // Whether the text is read another way because the cursor is there.
+    [[nodiscard]] static bool isEmptyPlace(const Rope& text, ByteOffset cursor);
     // Whether a mark shows with a selection's ends at these places.
     [[nodiscard]] static bool showsMark(ByteRange span, ByteOffset anchor, ByteOffset head);
 

@@ -87,6 +87,9 @@ struct MarkdownEditingTests {
                 sources.insert(source)
                 place = shown
             }
+            #expect(sources.contains(Self.sample.utf8.distance(
+                from: Self.sample.startIndex, to: Self.sample.range(of: "- one")?.lowerBound ?? Self.sample.startIndex
+            )))
             #expect(sources.count > Self.sample.utf16.count * 3 / 4)
         }
     }
@@ -134,6 +137,30 @@ struct MarkdownEditingTests {
         pane.textView.textStorage?.setAttributedString(screen(markdown).text)
         pane.textView.settle()
         return pane
+    }
+
+    @Test func textIsWhereItIsWithItsBulletsMark() throws {
+        for (markdown, mark) in [("- one", "-"), ("12) one", "12)"), ("* a\n  1. one", "1.")] {
+            // Arrange
+            let pane = pane(markdown), storage = try #require(pane.textView.textStorage)
+            let text = pane.textView.string as NSString
+            let before = pane.frame(of: text.range(of: "one"))
+
+            // Act
+            let all = NSRange(location: 0, length: text.length)
+            storage.removeAttribute(.markdownHidden, range: all)
+            storage.enumerateAttribute(.markdownBullet, in: all) { isBullet, range, _ in
+                if isBullet != nil {
+                    storage.addAttribute(.markdownHidden, value: true, range: range)
+                }
+            }
+
+            // Assert
+            let shown = pane.frame(of: text.range(of: mark, options: .backwards))
+            let after = pane.frame(of: text.range(of: "one"))
+            #expect(abs(after.minX - before.minX) < 0.5 && after.minY == before.minY, "\(mark)")
+            #expect(shown.width > 2 && shown.maxX < after.minX, "\(mark)")
+        }
     }
 
     @Test func hiddenMarksTakeNoRoom() {

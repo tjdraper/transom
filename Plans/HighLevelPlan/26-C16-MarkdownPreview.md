@@ -54,7 +54,8 @@ References like §3 point to [00-Info.md](00-Info.md).
 - [ ] Editing in the preview, in this order:
   - [x] A trial of what was least certain: hidden marks, tables, accents, and typing in a long file
   - [x] Trying the trial: it's good, and fast. A heading's marks shouldn't be outside of the text's edge
-  - [ ] Paragraphs, headings, lists, and quotes: Backspace at the start of an item or a quote, Tab in every list, and task boxes that can be clicked
+  - [x] Paragraphs, headings, lists, and quotes: Backspace at the start of an item or a quote, Tab in every list, and task boxes that can be clicked
+  - [x] Trying those: all good, once a new task's text went after its box and not in its brackets
   - [ ] The Format menu, with its commands in the code too
   - [ ] Tables, blocks of code, and images: a new row from the last cell, the lines around a block of code, and an image's code below it
   - [ ] HTML as its code, footnotes where they're written, what doesn't show at all, several cursors, and Find and Replace in the file's text
@@ -104,7 +105,12 @@ Editing, in a Debug build:
 - **A heading's `#` is in its line,** at the edge of the text, and the heading moves over while it shows. Out in the margin, it looked out of bounds.
 - **What's typed shows right away,** looking like the text around it, and the file is read again after.
 - **Return starts a paragraph,** or the next item, and ⇧Return a line in the same one. That's written as `\`, since a project can have spaces at the end of a line removed. In a table's cell it's `<br>`.
-- **One empty line between two blocks doesn't show,** and any more do.
+- **One empty line between two blocks doesn't show,** and any more do. The cursor's own always does, also in a list or a quote: the file is read as if something was typed there.
+- **An item's `-` or `1.` takes the place of its bullet or number,** and a quote's `>` is in its first line. A task's box stays a box, and a click checks it. Typing `- [` and a space makes one, with the cursor after it, and typing the rest of `] ` changes nothing.
+- **The file's cursor is always where it's seen.** When it's in something that has gone from the screen, it moves.
+- **Tab puts an item in the one before it,** as far in as that one's text or its other items are, with all that's inside it. ⇧Tab takes it out. The items that move get the numbers and the kind of bullet of the list they join, and no other line changes.
+- **Backspace where a line's text starts** takes off one thing at a time: a task's box, a level of the list, the bullet, or a level of the quote. Where the text would join the paragraph above, an empty line goes between.
+- **Return in an empty item** goes out a level, and at the end, out of the list. In an empty line of a quote, it goes out of the quote. In a list with empty lines between its items, the next item has one too.
 - **Copying gives the Markdown,** and a link opens with ⌘-click.
 - **A whole block of HTML will be edited as its code,** with any Markdown inside it.
 - **⌘B will be Bold in Markdown files,** and Go to Definition (D3) in others.

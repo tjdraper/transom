@@ -110,6 +110,9 @@ final class MarkdownFilePreview: FilePreview {
             isReading = false
             if editing != nil, !isStillWanted(text) {
                 needsNewLook = needsNewLook || request.isAllNew
+                if !isUpToDate {
+                    readText = nil
+                }
                 self.update()
                 return
             }
@@ -126,18 +129,40 @@ final class MarkdownFilePreview: FilePreview {
 
     private func request(for text: transom.Rope) -> MarkdownReading.Request {
         defer { needsNewLook = false }
+        readEmptyPlace = emptyPlace
         return MarkdownReading.Request(
-            text: DocumentText(text), look: look, toggled: parts.toggled, shown: shown, isAllNew: needsNewLook
+            text: DocumentText(text), look: look, toggled: parts.toggled, shown: shown, isAllNew: needsNewLook,
+            cursor: editing?.cursor ?? 0
         )
     }
 
     /// Whether a reading that has just ended is of the text there is now, and of nothing that's on screen already.
     private func isStillWanted(_ text: transom.Rope) -> Bool {
         let isShown = shownText.map { $0.isSameTree(text) } == true && isUpToDate
-        return !isShown && file.document.currentText().isSameTree(text)
+        return !isShown && file.document.currentText().isSameTree(text) && readEmptyPlace == emptyPlace
     }
 
     private var isUpToDate = false
+    // The empty line that was read as if it had text, since the cursor was there.
+    private var shownEmptyPlace: Int?
+    private var readEmptyPlace: Int?
+
+    private var emptyPlace: Int? {
+        guard let cursor = editing?.cursor,
+              transom.MarkdownPreview.isEmptyPlace(file.document.currentText(), .init(value: Int64(cursor))) else {
+            return nil
+        }
+        return cursor
+    }
+
+    /// An empty line shows only while the cursor is there.
+    func cursorMoved() {
+        if isCurrent, emptyPlace != shownEmptyPlace {
+            isUpToDate = false
+            readText = nil
+            update()
+        }
+    }
 
     var isCurrent: Bool {
         shownText.map { $0.isSameTree(file.document.currentText()) } == true
@@ -162,15 +187,7 @@ final class MarkdownFilePreview: FilePreview {
         // Whatever the next reading finds there, it isn't what's on screen.
         shown?.fingerprints[part] = 0
         isUpToDate = false
-        let before = max(place.location - 1, 0)
-        let isAfterText = place.location > 0 && !CharacterSet.newlines.contains(
-            Unicode.Scalar((storage.string as NSString).character(at: before)) ?? " "
-        ) && storage.attribute(.markdownHidden, at: before, effectiveRange: nil) == nil
-        var attributes = storage.attributes(at: isAfterText ? before : place.location, effectiveRange: nil)
-        attributes[.attachment] = nil
-        attributes[.markdownHidden] = nil
-        attributes[.markdownHeadingMark] = nil
-        storage.replaceCharacters(in: place, with: NSAttributedString(string: added, attributes: attributes))
+        storage.type(added, over: place)
         return true
     }
 
@@ -236,6 +253,7 @@ final class MarkdownFilePreview: FilePreview {
     private func show(_ update: MarkdownReading.Update, of text: transom.Rope) {
         shown = update.shown
         shownText = text
+        shownEmptyPlace = readEmptyPlace
         isUpToDate = true
         let change = { self.replace(update.replaced, with: update.parts, sources: update.sources) }
         if let editing {
@@ -305,9 +323,17 @@ extension MarkdownFilePreview {
         switch target.kind {
         case let .loadImage(address): images.load(address)
         case let .details(index): toggle(index, at: place)
+        case let .task(box): check(box, at: place)
         case .address where editing != nil && !NSEvent.modifierFlags.contains(.command):
             markdown.textView.setSelectedRange(NSRange(location: place, length: 0))
         case let .address(address): open(address)
+        }
+    }
+
+    private func check(_ box: Int, at place: Int) {
+        editing?.settle()
+        if let index = parts.part(at: place) {
+            editing?.change { _ = $0.toggleTask(.init(value: Int64(box + parts.sources[index]))) }
         }
     }
 

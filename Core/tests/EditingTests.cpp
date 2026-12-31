@@ -286,11 +286,97 @@ void testMarkdownPreviewKeys() {
         {"9. one\n10. ¦", "9. one\n\n¦", "9. one\n10. \\\n¦"},
         {"- one\n\n  two¦", "- one\n\n  two\n\n  ¦", "- one\n\n  two\\\n  ¦"},
         {"o«ne»", "o\n\n¦", "o\\\n¦"},
+        {"¦one", "\n\n¦one", "\n\n¦one"},
+        {"- ¦one", "- \n- ¦one", "- \\\n¦one"},
+        {"- o«n»e", "- o\n- ¦e", "- o\\\n¦e"},
+        {"-   [x] one¦", "-   [x] one\n-   [ ] ¦", "-   [x] one\\\n¦"},
+        {"- [ ] one\n- [ ] ¦", "- [ ] one\n\n¦", "- [ ] one\n- [ ] \\\n¦"},
+        {"- one\n  - ¦", "- one\n- ¦", "- one\n  - \\\n  ¦"},
+        {"- one\n\n- two¦", "- one\n\n- two\n\n- ¦", "- one\n\n- two\\\n¦"},
+        {"> - one¦", "> - one\n> - ¦", "> - one\\\n> ¦"},
+        {"> one\n>\n> ¦", "> one\n\n¦", "> one\n\n¦"},
+        {"- - one¦", "- - one\n  - ¦", "- - one\\\n¦"},
     };
     for (const Case& each : cases) {
         expect("markdown", each.before, [](const Editor& editor) { editor.view->insertParagraph(); }, each.paragraph);
         expect("markdown", each.before, [](const Editor& editor) { editor.view->insertLineBreak(); }, each.line);
     }
+}
+
+void testMarkdownItems() {
+    struct Case {
+        std::string before;
+        std::string in;
+        std::string out;
+    };
+    // The same as before when there's nowhere to go.
+    const std::vector<Case> cases = {
+        {"- a\n- b¦", "- a\n  - b¦", "- a\n- b¦"},
+        {"- a¦\n- b", "- a¦\n- b", "- a¦\n- b"},
+        {"1. a\n2. ¦b\n3. c", "1. a\n   1. ¦b\n3. c", "1. a\n2. ¦b\n3. c"},
+        {"- a\n  - b\n- c¦", "- a\n  - b\n  - c¦", "- a\n  - b\n- c¦"},
+        {"- a\n    - b\n- c¦", "- a\n    - b\n    - c¦", "- a\n    - b\n- c¦"},
+        {"* a\n  - b¦\n    - c\n\n    d\n* e", "* a\n  - b¦\n    - c\n\n    d\n* e", "* a\n* b¦\n  - c\n\n  d\n* e"},
+        {"9. a\n   - b\n   1. c¦\n      d", "9. a\n   - b\n   1. c¦\n      d", "9. a\n   - b\n10. c¦\n    d"},
+        {"- a\n- «b\n- c»\n- d", "- a\n  - «b\n  - c»\n- d", "- a\n- «b\n- c»\n- d"},
+        {"> - a\n> - b¦", "> - a\n>   - b¦", "> - a\n> - b¦"},
+        {"> - a\n>   - b¦", "> - a\n>   - b¦", "> - a\n> - b¦"},
+        {"- a\n\t- b¦", "- a\n\t- b¦", "- a\n- b¦"},
+        {"text¦", "text¦", "text¦"},
+        {"- a\n- b\n  ```\n  code\n  ```¦", "- a\n  - b\n    ```\n    code\n    ```¦",
+         "- a\n- b\n  ```\n  code\n  ```¦"},
+    };
+    for (const Case& each : cases) {
+        expect("markdown", each.before, [](const Editor& editor) { editor.view->indentItems(); }, each.in);
+        expect("markdown", each.before, [](const Editor& editor) { editor.view->outdentItems(); }, each.out);
+    }
+}
+
+void testTypingTasks() {
+    const std::vector<std::array<std::string, 3>> cases = {
+        {"¦", "- [ ", "- [ ] ¦"},           {"¦", "- [ a", "- [ ] a¦"},
+        {"¦", "- [ ] a", "- [ ] a¦"},       {"¦", "- [x] a", "- [x] a¦"},
+        {"¦", "2. [ ] a b", "2. [ ] a b¦"}, {"> ¦", "- [ ] a", "> - [ ] a¦"},
+        {"- [¦] ", " a", "- [ ] a¦"},       {"- [¦] text", " a", "- [ ] a¦text"},
+        {"- [ ]¦", "a", "- [ ] a¦"},        {"- ¦", "[a] b", "- [a] b¦"},
+        {"¦", "[ ] a", "[ ] a¦"},           {"- text ¦", "[ ] a", "- text [ ] a¦"},
+        {"- [ ] a¦", "] ", "- [ ] a] ¦"},
+    };
+    for (const auto& [before, typed, after] : cases) {
+        const auto type = [&](const Editor& editor) {
+            for (const char character : typed) {
+                editor.view->typeInPreview(std::string(1, character));
+                editor.parse();
+            }
+        };
+        expect("markdown", before, type, after);
+    }
+}
+
+void testTakingMarksOff() {
+    const std::vector<std::pair<std::string, std::string>> cases = {
+        {"- ¦a", "¦a"},
+        {"- one\n- ¦two\n- three", "- one\n\n¦two\n- three"},
+        {"1. one\n2. ¦two\n3. three", "1. one\n\n¦two\n\n3. three"},
+        {"- one\n  - ¦two", "- one\n- ¦two"},
+        {"- [x] ¦a", "- ¦a"},
+        {"- ¦a\n\n  b", "¦a\n\nb"},
+        {"text\n> ¦a\n> b\n>\n> c", "text\n\n¦a\nb\n>\n> c"},
+        {"> > ¦a", "> ¦a"},
+        {"> - ¦a", "> ¦a"},
+        {"> one\n> - ¦a", "> one\n>\n> ¦a"},
+        {"- one\n- ¦", "- one\n\n¦"},
+        {"te¦xt", "te¦xt"},
+        {"- a\n\n  ¦b", "- a\n\n  ¦b"},
+    };
+    for (const auto& [before, after] : cases) {
+        expect(
+            "markdown", before,
+            [](const Editor& editor) { editor.view->removeBlockMark(editor.view->primarySelection().head); }, after);
+    }
+    expect("markdown", "- [ ] a¦", [](const Editor& editor) { editor.view->toggleTask({2}); }, "- [x] a¦");
+    expect("markdown", "- [X] a¦", [](const Editor& editor) { editor.view->toggleTask({2}); }, "- [ ] a¦");
+    expect("markdown", "- (x) a¦", [](const Editor& editor) { editor.view->toggleTask({2}); }, "- (x) a¦");
 }
 
 void testRemovingBackward() {
@@ -592,6 +678,11 @@ void testCommandsAtRandom() {
         [](DocumentView& view) { view.typeText(">"); },
         [](DocumentView& view) { view.typeText("/"); },
         [](DocumentView& view) { view.insertNewline(); },
+        [](DocumentView& view) { view.insertParagraph(); },
+        [](DocumentView& view) { view.insertLineBreak(); },
+        [](DocumentView& view) { view.indentItems(); },
+        [](DocumentView& view) { view.outdentItems(); },
+        [](DocumentView& view) { view.removeBlockMark(view.primarySelection().head); },
         [](DocumentView& view) { view.splitLine(); },
         [](DocumentView& view) { view.startNewLine(true); },
         [](DocumentView& view) { view.removeBackward(); },
@@ -678,6 +769,9 @@ void testEditing() {
     testSurrounding();
     testNewlines();
     testMarkdownPreviewKeys();
+    testMarkdownItems();
+    testTypingTasks();
+    testTakingMarksOff();
     testRemovingBackward();
     testLines();
     testIndenting();

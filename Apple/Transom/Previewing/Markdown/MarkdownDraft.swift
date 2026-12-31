@@ -5,12 +5,12 @@ import TransomCore
 /// The text of a part while it's being put together, with where everything in it is from.
 nonisolated final class MarkdownDraft {
     let text = NSMutableAttributedString()
-    private(set) var pieces: [MarkdownPart.Piece] = []
+    var pieces: [MarkdownPart.Piece] = []
     private(set) var leaves: [MarkdownPart.Leaf] = []
     /// Where the part starts in the file.
     private let start: Int
     private let firstBlock: Int32
-    private let runs: MarkdownRuns
+    let runs: MarkdownRuns
 
     init(of part: transom.PreviewPart, runs: MarkdownRuns) {
         start = Int(part.source.start.value)
@@ -22,7 +22,7 @@ nonisolated final class MarkdownDraft {
         text.length
     }
 
-    private func source(_ range: transom.ByteRange) -> Range<Int> {
+    func source(_ range: transom.ByteRange) -> Range<Int> {
         let from = Int(range.start.value) - start
         return from ..< max(Int(range.end.value) - start, from)
     }
@@ -67,6 +67,11 @@ nonisolated final class MarkdownDraft {
 
     func style(_ style: NSParagraphStyle, from: Int) {
         text.addAttribute(.paragraphStyle, value: style, range: NSRange(location: from, length: length - from))
+    }
+
+    /// Where a place in the file is from the start of its part.
+    func inPart(_ place: transom.ByteOffset) -> Int {
+        Int(place.value) - start
     }
 
     /// Gives the cursor a place on something without text.

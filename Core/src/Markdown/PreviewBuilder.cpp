@@ -106,11 +106,12 @@ MarkdownPreview* PreviewBuilder::make(std::vector<Element> elements, const Markd
 }
 
 MarkdownPreview* PreviewBuilder::makeForEditing(std::vector<Element> elements, const MarkdownPreview* earlier,
-                                                std::string_view file) {
+                                                std::string_view file, const markdown::TypingPlace* place) {
     auto* const preview = new MarkdownPreview();
     PreviewBuilder builder(std::move(elements), earlier, *preview);
     builder.file_ = file;
     builder.isForEditing_ = true;
+    builder.place_ = place;
     builder.build();
     return preview;
 }
@@ -123,6 +124,9 @@ void PreviewBuilder::build() {
     }
     if (isForEditing_) {
         addEmptyLines();
+    }
+    if (place_ != nullptr) {
+        takeOut(*place_);
     }
     addParts();
 }
@@ -271,6 +275,9 @@ void PreviewBuilder::addBlock(PreviewBlockKind kind, const Element& element, con
     added.task = taskOf(element.task);
     added.taskSource = element.taskSource;
     added.number = kind == PreviewBlockKind::Footnote ? element.level : 0;
+    if (isForEditing_) {
+        noteMark(index, element);
+    }
     const std::size_t before = preview_.blocks_.size();
     Context inside = context;
     inside.hasSpacing = false;
@@ -835,6 +842,13 @@ std::uint64_t PreviewBuilder::fingerprint(const PreviewBlock& first, std::int32_
         addSource(block.source);
         if (block.task != PreviewTask::None) {
             addSource(block.taskSource);
+        }
+        if (block.markLength > 0) {
+            addSource(block.mark);
+            addSource({.start = block.textStart, .end = block.textStart});
+            print.add(
+                std::string_view(preview_.text_)
+                    .substr(static_cast<std::size_t>(block.markStart), static_cast<std::size_t>(block.markLength)));
         }
         const bool isLeaf = block.runCount > 0;
         for (std::int32_t number = block.firstRun; isLeaf && number < block.firstRun + block.runCount; ++number) {

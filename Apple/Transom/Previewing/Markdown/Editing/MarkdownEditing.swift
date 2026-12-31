@@ -37,6 +37,10 @@ final class MarkdownEditing {
         }
     }
 
+    var cursor: Int {
+        Int(canvas.textView.primarySelection().head.value)
+    }
+
     private var text: NSString {
         view.string as NSString
     }
@@ -127,6 +131,7 @@ final class MarkdownEditing {
         guard !isChanging, let preview, preview.isCurrent else {
             return
         }
+        moveOntoScreen()
         let selection = canvas.textView.primarySelection()
         let anchor = Int(selection.anchor.value), head = Int(selection.head.value)
         let places = [anchor, head].map { preview.parts.place(ofSource: $0, in: text) }.sorted()
@@ -137,6 +142,19 @@ final class MarkdownEditing {
         }
         if withMarks {
             showMarks(anchor, head)
+        }
+    }
+
+    /// Moves the file's cursor to where it's seen, when it's in something that isn't on screen, such as the brackets of
+    /// a task that has just become a box. What's typed next would go there too.
+    private func moveOntoScreen() {
+        guard let parts = preview?.parts, !canvas.textView.hasMarkedText(),
+              canvas.textView.primarySelection().anchor == canvas.textView.primarySelection().head else {
+            return
+        }
+        let shown = parts.place(ofSource: cursor, in: text)
+        if let source = parts.source(at: shown, in: text), source != cursor {
+            select(source ..< source)
         }
     }
 
@@ -166,6 +184,7 @@ final class MarkdownEditing {
             showSelection(withMarks: false)
         }
         showMarks(start, max(start, end))
+        preview.cursorMoved()
     }
 
     private func select(_ range: Range<Int>) {
@@ -232,6 +251,22 @@ final class MarkdownEditing {
             storage.removeAttribute(.markdownHidden, range: place)
         } else {
             storage.addAttribute(.markdownHidden, value: true, range: place)
+        }
+        // What goes with it: the bullet it takes the place of, and the space after it.
+        for (key, isWithMark, beside) in [
+            (NSAttributedString.Key.markdownBullet, false, place.location - 1),
+            (.markdownWithMark, true, NSMaxRange(place)),
+        ] where beside >= 0 && beside < storage.length {
+            var range = NSRange()
+            guard storage.attribute(key, at: beside, longestEffectiveRange: &range,
+                                    in: NSRange(location: 0, length: storage.length)) != nil else {
+                continue
+            }
+            if isShown == isWithMark {
+                storage.removeAttribute(.markdownHidden, range: range)
+            } else {
+                storage.addAttribute(.markdownHidden, value: true, range: range)
+            }
         }
     }
 

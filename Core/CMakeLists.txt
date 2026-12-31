@@ -34,6 +34,7 @@ add_library(TransomCore STATIC
     src/DocumentViewTyping.cpp
     src/EditorConfig.cpp
     src/Editing/Indenter.cpp
+    src/Editing/MarkdownBlocks.cpp
     src/Editing/Surroundings.cpp
     src/Finding/MatchList.cpp
     src/Finding/NameQuery.cpp
@@ -61,6 +62,7 @@ add_library(TransomCore STATIC
     src/Markdown/PreviewCovering.cpp
     src/Markdown/TableRow.cpp
     src/Markdown/Tree.cpp
+    src/Markdown/TypingPlace.cpp
     src/Rope.cpp
     src/RopeArriving.cpp
     src/RopeComparing.cpp
