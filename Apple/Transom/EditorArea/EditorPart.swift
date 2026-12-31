@@ -86,6 +86,7 @@ class EditorPart: NSView {
         tabBar.update()
         for tab in tabs {
             tab.editor?.displayChanged()
+            tab.preview?.displayChanged()
             tab.comparison?.displayChanged()
         }
     }

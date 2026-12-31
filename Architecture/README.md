@@ -97,7 +97,16 @@ The runner refuses to open one as a document. `FileReading` then reads its begin
 
 ## Previews
 
-An SVG opens as text. `SVGPreview` shows what it draws, beside the editor or in place of it, from the same `Document`. `SVGDrawing` has macOS draw it, away from the main thread.
+A file with a preview opens as text. `FilePreview` shows what it looks like, beside the editor or in place of it, from the same `Document`. `PreviewInTab` is how a tab switches between them.
+
+- **An SVG's** is `SVGPreview`. `SVGDrawing` has macOS draw it, away from the main thread.
+- **A Markdown file's** is `MarkdownFilePreview`, and goes through these:
+  1. **The core's `readMarkdown`** makes a `Tree` of the text. `BlockReader` finds its blocks, and `InlineReader` what's in their lines. Each node knows where in the file it's from.
+  2. **`elementsOf`** joins that with the file's HTML, as a browser would. What runs or loads something becomes text here.
+  3. **`MarkdownPreview`** is what every app draws: blocks, and runs of text in them. It never changes, so any thread can use it. Each block that isn't in another is a part, with a fingerprint that tells whether it changed.
+  4. **`MarkdownReading`,** in the Mac app, does all of that on another thread, and has `MarkdownBuilder` make the text of the parts that changed. Only those are replaced on screen.
+  5. **`MarkdownParts`** knows where in the file everything on screen is from. `MarkdownFollowing` goes by it to scroll the code and the preview together.
+  6. **`MarkdownLink`** says where a link may lead, and `MarkdownImages` which images are read. Every address in a file goes through the first. `PreviewSettings` has how it looks, and `ImageDomains` the servers that images need no click from.
 
 ## Opening from outside
 

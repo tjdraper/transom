@@ -56,7 +56,7 @@ PHPStorm has none for these either, or they're Transom's own. Any can be given o
 - **Transom:** About Transom, and Show All
 - **File:** Open Project in New Tab, Open Project in New Window, Close File Tabs to the Right, Close Project, Show in Finder, Open in Its Own App, Save a Copy, and every choice of a language, indentation, line ending, and encoding
 - **Edit:** Use Selection for Find, Select All Found, Replace and Find Next, Replace All, and the four options for finding
-- **View:** Always Select Open File, Show Project Tab Bar, everything about how files look, the three choices of a preview, and Zoom to Fit
+- **View:** Always Select Open File, Show Project Tab Bar, everything about how files look, and Zoom to Fit. The three choices of a preview got theirs in C16
 - **Go:** Show Lines from Last Commit
 - **Code:** Indent Lines, since Tab does it
 - **Window:** Pin File Tab, Split Right, Split Down, Move Project to New Window, Merge All Project Windows, Show Project's Window, Runners, and Bring All to Front

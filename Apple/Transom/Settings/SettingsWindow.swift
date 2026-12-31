@@ -5,7 +5,7 @@ import SwiftUI
 /// The app's Settings window, with a tab for each kind of setting.
 final class SettingsWindow {
     enum Pane: String, CaseIterable {
-        case general, editor, themes, fonts, shortcuts, runner
+        case general, editor, themes, fonts, markdown, shortcuts, runner
     }
 
     private let runners: Runners
@@ -48,6 +48,7 @@ final class SettingsWindow {
         case .editor: tab(String(localized: "Editor"), symbol: "text.alignleft", EditorSettingsView())
         case .themes: tab(String(localized: "Themes"), symbol: "paintpalette", ThemeSettingsView())
         case .fonts: tab(String(localized: "Fonts"), symbol: "textformat", FontSettingsView())
+        case .markdown: tab(String(localized: "Markdown"), symbol: "doc.richtext", MarkdownSettingsView())
         case .shortcuts: tab(String(localized: "Shortcuts"), symbol: "keyboard", ShortcutsView())
         case .runner:
             tab(String(localized: "Runner"), symbol: "server.rack", RunnerSettingsView(runner: runners.thisMac))

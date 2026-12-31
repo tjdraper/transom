@@ -14,8 +14,8 @@ final class FileTab {
     /// For a file that's an image or a PDF.
     private(set) var viewer: (any ZoomableView)?
     /// For a file that has a preview, while that shows.
-    private(set) var preview: SVGPreview?
-    private(set) var previewMode: PreviewMode
+    var preview: FilePreview?
+    var previewMode: PreviewMode
     /// While both versions of a file with conflicts show, in place of its editor.
     var comparison: ComparisonView?
     var isPinned: Bool
@@ -67,20 +67,23 @@ final class FileTab {
             return comparison
         }
         if previewMode == .preview, let preview {
-            return preview.picture
+            return preview.keyView
         }
         return editor?.canvas ?? (viewer as? PDFTabView)?.pages ?? viewer
     }
 
     /// What the zoom commands work on.
     var zoomable: (any ZoomableView)? {
-        comparison == nil ? preview?.picture ?? viewer : nil
+        comparison == nil ? preview?.zoomable ?? viewer : nil
     }
 
     /// What the commands about finding work on.
     var finding: (any Finding)? {
-        if comparison != nil || (previewMode == .preview && preview != nil) {
+        if comparison != nil {
             return nil
+        }
+        if let preview, previewMode == .preview || preview.isInUse {
+            return preview.finding
         }
         return editor?.finding ?? (viewer as? PDFTabView)?.finding
     }
@@ -165,7 +168,7 @@ final class FileTab {
             makeEditor()
         } else {
             editor?.textChanged()
-            preview?.drawIfNeeded()
+            preview?.update()
             comparison?.update()
         }
         part?.cursorMoved(in: self)
@@ -174,6 +177,7 @@ final class FileTab {
     /// Shows what changed while nobody was looking.
     func cameBack() {
         editor?.refreshIfStale()
+        preview?.cameBack()
         // Nothing says when a file that isn't text changes, so it's looked at each time.
         file?.picture?.load()
     }
@@ -263,7 +267,8 @@ final class FileTab {
             guard let self else {
                 return
             }
-            preview?.drawIfNeeded()
+            preview?.update()
+            preview?.codeMoved()
             moved()
         }
         editor.onFocus = { [weak self] in
@@ -344,54 +349,8 @@ extension FileTab {
         }
     }
 
-    fileprivate func moved() {
+    func moved() {
         part?.cursorMoved(in: self)
-    }
-}
-
-// MARK: - A preview
-
-extension FileTab {
-    var canPreview: Bool {
-        file?.hasText == true && path.lowercased().hasSuffix(".svg")
-    }
-
-    /// Shows the code, what it draws, or both.
-    func show(_ mode: PreviewMode) {
-        guard mode != previewMode, mode == .code || canPreview else {
-            return
-        }
-        stopComparing()
-        switchPreview(to: mode)
-        part?.tabChanged(self)
-        focus()
-    }
-
-    fileprivate func switchPreview(to mode: PreviewMode) {
-        content?.removeFromSuperview()
-        previewMode = mode
-        arrangePreview()
-        if part?.front === self {
-            part?.show(self)
-        }
-    }
-
-    fileprivate func arrangePreview() {
-        guard let editor, let file, previewMode != .code, canPreview else {
-            editor?.removeFromSuperview()
-            preview = nil
-            return
-        }
-        let preview = preview ?? SVGPreview(of: file)
-        self.preview = preview
-        preview.onFocus = { [weak self] in
-            self?.part?.becomeActive()
-        }
-        preview.onZoom = { [weak self] in
-            self?.moved()
-        }
-        editor.removeFromSuperview()
-        preview.arrange(beside: previewMode == .both ? editor : nil)
     }
 }
 #endif

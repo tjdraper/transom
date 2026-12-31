@@ -100,12 +100,12 @@ nonisolated struct EditorFont {
 
 extension EditorFont {
     /// The first font in the settings that's here, or the system's.
-    static func current(tabColumns: Int) -> EditorFont {
+    /// `size` is for code outside of the editor, which goes with the text around it.
+    static func current(tabColumns: Int, size: CGFloat? = nil) -> EditorFont {
         let fonts = Settings.shared.display.fonts
-        if let index = fonts.indexInUse, let family = fonts.chosen[index].name.flatMap(FontLibrary.shared.family) {
-            return EditorFont(family, fonts.chosen[index], tabColumns: tabColumns)
-        }
-        return EditorFont(.system, fonts.system, tabColumns: tabColumns)
+        var choice = fonts.indexInUse.map { fonts.chosen[$0] } ?? fonts.system
+        choice.size = size ?? choice.size
+        return EditorFont(choice.name.flatMap(FontLibrary.shared.family) ?? .system, choice, tabColumns: tabColumns)
     }
 }
 

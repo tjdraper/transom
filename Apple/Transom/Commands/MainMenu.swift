@@ -18,6 +18,7 @@ enum MainMenu {
         NSApp.registerServicesMenuSendTypes([.string], returnTypes: [.string])
         submenu(.openRecent, in: main)?.delegate = recentProjects
         submenu(.theme, in: main)?.delegate = ThemeMenu.shared
+        submenu(.imageDomains, in: main)?.delegate = ImageDomainMenu.shared
         NSApp.windowsMenu = main.items.first { $0.submenu?.identifier?.rawValue == "window" }?.submenu
         NSApp.helpMenu = main.items.first { $0.submenu?.identifier?.rawValue == "help" }?.submenu
         items = Dictionary(grouping: allItems(in: main).filter { $0.identifier != nil }) {

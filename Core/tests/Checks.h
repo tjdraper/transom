@@ -28,6 +28,9 @@ void testEditorConfig();
 void testFinding();
 void testFolding();
 void testHighlighting();
+void testMarkdown();
+// What a Markdown text looks like, for reading.
+std::string describedMarkdown(const std::string& text);
 void testNameQueries();
 void testThemes();
 

@@ -228,9 +228,15 @@
         ]},
         {"submenu": "preview", "title": "Preview", "groups": [
           [
-            {"id": "show.code", "title": "Show Code", "value": "code"},
-            {"id": "show.both", "title": "Show Code and Preview", "value": "both"},
-            {"id": "show.preview", "title": "Show Preview", "value": "preview"}
+            {"id": "show.code", "title": "Show Code", "value": "code", "apple": ["ctrl+cmd+1"]},
+            {"id": "show.both", "title": "Show Code and Preview", "value": "both", "apple": ["ctrl+cmd+2"]},
+            {"id": "show.preview", "title": "Show Preview", "value": "preview", "apple": ["ctrl+cmd+3"]}
+          ],
+          [
+            {"id": "display.scrollsTogether", "title": "Scroll Code and Preview Together", "value": "scrollsTogether"}
+          ],
+          [
+            {"submenu": "imageDomains", "title": "Always Load Images From"}
           ]
         ]},
         {"submenu": "picture", "title": "Zoom", "groups": [

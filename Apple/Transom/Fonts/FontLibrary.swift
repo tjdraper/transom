@@ -4,8 +4,8 @@ import Foundation
 import Observation
 import os
 
-/// The fonts there are for code: those installed on this Mac, and the files in the settings folder's `Fonts`
-/// folder, which only Transom sees.
+/// The fonts there are for code, and for the text of previews: those installed on this Mac, and the files in the
+/// settings folder's `Fonts` folder, which only Transom sees.
 @Observable
 final class FontLibrary {
     /// Why a file in the folder can't be used.
@@ -46,12 +46,23 @@ final class FontLibrary {
 
     /// Every font that can be added, by name.
     func all() -> [FontFamily] {
+        proseNames.compactMap(family)
+    }
+
+    /// Every font there is, monospaced or not, by name.
+    var proseNames: [String] {
+        _ = timesForgotten
         let installed = (CTFontManagerCopyAvailableFontFamilyNames() as? [String] ?? [])
             // The system's own, which it hides from every list of fonts.
             .filter { !$0.hasPrefix(".") }
         return Dictionary((installed + fromFiles.values.compactMap(\.name)).map { ($0.lowercased(), $0) }) { $1 }
-            .values.compactMap(family)
-            .sorted { ($0.name ?? "").localizedStandardCompare($1.name ?? "") == .orderedAscending }
+            .values.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
+    /// A font for text that isn't code, or nil when it isn't here.
+    func proseFamily(_ name: String) -> FontFamily? {
+        let family = Self.installed(name) ?? fromFiles[name.lowercased()]
+        return family?.isUsable == true ? family : nil
     }
 
     /// For when fonts were installed or removed.
@@ -79,7 +90,7 @@ final class FontLibrary {
             } else if !families.values.contains(where: \.isMonospaced) {
                 problems.append((file.url.lastPathComponent, .notMonospaced))
             }
-            for (name, family) in families where family.isMonospaced {
+            for (name, family) in families {
                 // A family often has a file for each of its faces.
                 faces[name.lowercased(), default: []] += family.faces
                 names[name.lowercased()] = name

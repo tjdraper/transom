@@ -38,6 +38,7 @@ struct EditorSettingsView: View {
                 toggle(.breadcrumbs)
                 toggle(.tabShortcuts)
                 toggle(.followOpenFile)
+                toggle(.scrollsTogether)
             }
         }
         .formStyle(.grouped)

@@ -10,7 +10,7 @@ References like §3 point to [00-Info.md](00-Info.md).
     - Headings, paragraphs, `<div>`, `<br>`, `<hr>`, lists, tables with `rowspan` and `colspan`, `<details>`, `<img>` and `<picture>`, links, `<kbd>`, `<sub>`, `<sup>`, `<ins>`, `<del>`, `<mark>`, and the rest of the tags that GitHub keeps.
     - Their attributes too, such as `align`, `width`, `height`, `open`, and an `id` that a link goes to. `<picture>` follows light and dark.
     - A tag it doesn't know shows what's inside it, as a browser does. Comments are hidden.
-  - **It's drawn with the system's own text,** never a web view. Code has the editor's font and theme (C13), and prose has the system's font.
+  - **It's drawn with the system's own text,** never a web view. Code has the editor's font and theme (C13), and prose has the system's font, or the one chosen in Settings.
   - **The core reads the Markdown** into headings, paragraphs, tables, and the rest, each with its place in the text. Every app shows the same thing, and draws it its own way.
   - **It can be selected, copied, searched with ⌘F, zoomed, and read by VoiceOver.**
 - **The code and the preview scroll together** in Show Code and Preview:
@@ -27,6 +27,11 @@ References like §3 point to [00-Info.md](00-Info.md).
   - The tags that GitHub's Markdown filters out, such as `<script>`, `<style>`, and `<iframe>`, show as text. So do `<object>`, `<embed>`, and forms. Attributes that run something, such as `onclick`, and `style` are ignored.
   - Images in the project show, from Markdown or HTML, read by its runner. One on the internet isn't loaded until it's clicked, since loading it tells its server who's reading.
   - A link to a file or heading in the project opens it here. Only `http`, `https`, and `mailto` links open in another app, and hovering shows where one goes.
+- **Settings, in a Markdown tab of their own,** which the editing preview goes by too:
+  - **The font of the text, and its size.** Headings, code, and the room between things are all sized from that one. Code has the editor's font.
+  - **Line spacing,** counted as the editor's is, from the font's own height. Blocks of code have the editor's.
+  - **The widest that text gets:** Narrow, Medium, Wide, or Full Width. It's only in Settings.
+  - **Domains to always load images from.** They can also be chosen from an image's own menu, and in View > Preview.
 - **Speed:** §6's targets hold, with the preview worked out on another thread, and only the blocks that changed drawn again. Past a limit, a very long file's preview says that it's too large.
 
 **Order:** the preview first, then scrolling together, then editing in it. Each can be used without the next.
@@ -34,3 +39,58 @@ References like §3 point to [00-Info.md](00-Info.md).
 **Tests:** the core reads a sample of every kind of block, and CommonMark's and GitHub's own examples, HTML included. After editing in the preview, the text is compared byte for byte, across random edits that are undone too. A file with scripts, remote images, and odd links loads and runs nothing.
 
 **Done when:** you've read and edited a real README with HTML in it and a long plan in all four ways, both sides stay together to the end of the long one, and a file edited in the preview differs only where you edited it.
+
+---
+
+## Progress
+
+- [x] The core reads Markdown and the HTML in it, with every one of CommonMark's and GitHub's examples as a test
+- [x] The preview: every kind of block, highlighted code, images, links, `<details>`, find, zoom, and copying as plain text
+- [x] Scrolling together, going to the code with a click, and View > Preview > Scroll Code and Preview Together
+- [x] Checked by hand in a Debug build on a scratch project: a README with HTML, a file of tables and quotes, and a 200 KB plan. Typing, find, `<details>`, links to a heading in another file, and an edit that outlived the app
+- [x] Tried in an installed build, and it all works well
+- [x] After trying it: settings for the font, its size, line spacing, and the widest text, and domains that images are always loaded from
+- [ ] Trying those
+- [ ] Editing in the preview
+
+## Measured
+
+On an M4 Mac:
+
+| | 200 KB | 1 MB |
+| --- | --- | --- |
+| Reading it and making its text, on another thread | 69 ms | 329 ms |
+| Laying it out the first time, on the main thread | 98 ms | 463 ms |
+| Laying out one changed character | under 1 ms | 2 ms |
+
+The core's part of the first is 13 ms for 200 KB, and 8 ms once its code has been highlighted.
+
+## Decisions
+
+- **The core has its own reader.** GitHub's, cmark-gfm, doesn't say exactly where the text inside a line is from, which following the code and editing in the preview both need.
+- **Markdown and HTML become one tree.** A test reads the HTML of each of CommonMark's examples, and checks that it looks the same as the Markdown.
+- **The Mac app draws it as one `NSTextView`,** so selecting, copying, find, and VoiceOver are the system's own. The newer TextKit 2 can't be used, since it has no tables.
+- **The preview has the theme's background, text, and links,** as the code beside it does.
+- **Tables have their own column widths,** since AppKit makes every column the same. It also ends the app when it joins the borders of a table that's in a box, so each cell draws its own.
+- **An image from the internet** is a box that says which server it's on. A click loads it, with no cookies and nothing kept, and only the next click follows its link.
+- **A domain that's always allowed** includes those inside it. When it sends a request on to a server that isn't allowed, the request stops there, and the image's box names that server. The list is in the settings folder, and nothing in a project can add to it.
+- **Medium is 860 points wide,** Narrow 640, and Wide 1100. Medium is what it is at first.
+- **At 14 points, which the text is at first, code is 13.** It keeps that proportion at other sizes, and doesn't go by the editor's size.
+- **Any font can be used for text,** also from the settings folder's `Fonts` folder. One that isn't monospaced is still not offered for code.
+- **The shortcuts are ⌃⌘1 for the code, ⌃⌘2 for both, and ⌃⌘3 for the preview,** in the order of the buttons. ⌃⌘4 is for editing in the preview.
+- **A link can't leave the project.** One that would, or that's for an app other than a browser or mail, only says so. In a file with no project, its own folder is as far as links go.
+- **A link such as `file.php#L20`** goes to the line.
+- **Near the end,** the two sides are brought together over the last screenful, so that both reach their ends at once.
+
+## Limits
+
+- **A file over 1 MB** has no preview, and says so.
+- **Text doesn't flow around an image** with `align="left"` or `align="right"`.
+- **GitHub's emoji names, math, and Mermaid** show as they're written.
+- **An image with an `http` address** can't be loaded, since macOS only allows `https`.
+- **A file over about 40 KB** is laid out again only once a resize pauses.
+
+## For the slices that build on this
+
+- **F2, F3:** `MarkdownLink`, `MarkdownParts`, and `MarkdownFollowing.bands` have the rules, and use little or nothing of AppKit's. The boxes and tables that `MarkdownBuilder` makes have to be drawn another way.
+- **G3:** the core's `MarkdownPreview` has everything to draw, down to each cell's place in its table.

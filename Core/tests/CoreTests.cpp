@@ -6,6 +6,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <fstream>
+#include <iterator>
 #include <random>
 #include <string>
 #include <string_view>
@@ -119,7 +121,7 @@ void testComparing() {
 
 } // namespace
 
-// Usage: CoreTests [samples [language] | update [language] | show file]
+// Usage: CoreTests [samples [language] | update [language] | show file | markdown file]
 int main(int count, char** values) {
     const std::vector<std::string> arguments(values + 1, values + count);
     const std::string command = arguments.empty() ? "" : arguments[0];
@@ -130,6 +132,12 @@ int main(int count, char** values) {
     }
     if (command == "update") {
         samples::update(argument);
+        return 0;
+    }
+    if (command == "markdown") {
+        std::ifstream file(argument, std::ios::binary);
+        const std::string text{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+        std::fputs(describedMarkdown(text).c_str(), stdout);
         return 0;
     }
     if (command.empty()) {
@@ -147,6 +155,7 @@ int main(int count, char** values) {
         testFinding();
         testFolding();
         testHighlighting();
+        testMarkdown();
         testNameQueries();
         testThemes();
     }

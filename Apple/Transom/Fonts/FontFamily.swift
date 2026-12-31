@@ -3,7 +3,9 @@ import AppKit
 import CoreText
 
 /// A font's family, installed or from a file, with the faces it has.
-struct FontFamily {
+///
+/// It's safe to send, since Core Text never changes a descriptor once it's made.
+nonisolated struct FontFamily: @unchecked Sendable {
     /// Nil for the system's own.
     let name: String?
     let faces: [CTFontDescriptor]
@@ -83,7 +85,7 @@ struct FontFamily {
     }
 }
 
-private extension CTFontDescriptor {
+nonisolated private extension CTFontDescriptor {
     func trait(_ key: CFString) -> CGFloat {
         let traits = CTFontDescriptorCopyAttribute(self, kCTFontTraitsAttribute) as? [String: Any]
         return traits?[key as String] as? CGFloat ?? 0

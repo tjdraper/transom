@@ -1,6 +1,7 @@
 #include "TransomCore/Document.h"
 #include "TransomCore/DocumentView.h"
 #include "TransomCore/Language.h"
+#include "TransomCore/MarkdownPreview.h"
 
 #include <algorithm>
 #include <chrono>
@@ -56,6 +57,15 @@ int main(int count, char** values) {
             document->highlight(Language::ofFile(path.substr(path.rfind('/') + 1), document->firstLine()));
             finish();
         };
+        if (path.ends_with(".md")) {
+            const Rope whole = Rope::fromText(text);
+            const auto preview = [&] { transomReleaseMarkdownPreview(MarkdownPreview::read(whole)); };
+            print("preview, the first time", {milliseconds(preview)});
+            MarkdownPreview* const earlier = MarkdownPreview::read(whole);
+            print("preview, again",
+                  {milliseconds([&] { transomReleaseMarkdownPreview(MarkdownPreview::readAfter(earlier, whole)); })});
+            transomReleaseMarkdownPreview(earlier);
+        }
         print("open, the first time", {milliseconds(open)});
         print("open", {milliseconds(open)});
 

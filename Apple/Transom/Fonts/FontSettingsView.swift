@@ -101,7 +101,7 @@ private extension FontLibrary.Problem {
     var text: String {
         switch self {
         case .notAFont: String(localized: "Not a font, or damaged")
-        case .notMonospaced: String(localized: "Not a monospaced font")
+        case .notMonospaced: String(localized: "Not monospaced, so it’s only for Markdown previews")
         }
     }
 }

@@ -1,0 +1,136 @@
+#if os(macOS)
+import AppKit
+import TransomCore
+
+/// One block of a Markdown file that isn't inside another, ready to be shown, with where everything in it is from.
+///
+/// It's safe to send, since nothing changes its text once it's made.
+nonisolated struct MarkdownPart: @unchecked Sendable {
+    /// Some text on screen that's from one place in the file. Both count from where the part starts, one in UTF-16
+    /// units and the other in bytes.
+    struct Piece {
+        let place: NSRange
+        let source: Range<Int>
+        let isVerbatim: Bool
+    }
+
+    /// A paragraph, or anything else that's a block of its own.
+    struct Leaf {
+        /// How many blocks come before it in the part.
+        let block: Int
+        let place: NSRange
+        let source: Range<Int>
+    }
+
+    let fingerprint: UInt64
+    let text: NSAttributedString
+    let pieces: [Piece]
+    let leaves: [Leaf]
+}
+
+/// A whole file's parts, which know where they are.
+struct MarkdownParts {
+    private(set) var parts: [MarkdownPart] = []
+    /// For each, the `<details>` that someone opened or closed.
+    private(set) var toggled: [Set<Int>] = []
+    /// Where each part is in the text on screen, and the end of the last.
+    private(set) var places: [Int] = [0]
+    /// Where each part starts in the file, in bytes.
+    private(set) var sources: [Int] = []
+
+    /// Takes in a new reading, and returns what it replaces on screen.
+    mutating func replace(_ range: Range<Int>, with new: [MarkdownPart], sources: [Int]) -> NSRange {
+        let start = places[range.lowerBound]
+        let replaced = NSRange(location: start, length: places[range.upperBound] - start)
+        let kept = new.indices.map { $0 < range.count ? toggled[range.lowerBound + $0] : [] }
+        parts.replaceSubrange(range, with: new)
+        toggled.replaceSubrange(range, with: kept)
+        self.sources = sources
+        places = [0]
+        for part in parts {
+            places.append((places.last ?? 0) + part.text.length)
+        }
+        return replaced
+    }
+
+    mutating func toggle(_ details: Int, inPart index: Int) {
+        toggled[index].formSymmetricDifference([details])
+    }
+
+    func part(at place: Int) -> Int? {
+        let after = places.partitionPoint { $0 <= place }
+        return parts.indices.contains(after - 1) ? after - 1 : nil
+    }
+
+    /// Where in the file a place on screen is from, in bytes.
+    func source(at place: Int, in text: NSString) -> Int? {
+        guard let index = part(at: place) else {
+            return nil
+        }
+        let part = parts[index], inside = place - places[index]
+        let after = part.pieces.partitionPoint { $0.place.location <= inside }
+        // What has no place of its own, such as a bullet, goes with what follows it.
+        let nearest = part.pieces.indices.contains(after - 1) && NSMaxRange(part.pieces[after - 1].place) >= inside
+            ? after - 1 : min(after, part.pieces.count - 1)
+        guard part.pieces.indices.contains(nearest) else {
+            return sources[index]
+        }
+        let piece = part.pieces[nearest]
+        guard piece.isVerbatim, inside > piece.place.location else {
+            return sources[index] + piece.source.lowerBound
+        }
+        let units = min(inside - piece.place.location, piece.place.length)
+        let start = places[index] + piece.place.location
+        let bytes = text.substring(with: NSRange(location: start, length: units)).utf8.count
+        return sources[index] + min(piece.source.lowerBound + bytes, piece.source.upperBound)
+    }
+
+    struct Block {
+        let place: NSRange
+        let source: Range<Int>
+    }
+
+    /// Every block with text in it, in the order they're in the file. Footnotes come last on screen, wherever they
+    /// are in the file, so those are left out.
+    var blocksInOrder: [Block] {
+        var found: [Block] = []
+        for (index, part) in parts.enumerated() {
+            for leaf in part.leaves {
+                let source = leaf.source.lowerBound + sources[index] ..< leaf.source.upperBound + sources[index]
+                guard source.lowerBound >= found.last?.source.lowerBound ?? 0 else {
+                    continue
+                }
+                let place = NSRange(location: leaf.place.location + places[index], length: leaf.place.length)
+                found.append(Block(place: place, source: source))
+            }
+        }
+        return found
+    }
+
+    /// The text of the block that a name in the file belongs to.
+    func place(ofBlock block: Int, inPart index: Int) -> NSRange? {
+        guard parts.indices.contains(index) else {
+            return nil
+        }
+        let part = parts[index]
+        let place = (part.leaves.first { $0.block >= block } ?? part.leaves.last)?.place
+        return NSRange(location: places[index] + (place?.location ?? 0), length: place?.length ?? 0)
+    }
+}
+
+nonisolated extension RandomAccessCollection {
+    /// How many come first of those that a test is true of, when they all come before the others.
+    func partitionPoint(where isBefore: (Element) -> Bool) -> Int {
+        var low = 0, high = count
+        while low < high {
+            let middle = (low + high) / 2
+            if isBefore(self[index(startIndex, offsetBy: middle)]) {
+                low = middle + 1
+            } else {
+                high = middle
+            }
+        }
+        return low
+    }
+}
+#endif

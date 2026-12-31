@@ -47,6 +47,18 @@ add_library(TransomCore STATIC
     src/Languages/Language.cpp
     src/Languages/LanguageTable.cpp
     src/LineTable.cpp
+    src/Markdown/BlockReader.cpp
+    src/Markdown/Elements.cpp
+    src/Markdown/Entities.cpp
+    src/Markdown/HtmlTags.cpp
+    src/Markdown/InlineReader.cpp
+    src/Markdown/Letters.cpp
+    src/Markdown/Links.cpp
+    src/Markdown/MappedText.cpp
+    src/Markdown/MarkdownPreview.cpp
+    src/Markdown/PreviewBuilder.cpp
+    src/Markdown/TableRow.cpp
+    src/Markdown/Tree.cpp
     src/Rope.cpp
     src/RopeArriving.cpp
     src/RopeComparing.cpp
@@ -59,7 +71,7 @@ target_include_directories(TransomCore PRIVATE src)
 transom_strict(TransomCore)
 
 enable_testing()
-add_executable(CoreTests tests/ArrivingTests.cpp tests/Checks.cpp tests/ComparingTests.cpp tests/ConflictTests.cpp tests/CoreTests.cpp tests/DocumentTests.cpp tests/EditingTests.cpp tests/EditorConfigTests.cpp tests/FindingTests.cpp tests/FoldingTests.cpp tests/HighlightingTests.cpp tests/NameQueryTests.cpp tests/Samples/SampleChecks.cpp tests/ThemeTests.cpp)
+add_executable(CoreTests tests/ArrivingTests.cpp tests/Checks.cpp tests/ComparingTests.cpp tests/ConflictTests.cpp tests/CoreTests.cpp tests/DocumentTests.cpp tests/EditingTests.cpp tests/EditorConfigTests.cpp tests/FindingTests.cpp tests/FoldingTests.cpp tests/HighlightingTests.cpp tests/Markdown/HtmlWriter.cpp tests/Markdown/MarkdownTests.cpp tests/NameQueryTests.cpp tests/Samples/SampleChecks.cpp tests/ThemeTests.cpp)
 target_include_directories(CoreTests PRIVATE tests/Samples/include)
 target_link_libraries(CoreTests PRIVATE TransomCore TransomGrammars)
 transom_strict(CoreTests)

@@ -43,11 +43,15 @@ extension FontSettings.Choice {
 
     /// Goes to the next whole step, up or down.
     mutating func stepLineSpacing(isUp: Bool) {
+        lineSpacing = Self.lineSpacing(after: lineSpacing, isUp: isUp)
+    }
+
+    static func lineSpacing(after lineSpacing: CGFloat, isUp: Bool) -> CGFloat {
         // Without the margin, a value that's on a step already could count as just short of it.
-        let steps = lineSpacing / Self.lineSpacingStep
+        let steps = lineSpacing / lineSpacingStep
         let next = isUp ? (steps + 0.01).rounded(.down) + 1 : (steps - 0.01).rounded(.up) - 1
-        let spacing = (next * Self.lineSpacingStep * 100).rounded() / 100
-        lineSpacing = min(max(spacing, Self.lineSpacings.lowerBound), Self.lineSpacings.upperBound)
+        let spacing = (next * lineSpacingStep * 100).rounded() / 100
+        return min(max(spacing, lineSpacings.lowerBound), lineSpacings.upperBound)
     }
 }
 

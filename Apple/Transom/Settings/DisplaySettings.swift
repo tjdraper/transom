@@ -8,6 +8,8 @@ struct DisplaySettings: Equatable {
         case wrapLines, lineNumbers, breadcrumbs, tabShortcuts, currentLine, indentGuides, ruler
         /// Whether the tree always selects the file in front.
         case followOpenFile
+        /// Whether a Markdown file's code and preview stay at the same part of its text.
+        case scrollsTogether
 
         var isOnAtFirst: Bool {
             self != .wrapLines && self != .followOpenFile
@@ -25,6 +27,7 @@ struct DisplaySettings: Equatable {
     var rulerColumn = 120
     var fonts = FontSettings()
     var themes = ThemeChoice()
+    var preview = PreviewSettings()
 
     subscript(option: Option) -> Bool {
         get { isOn.contains(option) }
@@ -54,6 +57,7 @@ extension DisplaySettings {
         }
         fonts = FontSettings(values)
         themes = ThemeChoice(values)
+        preview = PreviewSettings(values)
     }
 
     /// Every setting, as the file has it.
@@ -62,7 +66,7 @@ extension DisplaySettings {
         for option in Option.allCases {
             values[option.rawValue] = self[option]
         }
-        return values.merging(fonts.values) { $1 }.merging(themes.values) { $1 }
+        return [fonts.values, themes.values, preview.values].reduce(values) { all, some in all.merging(some) { $1 } }
     }
 
     /// What has to be written for these to come back, when they were `before`.
