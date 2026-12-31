@@ -96,6 +96,8 @@ func TestWhatAMatchBecomes(t *testing.T) {
 		"groups of whole words":      {query: `(a)(\w)|(\$)(b)`, replacement: "<$1$2$3$4>", isWhole: true, text: "ac $b", want: "<ac> <$b>"},
 		"a group with nothing":       {query: `a(b)?`, replacement: "<$1>", text: "a", want: "<>"},
 		"signs that mean nothing":    {query: `a`, replacement: `$total $9 ${x} \App \\ \$1`, text: "a", want: `$total $9 ${x} \App \ $1`},
+		"cases":                      {query: `(\w+) (\w+)`, replacement: `\u$1 \U$2é\E x\l\U$2\E`, text: "one two", want: "One TWOÉ xtWO"},
+		"a case for what's next":     {query: `(x)?(\w+)`, replacement: `\u$1$2`, text: "one", want: "One"},
 		"new lines and tabs":         {query: `a`, replacement: `b\n\tc`, text: "a\n", want: "b\n\tc\n"},
 		"the file's own endings":     {query: `a`, replacement: `b\nc`, text: "a\r\n", want: "b\r\nc\r\n"},
 		"the same, for text":         {query: "a", replacement: "b\nc", isPlain: true, text: "a\r\n", want: "b\r\nc\r\n"},

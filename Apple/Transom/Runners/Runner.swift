@@ -87,6 +87,7 @@ final class Runner: Identifiable {
     /// Has the trees list the folder that something was in, once it's found to be gone.
     func isGone(_ path: String) {
         for project in openProjects {
+            project.recentFiles.remove(path)
             Task { await project.folders.gone(path) }
         }
     }

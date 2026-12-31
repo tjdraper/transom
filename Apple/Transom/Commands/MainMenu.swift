@@ -161,7 +161,7 @@ extension Command.Place? {
         if window.firstResponder is FileTreeOutline {
             return .tree
         }
-        return (window.windowController as? EditorWindowController)?.area.front?.zoomable == nil ? nil : .viewer
+        return (window.windowController as? EditorWindowController)?.front?.zoomable == nil ? nil : .viewer
     }
 }
 #endif

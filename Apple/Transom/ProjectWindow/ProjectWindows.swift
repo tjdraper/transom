@@ -85,7 +85,7 @@ final class ProjectWindows: NSObject {
 
     /// Shows every file as the settings have it now.
     func displayChanged() {
-        for part in projects.flatMap(windows(of:)).flatMap(\.area.parts) {
+        for part in projects.flatMap(windows(of:)).flatMap(\.parts) {
             part.displayChanged()
         }
     }
@@ -249,9 +249,24 @@ final class ProjectWindows: NSObject {
     /// Takes note of a file or folder that was moved here, for tabs that haven't opened theirs yet.
     func moved(_ path: String, to destination: String, on runner: Runner) {
         for project in projects where project.runner === runner {
+            project.recentFiles.moved(path, to: destination)
             for tab in windows(of: project).flatMap(\.area.tabs) {
                 tab.moved(path, to: destination)
             }
+        }
+    }
+
+    /// Takes note of a change to an open file's text, for the search results that are about it.
+    func changed(_ file: OpenFile, _ changes: [Change]) {
+        for entry in entries where entry.project.runner === file.runner {
+            entry.window?.searchPanel?.search.changed(file, changes)
+        }
+    }
+
+    /// The last replacement in many files, when it made `changes`, or, without any given, when it's in the file.
+    func replacement(in file: OpenFile, that changes: [Change]? = nil) -> GroupReplacement? {
+        projects.lazy.filter { $0.runner === file.runner }.compactMap(\.replacements.last).first { replacement in
+            changes.map { replacement.made($0, to: file.path) } ?? replacement.includes(file.path)
         }
     }
 

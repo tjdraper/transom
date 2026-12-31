@@ -108,10 +108,14 @@ final class FileTreeCell: NSTableCellView {
 extension TreeItem {
     /// The system symbol for what it is.
     var symbol: String {
-        if isFolder {
-            return "folder"
-        }
-        return switch (name as NSString).pathExtension.lowercased() {
+        isFolder ? "folder" : FileSymbol.name(for: name)
+    }
+}
+
+/// The system symbol for a kind of file.
+enum FileSymbol {
+    static func name(for path: String) -> String {
+        switch (path as NSString).pathExtension.lowercased() {
         case "png", "jpg", "jpeg", "gif", "svg", "webp", "heic", "icns", "ico": "photo"
         case "zip", "gz", "tar", "tgz", "xz": "doc.zipper"
         case "md", "txt", "log": "doc.text"

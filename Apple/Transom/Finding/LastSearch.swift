@@ -10,6 +10,8 @@ final class LastSearch {
         case matchCase, wholeWords, regex
         /// This one is each editor's own.
         case selection
+        /// Files that Git ignores. It's only for finding in all of a project's.
+        case ignored
     }
 
     static let shared = LastSearch()

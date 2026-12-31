@@ -132,10 +132,17 @@
             {"id": "replaceAll", "title": "Replace All"}
           ],
           [
+            {"id": "findInFiles", "title": "Find in Files…", "apple": ["shift+cmd+f"]},
+            {"id": "replaceInFiles", "title": "Replace in Files…", "apple": ["shift+cmd+r"]},
+            {"id": "replaceChosen", "title": "Replace Checked Results"},
+            {"id": "closeSearch", "title": "Close Search Results"}
+          ],
+          [
             {"id": "searchOption.matchCase", "title": "Match Case", "value": "matchCase"},
             {"id": "searchOption.wholeWords", "title": "Whole Words", "value": "wholeWords"},
             {"id": "searchOption.regex", "title": "Regular Expression", "value": "regex"},
-            {"id": "searchOption.selection", "title": "In Selection Only", "value": "selection"}
+            {"id": "searchOption.selection", "title": "In Selection Only", "value": "selection"},
+            {"id": "searchOption.ignored", "title": "Include Ignored Files", "value": "ignored"}
           ]
         ]}
       ],
@@ -216,6 +223,14 @@
       ]
     ]},
     {"id": "navigate", "title": "Go", "groups": [
+      [
+        {"id": "goToFile", "title": "Go to File…", "apple": ["shift+cmd+o"]},
+        {"id": "recentFiles", "title": "Recent Files", "apple": ["cmd+e"]}
+      ],
+      [
+        {"id": "nextResult", "title": "Go to Next Search Result", "apple": ["alt+cmd+down"]},
+        {"id": "previousResult", "title": "Go to Previous Search Result", "apple": ["alt+cmd+up"]}
+      ],
       [
         {"id": "goToLine", "title": "Go to Line…", "apple": ["cmd+l"]},
         {"id": "goToMatchingBracket", "title": "Go to Matching Bracket", "where": "editor", "apple": ["ctrl+m"]},

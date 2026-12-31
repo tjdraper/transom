@@ -90,13 +90,10 @@ final class EditorFinding: Finding {
 
     @discardableResult
     func useSelection() -> Bool {
-        let span = textView.primarySelection()
-        let document = editor.canvas.document
-        guard span.anchor != span.head, abs(span.anchor.value - span.head.value) <= Self.longestTaken,
-              document.lineOf(span.anchor) == document.lineOf(span.head) else {
+        guard let selectedText else {
             return false
         }
-        last.use(document.string(in: document.nsRange(min(span.anchor, span.head), max(span.anchor, span.head))))
+        last.use(selectedText)
         last.share()
         return true
     }
@@ -297,6 +294,19 @@ final class EditorFinding: Finding {
             replaced = count
             showCount()
         }
+    }
+}
+
+extension EditorFinding {
+    /// What's selected, when it's on one line and short enough to look for.
+    var selectedText: String? {
+        let span = textView.primarySelection()
+        let document = editor.canvas.document
+        guard span.anchor != span.head, abs(span.anchor.value - span.head.value) <= Self.longestTaken,
+              document.lineOf(span.anchor) == document.lineOf(span.head) else {
+            return nil
+        }
+        return document.string(in: document.nsRange(min(span.anchor, span.head), max(span.anchor, span.head)))
     }
 }
 

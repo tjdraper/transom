@@ -29,8 +29,7 @@ struct PaletteEntry: Identifiable {
 
 struct PaletteMatch: Identifiable {
     let entry: PaletteEntry
-    /// The name, in the parts that were typed and those between them.
-    let parts: [(text: String, isTyped: Bool)]
+    let name: TypedText
 
     var id: String {
         entry.id
@@ -54,31 +53,12 @@ enum PaletteSearch {
             guard match.isMatch() else {
                 return nil
             }
-            let shown = PaletteMatch(entry: entry, parts: parts(of: entry.name, match))
+            let shown = PaletteMatch(entry: entry, name: TypedText(entry.name, match))
             return (shown, match.score() + (headStarts[entry.id] ?? 0))
         }.sorted { one, other in
             one.match.entry.isEnabled == other.match.entry.isEnabled
                 ? one.score > other.score : one.match.entry.isEnabled
         }.map(\.match)
-    }
-
-    private static func parts(of name: String, _ match: transom.NameMatch) -> [(text: String, isTyped: Bool)] {
-        var parts: [(text: String, isTyped: Bool)] = []
-        let bytes = Array(name.utf8)
-        func add(_ start: Int, _ end: Int, isTyped: Bool) {
-            if start < end {
-                parts.append((String(bytes: bytes[start ..< end], encoding: .utf8) ?? "", isTyped))
-            }
-        }
-        var end = 0
-        for index in 0 ..< match.partCount() {
-            let part = match.part(index)
-            add(end, Int(part.start.value), isTyped: false)
-            add(Int(part.start.value), Int(part.end.value), isTyped: true)
-            end = Int(part.end.value)
-        }
-        add(end, bytes.count, isTyped: false)
-        return parts
     }
 }
 

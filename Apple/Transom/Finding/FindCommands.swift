@@ -4,7 +4,7 @@ import TransomCore
 
 extension EditorWindowController {
     private var finding: (any Finding)? {
-        area.front?.finding
+        front?.finding
     }
 
     private var editorFinding: EditorFinding? {
@@ -19,15 +19,15 @@ extension EditorWindowController {
         case #selector(useSelectionForFind(_:)):
             return finding?.canUseSelection == true
         case #selector(replace(_:)):
-            return area.front?.file?.isReady == true && editorFinding != nil
+            return front?.file?.isReady == true && editorFinding != nil
         case #selector(selectMatches(_:)):
             return editorFinding?.bar != nil
         case #selector(replaceNext(_:)), #selector(replaceAll(_:)):
-            return editorFinding?.bar != nil && area.front?.file?.isReady == true
+            return editorFinding?.bar != nil && front?.file?.isReady == true
         case #selector(toggleSearchOption(_:)):
             let option = (item.representedObject as? String).flatMap(LastSearch.Option.init)
             item.state = option.map { finding?.isOn($0) == true } == true ? .on : .off
-            return finding?.bar != nil
+            return finding?.bar != nil && option != .ignored
         default:
             return nil
         }
@@ -48,7 +48,12 @@ extension EditorWindowController {
     }
 
     @objc func toggleSearchOption(_ sender: NSMenuItem) {
-        if let option = (sender.representedObject as? String).flatMap(LastSearch.Option.init) {
+        guard let option = (sender.representedObject as? String).flatMap(LastSearch.Option.init) else {
+            return
+        }
+        if let searchPanel, searchPanel.isSearching {
+            searchPanel.toggle(option)
+        } else {
             finding?.toggle(option)
         }
     }

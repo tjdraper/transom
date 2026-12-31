@@ -106,21 +106,21 @@ final class FindBar: NSView {
     }
 
     private func fillRows() {
-        let all: [(LastSearch.Option, String)] = [
-            (.matchCase, "textformat"), (.wholeWords, "textformat.abc.dottedunderline"),
-            (.regex, "asterisk"), (.selection, "text.redaction"),
-        ]
-        let options = all.filter { self.options.contains($0.0) }
-        for (option, symbol) in options {
-            toggles[option] = button(for: "searchOption.\(option.rawValue)", symbol: symbol, isToggle: true)
+        let all: [LastSearch.Option] = [.matchCase, .wholeWords, .regex, .selection]
+        let options = all.filter(self.options.contains)
+        let prepare: () -> Void = { [weak self] in
+            self?.finding.becomeActive()
         }
-        let previous = button(for: "findPrevious", symbol: "chevron.up")
-        let next = button(for: "findNext", symbol: "chevron.down")
+        for option in options {
+            toggles[option] = option.button(prepare: prepare)
+        }
+        let previous = CommandButton("findPrevious", symbol: "chevron.up", prepare: prepare)
+        let next = CommandButton("findNext", symbol: "chevron.down", prepare: prepare)
         let close = NSButton(title: String(localized: "Done"), target: self, action: #selector(closeClicked))
         close.bezelStyle = .push
-        fill(findRow, with: [field] + options.compactMap { toggles[$0.0] } + [result, previous, next, close])
+        fill(findRow, with: [field] + options.compactMap { toggles[$0] } + [result, previous, next, close])
         // What there isn't room for goes first, and all of it is in the menu too.
-        for (option, _) in options {
+        for option in options {
             if let toggle = toggles[option] {
                 findRow.setVisibilityPriority(.init(300), for: toggle)
             }
@@ -129,10 +129,11 @@ final class FindBar: NSView {
         findRow.setVisibilityPriority(.init(400), for: previous)
         findRow.setVisibilityPriority(.init(400), for: next)
 
-        let replaceAll = button(for: "replaceAll", title: String(localized: "Replace All"))
-        let selectAll = button(for: "selectMatches", title: String(localized: "Select All"))
+        let replaceAll = CommandButton("replaceAll", title: String(localized: "Replace All"), prepare: prepare)
+        let selectAll = CommandButton("selectMatches", title: String(localized: "Select All"), prepare: prepare)
         fill(replaceRow, with: [
-            replacement, button(for: "replaceNext", title: String(localized: "Replace")), replaceAll, selectAll,
+            replacement, CommandButton("replaceNext", title: String(localized: "Replace"), prepare: prepare),
+            replaceAll, selectAll,
         ])
         replaceRow.setVisibilityPriority(.init(300), for: selectAll)
         replaceRow.setVisibilityPriority(.init(400), for: replaceAll)
@@ -146,40 +147,6 @@ final class FindBar: NSView {
         row.distribution = .fill
         row.setClippingResistancePriority(.init(1), for: .horizontal)
         addSubview(row)
-    }
-
-    /// A button that runs one of the commands.
-    private func button(
-        for id: String, symbol: String? = nil, title: String? = nil, isToggle: Bool = false
-    ) -> NSButton {
-        let command = Command.withID(id)
-        let button = NSButton(title: title ?? "", target: self, action: #selector(commandClicked(_:)))
-        button.identifier = NSUserInterfaceItemIdentifier(id)
-        button.toolTip = command?.title
-        button.setAccessibilityLabel(command?.title)
-        button.bezelStyle = symbol == nil ? .push : .accessoryBarAction
-        if let symbol {
-            button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: command?.title)
-            button.imagePosition = .imageOnly
-        }
-        if id == "searchOption.regex" {
-            // Better known than any symbol for it.
-            button.title = ".*"
-            button.image = nil
-            button.imagePosition = .noImage
-        }
-        if isToggle {
-            button.setButtonType(.pushOnPushOff)
-            button.bezelStyle = .accessoryBar
-        }
-        return button
-    }
-
-    @objc private func commandClicked(_ sender: NSButton) {
-        finding.becomeActive()
-        if let command = sender.identifier.flatMap({ Command.withID($0.rawValue) }) {
-            NSApp.sendAction(command.action, to: nil, from: command.menuItem())
-        }
     }
 
     @objc private func closeClicked() {

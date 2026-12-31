@@ -24,6 +24,8 @@ final class FileTab {
     private var waitingPath: String
     // Where to go once the text is here.
     private var waitingPosition: EditorPosition?
+    // What to do there, for a place that has to be worked out from the text.
+    private var arriving: ((EditorCanvas) -> Void)?
     // Whether its lines are on screen, and only the cursor has to wait.
     private var isShowingPosition = false
     fileprivate var wantsFocus = false
@@ -81,12 +83,6 @@ final class FileTab {
             return nil
         }
         return editor?.finding ?? (viewer as? PDFTabView)?.finding
-    }
-
-    var record: EditorAreaRecord.TabRecord {
-        .init(
-            path: path, position: position, isPinned: isPinned, preview: previewMode == .code ? nil : previewMode
-        )
     }
 
     var window: NSWindow? {
@@ -221,6 +217,29 @@ final class FileTab {
         }
         isShowingPosition = false
         editor.refresh()
+        arrive()
+    }
+
+    /// Goes to about a line, and selects something there once all of the text is here.
+    func go(near line: Int64, _ select: @escaping (EditorCanvas) -> Void) {
+        arriving = select
+        if file?.isReady == true, editor != nil {
+            arrive()
+            return
+        }
+        let linesAbove: Int64 = 8
+        let place = EditorPosition.Place(line: line)
+        go(to: EditorPosition(anchor: place, head: place, topLine: max(line - linesAbove, 0)))
+    }
+
+    /// How far to scroll depends on the editor's size, so this waits until it has one.
+    private func arrive() {
+        guard file?.isReady == true, let editor, editor.superview != nil, let select = arriving.take() else {
+            return
+        }
+        editor.layoutSubtreeIfNeeded()
+        select(editor.canvas)
+        editor.canvas.didMoveSelection(isFarAway: true)
     }
 
     func go(to position: EditorPosition) {
@@ -254,6 +273,7 @@ final class FileTab {
         restorePosition()
         arrangePreview()
         part?.show(self)
+        arrive()
         if wantsFocus {
             focus()
         }

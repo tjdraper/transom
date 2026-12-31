@@ -193,12 +193,8 @@ final class FakeRunner: Sendable {
                     "documentId": .string("doc_2"), "path": .string("/b"), "version": .integer(1),
                     "conflicts": .integer(0),
                 ])])]))
-            case "never/answered", "cancel":
-                return nil
-            case "echo":
-                return Envelope(id: request.id, result: params)
             default:
-                return Envelope(id: request.id, result: .object([:]))
+                return try Self.other(request, params, on: contents.connection)
             }
         }
     }
@@ -289,5 +285,33 @@ final class FakeRunner: Sendable {
         before == after ? .array([]) : try JSONValue(encoding: [
             Change(start: 0, end: ByteOffset(endOf: before), text: after),
         ])
+    }
+}
+
+/// What has nothing to do with the document.
+extension FakeRunner {
+    private static func other(
+        _ request: Envelope, _ params: JSONValue, on connection: Connection?
+    ) throws -> Envelope? {
+        switch request.method {
+        case "search/text": try search(params, as: request.id, on: connection)
+        case "never/answered", "cancel": nil
+        case "echo": Envelope(id: request.id, result: params)
+        default: Envelope(id: request.id, result: .object([:]))
+        }
+    }
+
+    /// Finds one match of anything but `never`, which it goes on looking for.
+    private static func search(
+        _ params: JSONValue, as id: Int64?, on connection: Connection?
+    ) throws -> Envelope? {
+        guard let id, params.members["query"] != .string("never") else {
+            return nil
+        }
+        let match = TextMatch(start: 0, end: 5, line: 0, lineStart: 0, text: "total")
+        let found = SearchFound(id: id, files: [FoundText(path: "/a", revision: "r_1", matches: [match])])
+        try connection?.give(Envelope(method: "search/found", params: try JSONValue(encoding: found)))
+        let result = TextSearchResult(files: 1, matches: 1, limited: false)
+        return Envelope(id: id, result: try JSONValue(encoding: result))
     }
 }

@@ -37,8 +37,8 @@ struct PaletteSearchTests {
 
     @Test func whatWasTypedIsMarked() throws {
         let match = try #require(PaletteSearch.matches(for: "wr lines", in: entries, recent: []).first)
-        #expect(match.parts.map(\.text) == ["Wr", "ap ", "Lines"])
-        #expect(match.parts.map(\.isTyped) == [true, false, true])
+        #expect(match.name.parts.map(\.text) == ["Wr", "ap ", "Lines"])
+        #expect(match.name.parts.map(\.isTyped) == [true, false, true])
     }
 
     @Test func recentCommandsAreKeptOnceEach() throws {

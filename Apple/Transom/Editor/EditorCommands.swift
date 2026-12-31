@@ -30,7 +30,7 @@ extension EditorCanvas: NSMenuItemValidation {
         case #selector(paste(_:)), #selector(pasteAsIs(_:)):
             return file.isReady && NSPasteboard.general.string(forType: .string) != nil
         case #selector(undo(_:)):
-            return file.isReady && document.canUndo()
+            return file.isReady && (document.canUndo() || file.lastReplacement != nil)
         case #selector(redo(_:)):
             return file.isReady && document.canRedo()
         case let action where Self.foldingCommands.contains(action):
@@ -48,7 +48,6 @@ extension EditorCanvas: NSMenuItemValidation {
 
     // MARK: Undo and the pasteboard
 
-    @objc func undo(_: Any?) { edit { $0.undo() } }
     @objc func redo(_: Any?) { edit { $0.redo() } }
 
     @objc func copy(_: Any?) {

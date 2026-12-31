@@ -142,8 +142,7 @@ final class BreadcrumbBar: NSView {
         let list = BreadcrumbMenu(
             of: folder, in: part.project, onPath: Set(shown.map(\.path))
         ) { [weak part] path in
-            part?.becomeActive()
-            part?.area?.open(path)
+            part?.open(path)
         }
         self.list = list
         list.popUp(from: button)

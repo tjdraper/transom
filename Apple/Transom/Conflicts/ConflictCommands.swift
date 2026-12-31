@@ -18,7 +18,7 @@ extension OpenFile {
 extension EditorWindowController {
     /// Whether a command about a conflict can run, or nil when it's about something else.
     func canSettle(_ item: NSMenuItem) -> Bool? {
-        let tab = area.front
+        let tab = front
         let settling = tab?.file?.settling
         let names = settling.map(ConflictNames.init)
         switch item.action {
@@ -53,7 +53,7 @@ extension EditorWindowController {
 
     /// Shows both versions, or the editor again.
     @objc func compareVersions(_: Any?) {
-        guard let tab = area.front else {
+        guard let tab = front else {
             return
         }
         if tab.comparison == nil {
@@ -72,12 +72,12 @@ extension EditorWindowController {
         settle { client, link, settling in try await client.useOther(settling.ids, in: link) }
     }
 
-    @objc func chooseMine(_: Any?) { area.front?.comparison?.choose(.Mine) }
-    @objc func chooseTheirs(_: Any?) { area.front?.comparison?.choose(.Theirs) }
-    @objc func chooseBoth(_: Any?) { area.front?.comparison?.choose(.Both) }
+    @objc func chooseMine(_: Any?) { front?.comparison?.choose(.Mine) }
+    @objc func chooseTheirs(_: Any?) { front?.comparison?.choose(.Theirs) }
+    @objc func chooseBoth(_: Any?) { front?.comparison?.choose(.Both) }
 
     @objc func finishComparing(_: Any?) {
-        guard let versions = area.front?.comparison?.versions, versions.isAllChosen else {
+        guard let versions = front?.comparison?.versions, versions.isAllChosen else {
             NSSound.beep()
             return
         }
@@ -89,7 +89,7 @@ extension EditorWindowController {
     private func settle(
         _ settling: @escaping (RunnerClient, DocumentLink, ConflictsToSettle) async throws -> Void
     ) {
-        guard let tab = area.front, let file = tab.file, let link = file.link, let conflicts = file.settling,
+        guard let tab = front, let file = tab.file, let link = file.link, let conflicts = file.settling,
               !file.isSettling else {
             NSSound.beep()
             return

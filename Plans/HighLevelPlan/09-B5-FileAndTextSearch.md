@@ -48,6 +48,7 @@ The names of all 372,000 files take 57 MB while they're kept.
 - **A recent file gets a head start, and isn't always first.** A much better match, such as the whole name, still wins. The time a file was last opened is kept with its document, so it follows a file that's renamed.
 - **A search's `revision` covers the encoding too.** The same bytes are another text in another encoding, and a replacement would have gone in the wrong place.
 - **`\r\n` counts as one line ending,** so a pattern never splits one, and a new line in a replacement becomes what the file has.
+- **Replacements have the find bar's letters for case,** such as `\U`, since C12.
 - **What means nothing in a replacement stays as it is.** `$total` is common in PHP, and dropping it silently would lose text.
 
 ## Limits

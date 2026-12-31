@@ -3,6 +3,8 @@ import AppKit
 
 /// What a window does as its editors change.
 protocol EditorAreaOwner: AnyObject {
+    /// One of its editors is being used, and not one elsewhere in the window.
+    func areaUsed()
     /// Another tab is in front in the part being used, or another part is.
     func frontChanged()
     /// Something about a tab did, such as its name or whether it's unsaved.
@@ -280,6 +282,7 @@ extension EditorArea {
 
 extension EditorArea {
     func activate(_ part: EditorPart) {
+        owner?.areaUsed()
         guard active !== part else {
             return
         }
@@ -295,12 +298,6 @@ extension EditorArea {
             return
         }
         parts[(index + step + parts.count) % parts.count].focus()
-    }
-
-    func refreshEditors() {
-        for part in parts {
-            part.front?.cameBack()
-        }
     }
 
     // MARK: What the parts say

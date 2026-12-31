@@ -25,21 +25,42 @@ class EditorWindowController: NSWindowController, EditorAreaOwner, NSWindowDeleg
         fatalError("Not used from a nib")
     }
 
+    /// The tab being used, which commands about a file's text work on.
+    var front: FileTab? {
+        area.front
+    }
+
+    /// While finding in all of the project's files.
+    var searchPanel: SearchPanel? {
+        nil
+    }
+
+    /// Everything that shows a file.
+    var parts: [EditorPart] {
+        area.parts
+    }
+
+    /// The editors, and whatever else is above the status bar.
+    var editors: NSView {
+        area.view
+    }
+
     /// The editors, with the status bar below them.
     func makeContent() -> NSViewController {
         let content = NSViewController()
         let view = NSView()
         content.view = view
         content.addChild(area)
-        for part in [area.view, statusBar] {
+        let editors = editors
+        for part in [editors, statusBar] {
             part.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(part)
         }
         NSLayoutConstraint.activate([
-            area.view.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            area.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            area.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            area.view.bottomAnchor.constraint(equalTo: statusBar.topAnchor),
+            editors.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            editors.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            editors.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            editors.bottomAnchor.constraint(equalTo: statusBar.topAnchor),
             statusBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             statusBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             statusBar.bottomAnchor.constraint(equalTo: view.bottomAnchor),
@@ -58,7 +79,7 @@ class EditorWindowController: NSWindowController, EditorAreaOwner, NSWindowDeleg
     }
 
     func showUnsaved() {
-        for part in area.parts {
+        for part in parts {
             part.tabBar.update()
         }
         statusBar.update()
@@ -74,8 +95,20 @@ class EditorWindowController: NSWindowController, EditorAreaOwner, NSWindowDeleg
 
     // MARK: What the editors say
 
+    func areaUsed() {
+        showStatus()
+    }
+
+    func showStatus() {
+        if statusBar.tab !== front {
+            statusBar.tab = front
+        }
+    }
+
     func frontChanged() {
-        statusBar.tab = area.front
+        showStatus()
+        statusBar.update()
+        area.front.map { project.recentFiles.add($0.path) }
         showTitle()
     }
 
@@ -104,13 +137,20 @@ class EditorWindowController: NSWindowController, EditorAreaOwner, NSWindowDeleg
 
     func windowDidBecomeKey(_: Notification) {
         MainMenu.showShortcuts(in: .active)
-        area.refreshEditors()
+        area.front.map { project.recentFiles.add($0.path) }
+        refreshEditors()
         statusBar.update()
     }
 
     func windowDidChangeOcclusionState(_: Notification) {
         if window?.isVisible == true {
-            area.refreshEditors()
+            refreshEditors()
+        }
+    }
+
+    private func refreshEditors() {
+        for part in parts {
+            part.front?.cameBack()
         }
     }
 

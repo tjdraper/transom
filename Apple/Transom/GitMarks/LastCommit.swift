@@ -78,4 +78,32 @@ final class LastCommit {
 private nonisolated struct Handoff: @unchecked Sendable {
     let job: transom.CompareJob
 }
+
+extension OpenFile {
+    /// Whether Git has nothing of it yet, and doesn't ignore it.
+    var isNewToGit: Bool {
+        lastCommit.isNew
+    }
+
+    /// Marks what's changed since the last commit, once all of the text is here.
+    func readLastCommit() {
+        if isReady {
+            lastCommit.read(path, from: runner.client) { [weak self] in
+                self?.showText()
+            }
+        }
+    }
+
+    func compareIfNeeded() {
+        lastCommit.compareIfNeeded { [weak self] in
+            self?.showText()
+        }
+    }
+
+    /// Asks for all that the runner only goes on telling to a connection that asked.
+    func askAgain() {
+        readEditorConfig()
+        readLastCommit()
+    }
+}
 #endif

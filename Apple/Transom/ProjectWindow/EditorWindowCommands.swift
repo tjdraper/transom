@@ -17,20 +17,29 @@ extension EditorWindowController: NSMenuItemValidation {
         #selector(goToBreadcrumbs(_:)), #selector(openElsewhere(_:)),
     ]
 
-    /// The tab a command is about: the one whose own menu it's in, or the one in front.
+    /// The tab whose file a command is about: the one whose own menu it's in, or the one being used.
     func tab(for sender: Any?) -> FileTab? {
-        ((sender as? NSMenuItem)?.menu as? FileTabMenu)?.tab ?? area.front
+        (sender as? NSMenuItem).flatMap(Self.menuTab) ?? front
+    }
+
+    /// The same, for a command that closes or arranges tabs, which only those in the window's own editors have.
+    private func arrangedTab(for sender: Any?) -> FileTab? {
+        (sender as? NSMenuItem).flatMap(Self.menuTab) ?? area.front
+    }
+
+    private static func menuTab(_ item: NSMenuItem) -> FileTab? {
+        (item.menu as? FileTabMenu)?.tab
     }
 
     private var file: OpenFile? {
-        area.front?.file
+        front?.file
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         guard let action = item.action else {
             return true
         }
-        if let isPossible = canFind(item) {
+        if let isPossible = canSearch(item) ?? canFind(item) {
             return isPossible
         }
         item.state = isChosen(action, item.representedObject as? String) ? .on : .off
@@ -48,14 +57,14 @@ extension EditorWindowController: NSMenuItemValidation {
         case #selector(saveAll(_:)):
             return project.hasUnsaved
         case #selector(closeTab(_:)):
-            item.title = tab == nil ? String(localized: "Close Project") : String(localized: "Close File Tab")
+            item.title = closingTitle(for: item)
             return true
         case #selector(revealOpenFile(_:)):
             return tab?.path.isInside(project.project.path) == true
         case #selector(showProjectWindow(_:)):
             return self is FileWindowController
         default:
-            return canArrange(action, tab, item)
+            return canArrange(action, arrangedTab(for: item), item)
         }
     }
 
@@ -121,7 +130,7 @@ extension EditorWindowController: NSMenuItemValidation {
             return
         }
         guard file.settling == nil else {
-            area.front?.part?.pointOutChange()
+            front?.part?.pointOutChange()
             return
         }
         Task.immediate { [client = project.runner.client] in
@@ -180,7 +189,9 @@ extension EditorWindowController: NSMenuItemValidation {
 
     /// Without a file open, there's only the window itself to close.
     @objc func closeTab(_ sender: Any?) {
-        if let tab = tab(for: sender) {
+        if isInSearch, (sender as? NSMenuItem).flatMap(Self.menuTab) == nil {
+            closeSearch(nil)
+        } else if let tab = arrangedTab(for: sender) {
             area.close(tab)
         } else {
             window?.performClose(nil)
@@ -189,7 +200,7 @@ extension EditorWindowController: NSMenuItemValidation {
 
     /// Leaves pinned tabs open.
     @objc func closeOtherTabs(_ sender: Any?) {
-        guard let tab = tab(for: sender), let part = tab.part else {
+        guard let tab = arrangedTab(for: sender), let part = tab.part else {
             return
         }
         part.show(tab)
@@ -198,8 +209,16 @@ extension EditorWindowController: NSMenuItemValidation {
         }
     }
 
+    private func closingTitle(for item: NSMenuItem) -> String {
+        if isInSearch, Self.menuTab(item) == nil {
+            return String(localized: "Close Search Results")
+        }
+        return arrangedTab(for: item) == nil
+            ? String(localized: "Close Project") : String(localized: "Close File Tab")
+    }
+
     @objc func closeTabsToRight(_ sender: Any?) {
-        for other in tabsToRight(of: tab(for: sender)) {
+        for other in tabsToRight(of: arrangedTab(for: sender)) {
             area.close(other)
         }
     }
@@ -223,25 +242,25 @@ extension EditorWindowController: NSMenuItemValidation {
     // MARK: Arranging tabs
 
     @objc func togglePin(_ sender: Any?) {
-        if let tab = tab(for: sender) {
+        if let tab = arrangedTab(for: sender) {
             tab.part?.setPinned(!tab.isPinned, tab)
         }
     }
 
     @objc func splitRight(_ sender: Any?) {
-        if let tab = tab(for: sender) {
+        if let tab = arrangedTab(for: sender) {
             area.splitCopying(tab, to: .right)
         }
     }
 
     @objc func splitDown(_ sender: Any?) {
-        if let tab = tab(for: sender) {
+        if let tab = arrangedTab(for: sender) {
             area.splitCopying(tab, to: .bottom)
         }
     }
 
     @objc func moveTabToFileWindow(_ sender: Any?) {
-        if let tab = tab(for: sender) {
+        if let tab = arrangedTab(for: sender) {
             ProjectWindows.shared.moveToNewWindow(tab)
         }
     }
@@ -287,41 +306,6 @@ extension EditorWindowController: NSMenuItemValidation {
 
     @objc func showPreviousEditor(_: Any?) {
         area.focusNeighbor(-1)
-    }
-
-    // MARK: The project
-
-    @objc func showProjectWindow(_: Any?) {
-        ProjectWindows.shared.window(of: project)?.window?.makeKeyAndOrderFront(nil)
-    }
-
-    @objc func focusFileTree(_: Any?) {
-        showProjectWindow(nil)
-        ProjectWindows.shared.window(of: project)?.split.focusTree()
-    }
-
-    @objc func revealOpenFile(_ sender: Any?) {
-        guard let tab = tab(for: sender) else {
-            return
-        }
-        focusFileTree(nil)
-        ProjectWindows.shared.window(of: project)?.split.pane.reveal(tab.path)
-    }
-
-    @objc func copyPath(_ sender: Any?) {
-        copy(tab(for: sender)?.path)
-    }
-
-    @objc func copyRelativePath(_ sender: Any?) {
-        copy(tab(for: sender)?.path.relative(to: project.project.path))
-    }
-
-    private func copy(_ path: String?) {
-        guard let path else {
-            return
-        }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(path, forType: .string)
     }
 
     // MARK: The text

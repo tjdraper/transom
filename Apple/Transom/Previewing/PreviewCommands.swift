@@ -43,7 +43,7 @@ extension EditorWindowController {
 
     @objc func showPreview(_ sender: NSMenuItem) {
         if let mode = (sender.representedObject as? String).flatMap(PreviewMode.init) {
-            area.front?.show(mode)
+            front?.show(mode)
         }
     }
 }

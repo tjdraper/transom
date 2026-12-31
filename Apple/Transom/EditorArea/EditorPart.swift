@@ -3,7 +3,7 @@ import AppKit
 import TransomKit
 
 /// Part of a window's editors: a bar of tabs, and the file of the one in front.
-final class EditorPart: NSView {
+class EditorPart: NSView {
     private static let smallestSize = NSSize(width: 160, height: 110)
 
     let project: OpenProject
@@ -57,7 +57,17 @@ final class EditorPart: NSView {
     }
 
     private var barsHeight: CGFloat {
-        tabs.isEmpty ? 0 : FileTabBar.height + (showsBreadcrumbs ? BreadcrumbBar.height : 0)
+        tabs.isEmpty ? 0 : tabBarHeight + (showsBreadcrumbs ? BreadcrumbBar.height : 0)
+    }
+
+    /// 0 for a part without one.
+    var tabBarHeight: CGFloat {
+        FileTabBar.height
+    }
+
+    /// What it says before a file is open in it.
+    var emptyText: String {
+        String(localized: "No file is open.")
     }
 
     private var contentFrame: NSRect {
@@ -79,11 +89,11 @@ final class EditorPart: NSView {
 
     private func layOutContent() {
         breadcrumbs.isHidden = !showsBreadcrumbs
-        breadcrumbs.frame = NSRect(x: 0, y: FileTabBar.height, width: bounds.width, height: BreadcrumbBar.height)
+        breadcrumbs.frame = NSRect(x: 0, y: tabBarHeight, width: bounds.width, height: BreadcrumbBar.height)
         changeBar.isHidden = !changeBar.isNeeded
         changeBar.frame = NSRect(x: 0, y: barsHeight, width: bounds.width, height: FileChangeBar.height)
-        tabBar.isHidden = tabs.isEmpty
-        tabBar.frame = NSRect(x: 0, y: 0, width: bounds.width, height: FileTabBar.height)
+        tabBar.isHidden = tabs.isEmpty || tabBarHeight == 0
+        tabBar.frame = NSRect(x: 0, y: 0, width: bounds.width, height: tabBarHeight)
         notice.frame = contentFrame
         front?.content?.frame = contentFrame
         dropMark.frame = dropMark.edge?.half(of: contentFrame) ?? contentFrame
@@ -193,6 +203,12 @@ final class EditorPart: NSView {
         area?.activate(self)
     }
 
+    /// Opens another file from this one, such as one beside it.
+    func open(_ path: String) {
+        becomeActive()
+        area?.open(path)
+    }
+
     // MARK: What the tabs say
 
     private func tabsChanged() {
@@ -219,7 +235,7 @@ final class EditorPart: NSView {
 
     private func showNotice() {
         guard let front else {
-            notice.show(String(localized: "No file is open."), canTryAgain: false)
+            notice.show(emptyText, canTryAgain: false)
             return
         }
         if let picture = front.file?.picture, front.content == nil {
@@ -231,8 +247,11 @@ final class EditorPart: NSView {
         notice.show(refusal?.text ?? "", canTryAgain: refusal?.canTryAgain ?? false)
     }
 
-    // MARK: Dropping a tab, or files from the tree
+}
 
+// MARK: - Dropping a tab, or files from the tree
+
+extension EditorPart {
     override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
         draggingUpdated(sender)
     }
@@ -338,58 +357,6 @@ extension EditorPart {
     /// Draws the eye to the bar over the editor.
     func pointOutChange() {
         changeBar.flash()
-    }
-}
-
-/// Where a tab goes when it's dropped by a side of an editor.
-enum EditorEdge: CaseIterable {
-    case left, right, top, bottom
-
-    var isSideBySide: Bool {
-        self == .left || self == .right
-    }
-
-    var isAfter: Bool {
-        self == .right || self == .bottom
-    }
-
-    /// The side a point is near, or nil in the middle.
-    static func near(_ point: NSPoint, in rect: NSRect) -> EditorEdge? {
-        guard rect.contains(point) else {
-            return nil
-        }
-        let nearness = 0.25
-        let x = (point.x - rect.minX) / rect.width
-        let y = (point.y - rect.minY) / rect.height
-        let distances: [(EditorEdge, CGFloat)] = [(.left, x), (.right, 1 - x), (.top, y), (.bottom, 1 - y)]
-        return distances.filter { $0.1 < nearness }.min { $0.1 < $1.1 }?.0
-    }
-
-    /// That side's half, counting from the top.
-    func half(of rect: NSRect) -> NSRect {
-        let (first, second) = isSideBySide
-            ? rect.divided(atDistance: rect.width / 2, from: .minXEdge)
-            : rect.divided(atDistance: rect.height / 2, from: .minYEdge)
-        return isAfter ? second : first
-    }
-}
-
-/// Shows where a dragged tab would go.
-private final class EditorDropMark: NSView {
-    var edge: EditorEdge?
-
-    override var wantsUpdateLayer: Bool {
-        true
-    }
-
-    override func updateLayer() {
-        layer?.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(0.2).cgColor
-        layer?.borderColor = NSColor.controlAccentColor.withAlphaComponent(0.6).cgColor
-        layer?.borderWidth = 1
-    }
-
-    override func hitTest(_: NSPoint) -> NSView? {
-        nil
     }
 }
 #endif

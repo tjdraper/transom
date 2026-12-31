@@ -9,6 +9,11 @@ final class ProjectWindowController: EditorWindowController {
     /// Whether this was its window's front tab before a relaunch, until it is again.
     var wasInFront = false
     private let projectMenu = ProjectMenu()
+    private let editorsAndSearch = EditorSplit(isSideBySide: false)
+    // It keeps what it found while it's closed.
+    private lazy var search = SearchPanel(in: project)
+    private var isSearchOpen = false
+    private var searchShare: CGFloat = 0.45
 
     init(project: OpenProject, tree: TreeState = TreeState()) {
         split = ProjectSplitViewController(tree: FileTreePane(project: project, state: tree))
@@ -21,6 +26,7 @@ final class ProjectWindowController: EditorWindowController {
         window.contentMinSize = NSSize(width: 480, height: 240)
         window.identifier = WindowRestoration.project
         super.init(project: project, window: window)
+        editorsAndSearch.setViews([area.view], shares: [1])
         split.add(makeContent())
         split.pane.window = self
         split.onTreeChange = { [weak self] in
@@ -29,6 +35,66 @@ final class ProjectWindowController: EditorWindowController {
         window.toolbar = makeToolbar()
         showTitle()
     }
+
+    // MARK: Finding in files
+
+    override var editors: NSView {
+        editorsAndSearch
+    }
+
+    override var searchPanel: SearchPanel? {
+        isSearchOpen ? search : nil
+    }
+
+    override var front: FileTab? {
+        guard let searchPanel, searchPanel.isPreviewUsed else {
+            return area.front
+        }
+        return searchPanel.previewed
+    }
+
+    override var parts: [EditorPart] {
+        area.parts + (searchPanel.map { [$0.part] } ?? [])
+    }
+
+    override func areaUsed() {
+        searchPanel?.editorsUsed()
+        super.areaUsed()
+    }
+
+    func openSearch(replacing: Bool, lookingFor text: String?) {
+        if let folders = split.pane.searchedFolders {
+            search.look(in: folders.paths, includingIgnored: folders.areIgnored)
+        }
+        window?.makeKeyAndOrderFront(nil)
+        if !isSearchOpen {
+            isSearchOpen = true
+            search.controller = self
+            editorsAndSearch.setViews([area.view, search], shares: [1 - searchShare, searchShare])
+        }
+        search.open(replacing: replacing, lookingFor: text)
+    }
+
+    func closeSearch() {
+        guard isSearchOpen else {
+            return
+        }
+        let hadKeyboard = search.hasKeyboard
+        searchShare = editorsAndSearch.shares.last ?? searchShare
+        search.close()
+        isSearchOpen = false
+        editorsAndSearch.setViews([area.view], shares: [1])
+        showStatus()
+        if hadKeyboard {
+            if let front = area.front {
+                front.focus()
+            } else {
+                split.focusTree()
+            }
+        }
+    }
+
+    // MARK: The window
 
     var isInFront: Bool {
         guard let window, window.isVisible else {
@@ -111,6 +177,7 @@ final class ProjectWindowController: EditorWindowController {
     }
 
     override func windowWillClose(_ notification: Notification) {
+        closeSearch()
         super.windowWillClose(notification)
         ProjectWindows.shared.closed(self)
     }

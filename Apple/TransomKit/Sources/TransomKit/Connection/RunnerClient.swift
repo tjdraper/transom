@@ -34,6 +34,8 @@ public actor RunnerClient {
     var isStopped = false
     private var failures = 0
     private var answers: [Int64: CheckedContinuation<JSONValue, any Error>] = [:]
+    /// Who hears what each search finds, by its request's ID, until it's answered.
+    var searches: [Int64: AsyncThrowingStream<TextSearchStep, any Error>.Continuation] = [:]
     private var messagesReceived = 0
     private var watchdog: Task<Void, Never>?
 
@@ -125,11 +127,19 @@ public actor RunnerClient {
     public func request<Answer: Decodable & Sendable>(
         _ method: String, _ params: some Encodable & Sendable, as type: Answer.Type = Answer.self
     ) async throws -> Answer {
+        try await answer(to: method, params).decode(as: type)
+    }
+
+    /// `onAsking` is given the request's ID before it's sent.
+    func answer(
+        to method: String, _ params: some Encodable & Sendable, onAsking: ((Int64) -> Void)? = nil
+    ) async throws -> JSONValue {
         guard session.isReady, transport != nil else {
             throw NotConnected()
         }
         let id = try session.request(method, params: params)
-        let result = try await withTaskCancellationHandler {
+        onAsking?(id)
+        return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { answer in
                 answers[id] = answer
                 pump()
@@ -137,7 +147,6 @@ public actor RunnerClient {
         } onCancel: {
             Task { await self.cancel(id) }
         }
-        return try result.decode(as: type)
     }
 
     private func cancel(_ id: Int64) {
@@ -189,6 +198,7 @@ public actor RunnerClient {
         updateLinks()
         let lost = answers
         answers = [:]
+        searches = [:]
         for answer in lost.values {
             answer.resume(throwing: NotConnected())
         }
@@ -290,6 +300,7 @@ extension RunnerClient {
 
     private func pass(on envelope: Envelope) throws {
         if let id = envelope.id {
+            searches[id] = nil
             guard let answer = answers.removeValue(forKey: id) else {
                 return
             }
@@ -308,6 +319,8 @@ extension RunnerClient {
             report.yield(.foldersChanged(try params.decode(as: PathList.self).paths))
         case "editorConfig/changed", "git/changed":
             try passOnProjectChange(envelope.method, params)
+        case "search/found":
+            try passOnFound(params)
         case "documents/unsaved":
             report.yield(.unsaved(try params.decode(as: UnsavedDocuments.self)))
         default:

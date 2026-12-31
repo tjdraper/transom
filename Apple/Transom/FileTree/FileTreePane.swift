@@ -110,6 +110,21 @@ final class FileTreePane: NSViewController {
         open(outline.item(atRow: outline.clickedRow) as? TreeItem)
     }
 
+    /// The folders to search when the keyboard is in the tree: those that are selected, and those of selected files.
+    /// Nil when nothing is, or the keyboard is elsewhere.
+    var searchedFolders: (paths: [String], areIgnored: Bool)? {
+        let items = chosenInOutline
+        guard view.window?.firstResponder === outline, !items.isEmpty else {
+            return nil
+        }
+        let root = project.project.path
+        let paths = items.map { item in
+            let folder = item.isFolder ? item.path : item.path.parentPath
+            return folder.isInside(root) ? folder.relative(to: root) : ""
+        }
+        return (paths, items.contains(where: \.isIgnored))
+    }
+
     func openSelected() {
         let items = chosen
         if items.count == 1 {

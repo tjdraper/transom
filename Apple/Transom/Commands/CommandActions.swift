@@ -78,6 +78,10 @@ enum CommandActions {
         "selectMatches": #selector(EditorWindowController.selectMatches(_:)),
         "replaceNext": #selector(EditorWindowController.replaceNext(_:)),
         "replaceAll": #selector(EditorWindowController.replaceAll(_:)),
+        "findInFiles": #selector(EditorWindowController.findInFiles(_:)),
+        "replaceInFiles": #selector(EditorWindowController.replaceInFiles(_:)),
+        "replaceChosen": #selector(EditorWindowController.replaceChosen(_:)),
+        "closeSearch": #selector(EditorWindowController.closeSearch(_:)),
         "searchOption": #selector(EditorWindowController.toggleSearchOption(_:)),
         "duplicateLines": #selector(EditorCanvas.duplicateLines(_:)),
         "removeLines": #selector(EditorCanvas.removeLines(_:)),
@@ -118,6 +122,10 @@ enum CommandActions {
     ]
 
     private static let navigate: [String: Selector] = [
+        "goToFile": #selector(EditorWindowController.goToFile(_:)),
+        "recentFiles": #selector(EditorWindowController.showRecentFiles(_:)),
+        "nextResult": #selector(EditorWindowController.goToNextResult(_:)),
+        "previousResult": #selector(EditorWindowController.goToPreviousResult(_:)),
         "goToLine": #selector(EditorWindowController.goToLine(_:)),
         "goToMatchingBracket": #selector(EditorCanvas.goToMatchingBracket(_:)),
         "goToBreadcrumbs": #selector(EditorWindowController.goToBreadcrumbs(_:)),

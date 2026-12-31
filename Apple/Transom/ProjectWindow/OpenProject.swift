@@ -19,6 +19,9 @@ final class OpenProject {
     /// Why the runner didn't open it.
     private(set) var failure: RunnerError?
     @ObservationIgnored var onUnsavedChange: (() -> Void)?
+    @ObservationIgnored var recentFiles = RecentFiles()
+    /// The replacements in many of its files that can be undone, and one that's being made. The last is the latest.
+    @ObservationIgnored var replacements: [GroupReplacement] = []
     @ObservationIgnored let undoManager = UndoManager()
     /// Whether its windows came back after a relaunch, and its runner hasn't answered yet.
     @ObservationIgnored var isComingBack = false

@@ -443,7 +443,7 @@ For each document it has open or has unanswered edits in, the client keeps the l
 - `limit`, the most matches to find
 - `replacement`, when replacing
 
-A regular expression has [RE2's syntax](https://github.com/google/re2/wiki/Syntax), and its `^` and `$` match at each line. In its `replacement`, `$1` or `${1}` is a group, `$0` the whole match, `${name}` a named group, `\n` a new line, `\t` a tab, and `\$` and `\\` a plain `$` and `\`. Anything else stays as it's written.
+A regular expression has [RE2's syntax](https://github.com/google/re2/wiki/Syntax), and its `^` and `$` match at each line. In its `replacement`, `$1` or `${1}` is a group, `$0` the whole match, `${name}` a named group, `\n` a new line, `\r` a return, `\t` a tab, and `\$` and `\\` a plain `$` and `\`. `\U` and `\L` make what follows upper or lower case, up to a `\E`, and `\u` and `\l` do that to one letter. Anything else stays as it's written.
 
 With several patterns in `include` or `exclude`, the last one that matches wins, and one that starts with `!` turns an earlier one around. Without any to `include`, every file is.
 

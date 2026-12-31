@@ -33,9 +33,12 @@ final class OpenFile {
     /// Whether a choice about its conflicts is on its way to the runner.
     var isSettling = false
 
+    /// The replacement in many files that made the last change to its text.
+    private(set) var lastReplacement: GroupReplacement?
+
     private(set) var link: DocumentLink?
     private let parsing: BackgroundParsing
-    private let lastCommit: LastCommit
+    let lastCommit: LastCommit
     // What its language was set to by hand, which its name then has no say in.
     private var chosenLanguage: transom.Language?
     private var editorConfig = transom.EditorConfigSettings()
@@ -263,7 +266,11 @@ final class OpenFile {
             )
         })
         document.clearPendingChanges()
-        hasTyped = hasTyped || !changes.isEmpty
+        if !changes.isEmpty {
+            hasTyped = true
+            lastReplacement = nil
+            ProjectWindows.shared.changed(self, changes)
+        }
         link.finishTyping(changes)
     }
 
@@ -314,36 +321,6 @@ final class OpenFile {
     }
 }
 
-// MARK: - The last commit
-
-extension OpenFile {
-    /// Whether Git has nothing of it yet, and doesn't ignore it.
-    var isNewToGit: Bool {
-        lastCommit.isNew
-    }
-
-    /// Marks what's changed since the last commit, once all of the text is here.
-    func readLastCommit() {
-        if isReady {
-            lastCommit.read(path, from: runner.client) { [weak self] in
-                self?.showText()
-            }
-        }
-    }
-
-    func compareIfNeeded() {
-        lastCommit.compareIfNeeded { [weak self] in
-            self?.showText()
-        }
-    }
-
-    /// Asks for all that the runner only goes on telling to a connection that asked.
-    func askAgain() {
-        readEditorConfig()
-        readLastCommit()
-    }
-}
-
 // MARK: - What arrives
 
 extension OpenFile {
@@ -361,6 +338,7 @@ extension OpenFile {
                 document.takeArrived(text.rope, transom.ByteRange(start: arrived.lowerBound, end: arrived.upperBound))
             case .finish:
                 isReady = true
+                lastReplacement = ProjectWindows.shared.replacement(in: self)
                 readFormat()
                 readLastCommit()
                 let milliseconds = Int((ContinuousClock.now - started) / .milliseconds(1))
@@ -369,6 +347,7 @@ extension OpenFile {
             case let .changes(changes): make(changes)
             case let .replacement(text):
                 document.replaceFromElsewhere(text.rope)
+                lastReplacement = nil
             }
         }
     }
@@ -380,6 +359,8 @@ extension OpenFile {
             document.addArriving(range, std.string(change.text))
         }
         document.applyArriving()
+        lastReplacement = ProjectWindows.shared.replacement(in: self, that: changes)
+        ProjectWindows.shared.changed(self, changes)
         if wasEmpty {
             readFormat()
         }

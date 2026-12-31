@@ -35,4 +35,12 @@ indirect enum EditorAreaRecord: Codable, Equatable {
         }
     }
 }
+
+extension FileTab {
+    var record: EditorAreaRecord.TabRecord {
+        .init(
+            path: path, position: position, isPinned: isPinned, preview: previewMode == .code ? nil : previewMode
+        )
+    }
+}
 #endif

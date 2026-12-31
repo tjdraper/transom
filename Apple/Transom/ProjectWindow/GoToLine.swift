@@ -4,7 +4,7 @@ import TransomCore
 
 extension EditorWindowController {
     @objc func goToLine(_: Any?) {
-        guard let editor = area.front?.editor, let window else {
+        guard let editor = front?.editor, let window else {
             return
         }
         let current = editor.canvas.document.place(of: editor.canvas.textView.primarySelection().head)
@@ -28,13 +28,27 @@ extension EditorWindowController {
     }
 
     private func go(to place: EditorPosition.Place) {
-        guard let canvas = area.front?.editor?.canvas else {
-            return
+        front?.go(toStartOf: place)
+        front?.focus()
+    }
+}
+
+extension FileTab {
+    func go(toStartOf place: EditorPosition.Place) {
+        go(near: place.line) { canvas in
+            let offset = canvas.document.offset(of: place)
+            canvas.select { $0.setSelection(offset, offset) }
         }
-        let offset = canvas.document.offset(of: place)
-        canvas.select { $0.setSelection(offset, offset) }
-        canvas.didMoveSelection()
-        area.front?.focus()
+    }
+}
+
+extension EditorArea {
+    /// Shows a file, at a place in it when there's one.
+    func open(_ path: String, goingTo place: EditorPosition.Place?) {
+        let tab = open(path)
+        if let place {
+            tab.go(toStartOf: place)
+        }
     }
 }
 #endif
