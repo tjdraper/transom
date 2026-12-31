@@ -110,16 +110,23 @@ On an M4 Mac with a 60 Hz display, in a Release build.
 
 ## Added later: shortcuts and lines on file tabs
 
-To be done before C15.
-
-- [ ] **Each file tab shows its shortcut,** dimmed, at its right end, such as `⌥⌘1`. The close button and the unsaved dot stay on the left.
+- [x] **Each file tab shows its shortcut,** dimmed, at its right end, such as `⌥⌘1`. The close button and the unsaved dot stay on the left.
   - Always there, with no key to hold first, but only in the editor in use when it's split, since that's where the shortcuts work.
   - It's the shortcut the command has now, the first when there are several, and nothing when it has none. It changes as soon as the shortcut does, from another device too.
   - The first eight tabs have theirs, and the last tab has that of Last File Tab when it's past the eighth. Any others show nothing.
-  - A tab that's too narrow drops its shortcut first, so the name keeps the room.
+  - It always shows, however narrow the tab is. The name is cut short to make room.
   - VoiceOver says it with the tab's name.
-- [ ] **A setting, Shortcuts on Tabs,** on by default, in Settings > Editor and the View menu, shared or only on one device as the others are (C14).
-- [ ] **A thin line between two file tabs,** as macOS's own window tabs have. There's none on either side of the tab in front. Look at what the system's do beside a tab under the pointer and while one is dragged, and do the same.
-- [ ] Tried in the app, in light and dark, with split editors, pinned tabs, and too many tabs to fit.
+- [x] **A setting, Shortcuts on Tabs,** on by default, in Settings > Editor and the View menu, shared or only on one device as the others are (C14).
+- [x] **A thin line between two file tabs,** as macOS's own window tabs have. There's none on either side of the tab in front. Look at what the system's do beside a tab under the pointer and while one is dragged, and do the same.
+- [x] Tried in the app, in light and dark, with split editors, pinned tabs, and too many tabs to fit.
 
-`EditorArea/FileTabView.swift` draws a tab, and `FileTabBar.swift` lays them out. `showTabByNumber` in `ProjectWindow/EditorWindowCommands.swift` says which tab each number means.
+**What the system's tabs do,** and file tabs now do too:
+
+- There's no line on either side of the tab in front, or of the one under the pointer.
+- While a tab is dragged, there's none on either side of the place it would go. The lines stay where they are as the other tabs move past.
+
+**Decisions:**
+
+- **A name moves over for its shortcut,** so it isn't always in the middle of a narrow tab. Only when that isn't enough is it cut short.
+- **The shortcut is never left out for want of room,** since a long name is cut short anyway.
+- **A pin goes before the shortcut.**

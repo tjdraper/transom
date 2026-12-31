@@ -83,6 +83,13 @@ final class ProjectWindows: NSObject {
         }
     }
 
+    /// Shows the shortcuts on every tab as they are now.
+    func shortcutsChanged() {
+        for part in projects.flatMap(windows(of:)).flatMap(\.parts) {
+            part.tabBar.update()
+        }
+    }
+
     /// Has every tree select the file in front, when that's turned on.
     func followOpenFiles() {
         for project in projects {

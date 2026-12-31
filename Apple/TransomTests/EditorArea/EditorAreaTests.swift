@@ -77,6 +77,59 @@ struct EditorAreaTests {
         #expect(shown == [["b", "c", "*d", "a"]])
     }
 
+    // MARK: Shortcuts on tabs
+
+    /// What VoiceOver says for each tab of a part.
+    private func spoken(in part: Int = 0) -> [String?] {
+        area.parts[part].tabBar.accessibilityTabs()?.map { ($0 as? FileTabView)?.accessibilityLabel() } ?? []
+    }
+
+    @Test func theFirstEightTabsAndTheLastHaveAShortcut() {
+        // Act and assert
+        open("a", "b", "c")
+        #expect(spoken() == ["a, ⌥⌘1", "b, ⌥⌘2", "c, ⌥⌘3"])
+        open("d", "e", "f", "g", "h")
+        #expect(spoken().last == "h, ⌥⌘8")
+        open("i", "j")
+        #expect(spoken().suffix(3) == ["h, ⌥⌘8", "i", "j, ⌥⌘9"])
+    }
+
+    @Test func aTabsShortcutFollowsItsPlace() throws {
+        open("a", "b")
+        area.active.setPinned(true, try tab("b"))
+        #expect(spoken() == ["b, ⌥⌘1, pinned", "a, ⌥⌘2"])
+        area.close(try tab("b"))
+        #expect(spoken() == ["a, ⌥⌘1"])
+    }
+
+    @Test func onlyThePartBeingUsedShowsShortcuts() throws {
+        // Act and assert
+        area.splitCopying(try #require(open("a")), to: .right)
+        #expect(spoken() == ["a"] && spoken(in: 1) == ["a, ⌥⌘1"])
+        area.activate(area.parts[0])
+        #expect(spoken() == ["a, ⌥⌘1"] && spoken(in: 1) == ["a"])
+        area.close(try tab("a"))
+        #expect(spoken() == ["a, ⌥⌘1"])
+    }
+
+    @Test func aTabHasTheShortcutItsCommandHasNow() throws {
+        // Arrange
+        let first = try #require(Command.withID("fileTab.1")), second = try #require(Command.withID("fileTab.2"))
+        defer {
+            try? Settings.shared.changeShortcuts([(first, nil), (second, nil)])
+            try? Settings.shared.changeDisplay { $0[.tabShortcuts] = true }
+        }
+        open("a", "b")
+
+        // Act and assert
+        try Settings.shared.changeShortcuts([(first, ["ctrl+1", "f5"].compactMap { Shortcut($0) }), (second, [])])
+        area.active.tabBar.update()
+        #expect(spoken() == ["a, ⌃1", "b"])
+        try Settings.shared.changeDisplay { $0[.tabShortcuts] = false }
+        area.active.tabBar.update()
+        #expect(spoken() == ["a", "b"])
+    }
+
     // MARK: Splits
 
     @Test func splittingShowsTheSameFileOnBothSides() throws {

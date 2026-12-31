@@ -108,6 +108,14 @@ class EditorPart: NSView {
         tabs.first { $0.path.utf8.elementsEqual(path.utf8) }
     }
 
+    /// The keys that go to a tab now, when its part is the one they work in and they're wanted on tabs.
+    func shortcut(ofTabAt index: Int) -> Shortcut? {
+        guard isActive, Settings.shared.display[.tabShortcuts] else {
+            return nil
+        }
+        return Command.showingFileTab(at: index, of: tabs.count)?.shortcuts.first
+    }
+
     private var pinnedCount: Int {
         tabs.prefix(while: \.isPinned).count
     }

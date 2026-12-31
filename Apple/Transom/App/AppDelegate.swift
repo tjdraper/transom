@@ -24,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         Settings.shared.onShortcutsChange = {
             MainMenu.shortcutsChanged()
+            ProjectWindows.shared.shortcutsChanged()
         }
         Settings.shared.onFilesChange = {
             FontLibrary.shared.readAgain()

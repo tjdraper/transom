@@ -2,19 +2,21 @@
 import AppKit
 import TransomKit
 
-/// One tab: a file's name, whether it's pinned or unsaved, and a button that closes it.
+/// One tab: a file's name, whether it's pinned or unsaved, its shortcut, and a button that closes it.
 final class FileTabView: NSView {
+    private static let sideRoom: CGFloat = 28
+
     let tab: FileTab
     private weak var bar: FileTabBar?
     private let label = NSTextField(labelWithString: "")
+    private let endMarks = FileTabEndMarks()
     private let closeButton = NSButton()
-    private let pin = FileTabView.mark("pin.fill", size: 9, color: .secondaryLabelColor)
     private let dot = FileTabView.mark("circle.fill", size: 9, color: .systemOrange)
     private let conflict = FileTabView.mark("exclamationmark.triangle.fill", size: 10, color: .systemOrange)
     private var isFront = false
     private var isInUse = true
     private var name = ""
-    private var isHovered = false
+    private(set) var isHovered = false
     private var pressedAt: NSPoint?
 
     init(tab: FileTab, bar: FileTabBar) {
@@ -29,24 +31,29 @@ final class FileTabView: NSView {
         closeButton.refusesFirstResponder = true
         closeButton.target = self
         closeButton.action = #selector(closeClicked)
-        for view in [label, closeButton, pin, dot, conflict] {
+        for view in [label, closeButton, endMarks, dot, conflict] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
+        // Weaker than the name's own width, so it moves over for the shortcut before it's cut short.
+        let isCentered = label.centerXAnchor.constraint(equalTo: centerXAnchor)
+        isCentered.priority = .defaultLow - 1
         NSLayoutConstraint.activate([
+            isCentered,
             closeButton.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6),
             closeButton.centerYAnchor.constraint(equalTo: centerYAnchor),
             closeButton.widthAnchor.constraint(equalToConstant: 16),
             closeButton.heightAnchor.constraint(equalToConstant: 16),
             label.centerYAnchor.constraint(equalTo: centerYAnchor),
-            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 28),
-            label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -28),
+            label.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: Self.sideRoom),
+            label.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -Self.sideRoom),
+            label.trailingAnchor.constraint(lessThanOrEqualTo: endMarks.leadingAnchor, constant: -FileTabEndMarks.gap),
             dot.centerXAnchor.constraint(equalTo: closeButton.centerXAnchor),
             dot.centerYAnchor.constraint(equalTo: centerYAnchor),
             conflict.centerXAnchor.constraint(equalTo: closeButton.centerXAnchor),
             conflict.centerYAnchor.constraint(equalTo: centerYAnchor),
-            pin.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -9),
-            pin.centerYAnchor.constraint(equalTo: centerYAnchor),
+            endMarks.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -FileTabEndMarks.margin),
+            endMarks.centerYAnchor.constraint(equalTo: centerYAnchor),
         ])
         setAccessibilityElement(true)
         setAccessibilityRole(.radioButton)
@@ -58,20 +65,13 @@ final class FileTabView: NSView {
         fatalError("Not used from a nib")
     }
 
-    private static func mark(_ symbol: String, size: CGFloat, color: NSColor) -> NSImageView {
-        let view = NSImageView(image: NSImage(systemSymbolName: symbol, accessibilityDescription: nil) ?? NSImage())
-        view.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: size, weight: .regular)
-        view.contentTintColor = color
-        return view
-    }
-
-    func show(_ name: String, isFront: Bool, isInUse: Bool) {
+    func show(_ name: String, isFront: Bool, isInUse: Bool, shortcut: String?) {
         self.name = name
         let path = tab.path.relative(to: tab.project.project.path)
         toolTip = tab.isDeleted ? String(localized: "\(path) was deleted") : path
         self.isFront = isFront
         self.isInUse = isInUse
-        pin.isHidden = !tab.isPinned
+        endMarks.show(isPinned: tab.isPinned, shortcut: shortcut)
         showState()
         describe(name)
     }
@@ -142,6 +142,7 @@ final class FileTabView: NSView {
         if self.isHovered != isHovered {
             self.isHovered = isHovered
             showState()
+            bar?.showLines()
         }
     }
 
@@ -266,6 +267,9 @@ final class FileTabView: NSView {
 
     private func describe(_ name: String) {
         var label = name
+        if let shortcut = endMarks.shortcut {
+            label += ", " + shortcut
+        }
         if tab.isPinned {
             label += ", " + String(localized: "pinned")
         }
@@ -299,6 +303,13 @@ final class FileTabView: NSView {
 }
 
 extension FileTabView {
+    fileprivate static func mark(_ symbol: String, size: CGFloat, color: NSColor) -> NSImageView {
+        let view = NSImageView(image: NSImage(systemSymbolName: symbol, accessibilityDescription: nil) ?? NSImage())
+        view.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: size, weight: .regular)
+        view.contentTintColor = color
+        return view
+    }
+
     /// With a line through it once the file is gone.
     fileprivate func showName() {
         let style = NSMutableParagraphStyle()

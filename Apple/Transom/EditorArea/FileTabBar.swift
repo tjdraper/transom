@@ -14,6 +14,7 @@ final class FileTabBar: NSView {
     private let scrollView = FileTabScrollView()
     private let strip = FileTabStrip()
     private var views: [FileTabView] = []
+    private let lines = FileTabLines()
     // Where a dragged tab would go, which the others make room for.
     private var dropIndex: Int?
     private var dragged: FileTab?
@@ -26,6 +27,7 @@ final class FileTabBar: NSView {
         scrollView.verticalScrollElasticity = .none
         scrollView.automaticallyAdjustsContentInsets = false
         scrollView.documentView = strip
+        strip.addSubview(lines)
         scrollView.wantsLayer = true
         scrollView.layer?.masksToBounds = true
         addSubview(track)
@@ -91,15 +93,17 @@ final class FileTabBar: NSView {
             return
         }
         let names = Dictionary(grouping: part.area?.tabs ?? part.tabs) { $0.path.lastPathComponent }
-        for view in views {
+        for (index, view) in views.enumerated() {
             let name = view.tab.path.lastPathComponent
             // Two tabs on the same file don't need telling apart.
             let isRepeated = Set((names[name] ?? []).map(\.path)).count > 1
             let folder = view.tab.path.parentPath.lastPathComponent
             view.show(
-                isRepeated ? "\(name) — \(folder)" : name, isFront: view.tab === part.front, isInUse: part.isActive
+                isRepeated ? "\(name) — \(folder)" : name, isFront: view.tab === part.front, isInUse: part.isActive,
+                shortcut: part.shortcut(ofTabAt: index)?.symbols
             )
         }
+        showLines()
     }
 
     /// Scrolls to the tab in front.
@@ -112,19 +116,18 @@ final class FileTabBar: NSView {
     }
 
     private var tabWidth: CGFloat {
-        let count = CGFloat(max(visibleCount, 1))
+        let count = CGFloat(max(slots.count, 1))
         let room = track.frame.width
         return max(Self.narrowestTab, (room / count).rounded(.down))
     }
 
-    /// How many tabs there's room to make for, counting one that's being dragged in and not one that's
-    /// being dragged out.
-    private var visibleCount: Int {
-        views.count - (isDraggingOwn ? 1 : 0) + (dropIndex == nil ? 0 : 1)
-    }
-
-    private var isDraggingOwn: Bool {
-        views.contains { $0.tab === dragged }
+    /// The tabs in their places, without one that's being dragged. There's nothing where that would go.
+    private var slots: [FileTabView?] {
+        var slots: [FileTabView?] = views
+        if let dropIndex {
+            slots.insert(nil, at: min(dropIndex, slots.count))
+        }
+        return slots.filter { $0 == nil || $0?.tab !== dragged }
     }
 
     private func layOutTabs(isAnimated: Bool, except placed: [FileTabView] = []) {
@@ -132,10 +135,13 @@ final class FileTabBar: NSView {
         scrollView.frame = track.frame
         scrollView.layer?.cornerRadius = track.frame.height / 2
         let width = tabWidth
-        let count = CGFloat(visibleCount)
+        let count = CGFloat(slots.count)
         strip.setFrameSize(NSSize(
             width: max(width * count, track.frame.width), height: track.frame.height
         ))
+        lines.frame = strip.bounds
+        lines.lay(out: slots.count, tabWidth: width)
+        showLines()
         var slot = 0
         var frames: [(FileTabView, NSRect)] = []
         for (index, view) in views.enumerated() {
@@ -162,6 +168,12 @@ final class FileTabBar: NSView {
                 view.animator().frame = frame
             }
         }
+    }
+
+    func showLines() {
+        lines.show(between: slots.map { view in
+            view.map { $0.isHovered || $0.tab === part?.front } ?? true
+        })
     }
 
     /// Moves the keyboard to the tab beside one.

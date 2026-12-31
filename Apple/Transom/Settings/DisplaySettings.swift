@@ -5,7 +5,7 @@ import Foundation
 struct DisplaySettings: Equatable {
     /// What's on or off, by its name in the settings file.
     enum Option: String, CaseIterable {
-        case wrapLines, lineNumbers, breadcrumbs, currentLine, indentGuides, ruler
+        case wrapLines, lineNumbers, breadcrumbs, tabShortcuts, currentLine, indentGuides, ruler
         /// Whether the tree always selects the file in front.
         case followOpenFile
 

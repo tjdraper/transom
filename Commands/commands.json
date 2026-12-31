@@ -216,6 +216,7 @@
         {"id": "display.indentGuides", "title": "Indent Guides", "value": "indentGuides"},
         {"id": "display.ruler", "title": "Ruler", "value": "ruler"},
         {"id": "display.breadcrumbs", "title": "Breadcrumbs", "value": "breadcrumbs"},
+        {"id": "display.tabShortcuts", "title": "Shortcuts on Tabs", "value": "tabShortcuts"},
         {"submenu": "invisibles", "title": "Tabs, Spaces, and Returns", "groups": [
           [
             {"id": "invisibles.always", "title": "Always", "value": "always"},

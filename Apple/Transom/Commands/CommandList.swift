@@ -51,6 +51,11 @@ extension Command {
 
     /// The value of the command that shows the last tab, whichever number it is.
     static let lastTab = "last"
+
+    /// The command for a tab by its place, if there is one. The last tab has its own once the numbers run out.
+    static func showingFileTab(at index: Int, of count: Int) -> Command? {
+        withID("fileTab.\(index + 1)") ?? (index == count - 1 ? withID("fileTab.\(lastTab)") : nil)
+    }
 }
 
 /// The file with the list.

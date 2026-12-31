@@ -36,6 +36,7 @@ struct EditorSettingsView: View {
             }
             Section {
                 toggle(.breadcrumbs)
+                toggle(.tabShortcuts)
                 toggle(.followOpenFile)
             }
         }
