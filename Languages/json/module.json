@@ -1,7 +1,7 @@
 {
   "name": "JSON",
-  "extensions": ["json", "jsonc", "json5", "webmanifest", "geojson"],
-  "fileNames": [".prettierrc", ".eslintrc", "composer.lock"],
+  "extensions": ["json", "jsonc", "json5", "webmanifest", "geojson", "xcstrings", "code-workspace", "har", "ipynb", "jsonl", "ndjson", "topojson"],
+  "fileNames": [".prettierrc", ".eslintrc", "composer.lock", "Package.resolved", ".babelrc", ".stylelintrc", ".swcrc", ".jshintrc", ".swift-format", "bun.lock", "flake.lock", "Pipfile.lock"],
   "grammar": "json",
   "lineComment": "//",
   "blockComment": ["/*", "*/"],

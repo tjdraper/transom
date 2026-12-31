@@ -1,6 +1,6 @@
 {
   "name": "SQL",
-  "extensions": ["sql"],
+  "extensions": ["sql", "pgsql", "psql", "mysql", "ddl", "dml"],
   "aliases": ["mysql", "postgresql", "postgres", "sqlite", "mariadb"],
   "grammar": "sql",
   "lineComment": "--",

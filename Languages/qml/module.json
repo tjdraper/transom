@@ -1,6 +1,6 @@
 {
   "name": "QML",
-  "extensions": ["qml"],
+  "extensions": ["qml", "qmltypes"],
   "grammar": "qmljs",
   "lineComment": "//",
   "blockComment": ["/*", "*/"],

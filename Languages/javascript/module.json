@@ -1,6 +1,6 @@
 {
   "name": "JavaScript",
-  "extensions": ["js", "mjs", "cjs"],
+  "extensions": ["js", "mjs", "cjs", "es6"],
   "interpreters": ["node", "bun"],
   "grammar": "javascript",
   "parts": {"regex": "regex"},

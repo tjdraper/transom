@@ -1,7 +1,7 @@
 {
   "name": "YAML",
-  "extensions": ["yml", "yaml"],
-  "fileNames": [".clang-format", ".clang-tidy"],
+  "extensions": ["yml", "yaml", "neon", "sublime-syntax"],
+  "fileNames": [".clang-format", ".clang-tidy", ".clangd", ".yamllint", "pubspec.lock"],
   "grammar": "yaml",
   "lineComment": "#",
   "brackets": [["[", "]"], ["{", "}"]],

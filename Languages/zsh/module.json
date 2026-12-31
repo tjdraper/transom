@@ -1,6 +1,6 @@
 {
   "name": "Zsh",
-  "extensions": ["zsh"],
+  "extensions": ["zsh", "zsh-theme"],
   "fileNames": [".zshrc", ".zshenv", ".zprofile", ".zlogin", ".zlogout"],
   "interpreters": ["zsh"],
   "grammar": "zsh",

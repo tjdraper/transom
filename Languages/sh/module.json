@@ -1,7 +1,7 @@
 {
   "name": "Shell",
-  "extensions": ["sh"],
-  "fileNames": [".profile"],
+  "extensions": ["sh", "ksh"],
+  "fileNames": [".profile", ".xinitrc", ".xprofile"],
   "interpreters": ["sh", "dash"],
   "grammar": "bash",
   "lineComment": "#",

@@ -55,6 +55,26 @@ std::int32_t languageWithStart(std::string_view name) {
     });
 }
 
+std::int32_t languageOf(std::string_view name) {
+    for (const auto& find : {languageWithName, languageWithExtension, languageWithStart}) {
+        const std::int32_t found = find(name);
+        if (found >= 0) {
+            return found;
+        }
+    }
+    return -1;
+}
+
+// Without the end of a file that's there to be copied, as in `phpunit.xml.dist`.
+std::string_view withoutCopyEnding(std::string_view name) {
+    for (const std::string_view ending : {".dist", ".example", ".sample", ".template"}) {
+        if (name.ends_with(ending)) {
+            return name.substr(0, name.size() - ending.size());
+        }
+    }
+    return name;
+}
+
 // The `python` of `#!/usr/bin/env -S python3.12 -u`.
 std::string_view interpreterIn(std::string_view line) {
     if (!line.starts_with("#!")) {
@@ -108,8 +128,8 @@ std::string_view languageMarkedIn(std::string_view text) {
 
 Language Language::ofFile(const std::string& name, const std::string& firstLine) {
     const std::string lower = lowercase(name);
-    for (const auto& find : {languageWithName, languageWithExtension, languageWithStart}) {
-        const std::int32_t found = find(lower);
+    for (const std::string_view known : {std::string_view(lower), withoutCopyEnding(lower)}) {
+        const std::int32_t found = languageOf(known);
         if (found >= 0) {
             return Language(found);
         }

@@ -84,6 +84,10 @@ void testFilesTellTheirLanguage() {
     check(name("a.php") == "PHP", "a file's extension");
     check(name("A.PHP") == "PHP", "an extension in capitals");
     check(name("view.html.php") == "PHP", "the last of two extensions");
+    check(name("header.inc") == "PHP", "PHP that's included");
+    check(name("phpunit.xml.dist") == "XML" && name("config.php.example") == "PHP", "a file to copy");
+    check(name("composer.lock.dist") == "JSON" && name("default.template").empty(), "a file to copy, by its name");
+    check(name("Package.resolved") == "JSON", "a whole name");
     check(name("notes").empty(), "a file that says nothing");
     check(name("a.unknown", "#!/usr/bin/php") == "PHP", "an extension nobody knows");
     check(name("build", "#!/usr/bin/env node") == "JavaScript", "a program found by env");

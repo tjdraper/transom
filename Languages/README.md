@@ -35,6 +35,8 @@ The apps can't read these when they run, so **`Scripts/embed-languages.py` puts 
 | `hasTags` | `true` when it has tags such as HTML's, whose contents are indented |
 | `indentationMatters` | `true` when a line's indentation changes what it means, so it's never worked out from the lines above it |
 
+A file that's there to be copied, such as `phpunit.xml.dist`, goes by the rest of its name. The endings are `.dist`, `.example`, `.sample`, and `.template`.
+
 A module needs a `name`, a `grammar`, and at least one extension or file name. No two can claim the same extension or file name.
 
 ## Queries

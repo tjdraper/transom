@@ -1,7 +1,7 @@
 {
   "name": "TOML",
   "extensions": ["toml"],
-  "fileNames": ["Cargo.lock", "poetry.lock", "uv.lock"],
+  "fileNames": ["Cargo.lock", "poetry.lock", "uv.lock", "Pipfile", "pdm.lock"],
   "grammar": "toml",
   "lineComment": "#",
   "brackets": [["[", "]"], ["{", "}"]],

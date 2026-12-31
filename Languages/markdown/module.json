@@ -1,6 +1,6 @@
 {
   "name": "Markdown",
-  "extensions": ["md", "markdown", "mdown"],
+  "extensions": ["md", "markdown", "mdown", "mkd", "mdwn", "mdx"],
   "grammar": "markdown",
   "parts": {"inline": "markdown_inline"},
   "blockComment": ["<!--", "-->"],

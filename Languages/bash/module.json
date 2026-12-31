@@ -1,7 +1,7 @@
 {
   "name": "Bash",
-  "extensions": ["bash"],
-  "fileNames": [".bashrc", ".bash_profile", ".bash_aliases", ".bash_logout", "PKGBUILD"],
+  "extensions": ["bash", "bats", "ebuild"],
+  "fileNames": [".bashrc", ".bash_profile", ".bash_aliases", ".bash_logout", "PKGBUILD", ".bash_login", ".envrc", "APKBUILD"],
   "interpreters": ["bash"],
   "aliases": ["shell", "console"],
   "grammar": "bash",

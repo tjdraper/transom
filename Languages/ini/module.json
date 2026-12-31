@@ -1,7 +1,7 @@
 {
   "name": "INI",
-  "extensions": ["ini", "conf", "cfg", "properties", "desktop", "service"],
-  "fileNames": [".editorconfig", ".gitconfig", ".npmrc"],
+  "extensions": ["ini", "conf", "cfg", "properties", "desktop", "service", "cnf", "timer", "socket", "mount", "target", "netdev", "network"],
+  "fileNames": [".editorconfig", ".gitconfig", ".npmrc", ".gitmodules", ".pylintrc", ".flake8", ".coveragerc", ".pypirc"],
   "grammar": "ini",
   "lineComment": "#",
   "brackets": [["[", "]"]],

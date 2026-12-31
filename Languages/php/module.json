@@ -1,6 +1,7 @@
 {
   "name": "PHP",
-  "extensions": ["php", "phtml"],
+  "extensions": ["php", "phtml", "inc", "php3", "php4", "php5", "php7", "php8", "phps", "ctp"],
+  "fileNames": [".php_cs"],
   "interpreters": ["php"],
   "grammar": "php",
   "lineComment": "//",

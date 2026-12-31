@@ -1,6 +1,6 @@
 {
   "name": "XML",
-  "extensions": ["xml", "xsd", "xsl", "xslt", "svg", "plist", "rss", "atom", "qrc", "storyboard", "xib", "entitlements", "csproj"],
+  "extensions": ["xml", "xsd", "xsl", "xslt", "svg", "plist", "rss", "atom", "qrc", "storyboard", "xib", "entitlements", "csproj", "iml", "xcscheme", "xcworkspacedata", "xcprivacy", "stringsdict", "wsdl", "xaml", "resx", "vcxproj", "props", "targets", "nuspec", "kml", "gpx", "opml", "xliff", "xlf"],
   "grammar": "xml",
   "blockComment": ["<!--", "-->"],
   "quotes": ["\"", "'"],
