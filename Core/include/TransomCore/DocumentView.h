@@ -29,8 +29,11 @@ void transomReleaseDocumentView(transom::DocumentView* view);
 namespace transom {
 
 class MarkdownBlocks;
+class MarkdownCode;
+class MarkdownTables;
 class MatchList;
 class Surroundings;
+struct FormattedMarkdown;
 struct SurroundingLine;
 
 enum class Motion : std::uint8_t {
@@ -54,6 +57,9 @@ struct BracketPair {
     ByteOffset first;
     ByteOffset second;
 };
+
+// What the cursor is in on screen, in a Markdown file's preview. It saves reading the file again for each letter.
+enum class PreviewPlace : std::uint8_t { Text, Code, Cell };
 
 struct SelectionSpan {
     ByteOffset anchor;
@@ -178,10 +184,29 @@ public:
     void startNewLine(bool isAbove);
     // Also a new indentation for selected lines.
     void insertIndent();
-    // In a Markdown file's preview: a new paragraph, or the list's next item, and a new line in the same paragraph.
-    // Only at the main cursor.
-    void insertParagraph();
-    void insertLineBreak();
+    // In a Markdown file's preview, and only at the main cursor. None of these breaks a table or a block of code: what
+    // would is written another way, or it's false and nothing changes.
+    //
+    // Return: a new paragraph, the list's next item, or a new line of code. In a table, the cell below, or a line below
+    // the table when that's the last thing in the file.
+    bool insertParagraph(PreviewPlace place);
+    // ⇧Return: a new line in the same paragraph or cell.
+    bool insertLineBreak(PreviewPlace place);
+    // Text that's typed or pasted. A task turns into a box as soon as its brackets are there, so a space or an `x`
+    // after `- [` makes all of it, and going on to type the rest of it changes nothing. The first fence of a block of
+    // code brings the last.
+    bool typeInPreview(const std::string& text, PreviewPlace place);
+    // Removes what's selected, or what Backspace does in code and in a cell.
+    bool removeInPreview(PreviewPlace place);
+    // Removes what's between a block and the one above, to join the two. When they can't be joined, the cursor goes to
+    // the end of the one above.
+    void joinInPreview(ByteRange between);
+    // Tab and ⇧Tab in a table. After its last cell comes a new row.
+    bool goToCell(bool isBackward);
+    // The same in a block of code.
+    bool indentCode(bool isOut);
+    // Goes to the empty line below a block of code that's the last thing in the file, when there is one.
+    bool goBelowCode();
     // The items of a list with a selection, moved into the item before them or out of the one they're in. False when
     // there's nowhere to move them to.
     bool indentItems();
@@ -189,9 +214,6 @@ public:
     // Takes off the innermost mark in front of a line's text: a task's box, an item's marker, or a quote's `>`. False
     // when there is none.
     bool removeBlockMark(ByteOffset textStart);
-    // Types a character in a Markdown file's preview, where a task turns into a box as soon as its brackets are there.
-    // So a space or an `x` after `- [` makes all of it, and going on to type the rest of it changes nothing.
-    void typeInPreview(const std::string& text);
     // Checks a task's box, or clears it. False when there's no box there.
     bool toggleTask(ByteOffset box);
 
@@ -325,6 +347,15 @@ private:
 
     [[nodiscard]] std::string markdownPrefix(ByteOffset place) const;
     [[nodiscard]] ByteRange primaryRange() const;
+    // Nothing isn't done, and is false.
+    bool apply(const FormattedMarkdown* formatted, Document::EditKind kind);
+    [[nodiscard]] MarkdownTables markdownTables(const std::string& text) const;
+    [[nodiscard]] MarkdownCode markdownCode(const std::string& text) const;
+    bool replaceInPreview(const std::string& text, PreviewPlace place, Document::EditKind kind);
+    void typeInParagraph(const std::string& text);
+    [[nodiscard]] bool isPlainInPreview(const std::string& text, PreviewPlace place) const;
+    [[nodiscard]] bool startsTable(ByteOffset place) const;
+    void leaveImage();
     bool changeMarkdown(const std::function<std::vector<TextChange>(const MarkdownBlocks&)>& change);
     ~DocumentView();
 

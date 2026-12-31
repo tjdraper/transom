@@ -7,12 +7,16 @@ nonisolated final class MarkdownDraft {
     let text = NSMutableAttributedString()
     var pieces: [MarkdownPart.Piece] = []
     private(set) var leaves: [MarkdownPart.Leaf] = []
+    private(set) var written = MarkdownPart.Written()
+    /// Where the cursor and the selection's other end are, for editing.
+    private let cursors: [Int]
     /// Where the part starts in the file.
     private let start: Int
     private let firstBlock: Int32
     let runs: MarkdownRuns
 
-    init(of part: transom.PreviewPart, runs: MarkdownRuns) {
+    init(of part: transom.PreviewPart, runs: MarkdownRuns, cursors: [Int]) {
+        self.cursors = cursors.map { $0 - Int(part.source.start.value) }
         start = Int(part.source.start.value)
         firstBlock = part.block
         self.runs = runs
@@ -30,8 +34,23 @@ nonisolated final class MarkdownDraft {
     /// Adds the text of a block. `size` is nil for a block of code.
     func addRuns(of block: transom.PreviewBlock, size: CGFloat?, base: MarkdownRuns.Attributes, isBold: Bool = false) {
         var lastShown = length
+        var isAfterImageCode = false
+        let areFencesShown = block.kind == .Code && showsFences(of: block)
         for number in block.firstRun ..< block.firstRun + block.runCount {
             let run = runs.preview.runs()[Int(number)]
+            if run.kind == .ImageCode {
+                isAfterImageCode = addImageCode(run, base: base) || isAfterImageCode
+                continue
+            }
+            guard run.kind != .Fence || areFencesShown else {
+                continue
+            }
+            if isAfterImageCode, run.kind != .Mark, run.textLength > 0 {
+                isAfterImageCode = false
+                if run.kind != .Break {
+                    addLineBreak(base)
+                }
+            }
             let from = length
             let hasBox = size != nil && MarkdownRuns.hasBox(run)
             // Room for the edges of the box.
@@ -50,6 +69,49 @@ nonisolated final class MarkdownDraft {
                 lastShown = length
             }
         }
+    }
+
+    private func isWritten(_ range: Range<Int>) -> Bool {
+        written.sources.append(range)
+        let isShown = !written.around(cursors).isDisjoint(with: [written.sources.count - 1])
+        if isShown {
+            written.shown.insert(written.sources.count - 1)
+        }
+        return isShown
+    }
+
+    private func showsFences(of block: transom.PreviewBlock) -> Bool {
+        let all = block.firstRun ..< block.firstRun + block.runCount
+        guard let fence = all.lazy.map({ [runs] in runs.preview.runs()[Int($0)] }).first(where: { $0.kind == .Fence })
+        else {
+            return false
+        }
+        return isWritten(source(fence.span))
+    }
+
+    /// Breaks the line, and not the paragraph.
+    private func addLineBreak(_ base: MarkdownRuns.Attributes) {
+        let font = runs.look.prose(size: runs.look.textSize, isBold: false, isItalic: false)
+        text.append(NSAttributedString(string: "\u{2028}", attributes: base.merging([.font: font]) { $1 }))
+    }
+
+    /// Adds what the image that was last added is written with, on a line below it. False when it doesn't show.
+    private func addImageCode(_ run: transom.PreviewRun, base: MarkdownRuns.Attributes) -> Bool {
+        guard isWritten(source(run.source)) else {
+            return false
+        }
+        // The cursor goes in front of the image, or into its code.
+        if let image = pieces.indices.last {
+            pieces[image].place.length = 0
+        }
+        addLineBreak(base)
+        let from = length
+        text.append(runs.imageCode(run, base: base))
+        pieces.append(MarkdownPart.Piece(
+            place: NSRange(location: from, length: length - from), source: source(run.source),
+            isVerbatim: run.isVerbatim, isImageCode: true
+        ))
+        return true
     }
 
     func addNewline(_ attributes: MarkdownRuns.Attributes) {

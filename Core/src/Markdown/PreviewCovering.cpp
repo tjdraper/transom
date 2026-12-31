@@ -59,19 +59,71 @@ void PreviewBuilder::noteForEditing(const Element& element) {
     }
 }
 
-void PreviewBuilder::addEmptyRun(ByteOffset place, const Context& context) {
-    addRun(PreviewRunKind::Text, "", {.start = place, .end = place}, true, context);
+PreviewRun PreviewBuilder::fenceRun(std::string_view text, ByteRange source, ByteRange span) {
+    PreviewRun run;
+    run.kind = PreviewRunKind::Fence;
+    run.isVerbatim = textOf(file_, source) == text;
+    run.source = source;
+    run.span = span;
+    run.textStart = static_cast<std::int64_t>(preview_.text_.size());
+    run.textLength = static_cast<std::int64_t>(text.size());
+    preview_.text_ += text;
+    return run;
 }
 
-// The place for text is below the line that starts the block, and not where the block starts.
-void PreviewBuilder::addEmptyCode(const Element& element, const Context& context) {
-    if (element.origin != Origin::Markdown) {
+// Puts a block's fences around its runs, each with the line break that keeps it apart from the code. `text` is where
+// that starts, or -1 when there's none, not even an empty line. Text then goes in front of the last fence.
+void PreviewBuilder::addFences(std::int32_t index, const Element& element, ByteOffset text) {
+    const std::size_t start = transom::index(element.source.start);
+    const std::size_t firstEnd = lineEnd(file_, start);
+    const char mark = start < file_.size() ? file_[start] : '\0';
+    const std::size_t info = std::min(file_.find_first_not_of(mark, start), file_.size());
+    const bool isFenced =
+        (mark == '`' || mark == '~') && info >= start + 3 && (text.value < 0 || transom::index(text) > firstEnd);
+    const auto first = static_cast<std::ptrdiff_t>(block(index).firstRun);
+    std::vector<PreviewRun> code(preview_.runs_.begin() + first, preview_.runs_.end());
+    if (!isFenced) {
         return;
     }
-    const std::size_t place = nextLine(file_, index(element.source.start));
-    leaf_ = static_cast<std::int32_t>(preview_.blocks_.size()) - 1;
-    addEmptyRun(std::min(offsetOf(place), element.source.end), context);
-    leaf_ = -1;
+    const std::size_t end = transom::index(element.source.end);
+    const std::size_t lastLine = file_.substr(0, end).rfind('\n') + 1;
+    const std::size_t codeEnd = code.empty() ? transom::index(text.value < 0 ? offsetOf(firstEnd) : text)
+                                             : transom::index(code.back().source.end);
+    // It's the last line when that has no code.
+    const std::size_t lastMark = std::min(file_.find_first_not_of(" \t>", lastLine), end);
+    const std::string_view last = file_.substr(lastMark, end - lastMark);
+    const std::size_t lastLength = std::min(last.find_first_not_of(mark), last.size());
+    const bool isClosed = lastLine > firstEnd && codeEnd < lastMark && lastLength >= info - start &&
+                          hasOnly(last.substr(lastLength), kSpaces);
+    const ByteOffset withoutText = offsetOf(isClosed ? lastMark : end);
+    const ByteOffset place = text.value >= 0 ? text : withoutText;
+    const ByteRange span{.start = offsetOf(start), .end = std::max({offsetOf(end), place, offsetOf(codeEnd)})};
+    std::vector<PreviewRun> runs;
+    const auto add = [&](std::string_view shown, std::size_t from, std::size_t until) {
+        runs.push_back(fenceRun(shown, {.start = offsetOf(from), .end = offsetOf(until)}, span));
+    };
+    add(file_.substr(start, firstEnd - start), start, firstEnd);
+    if (transom::index(place) > firstEnd) {
+        add("\n", firstEnd, transom::index(place));
+    }
+    if (code.empty()) {
+        PreviewRun empty;
+        empty.source = {.start = place, .end = place};
+        empty.textStart = static_cast<std::int64_t>(preview_.text_.size());
+        code.push_back(empty);
+    }
+    const std::size_t after = transom::index(code.back().source.end);
+    runs.insert(runs.end(), code.begin(), code.end());
+    if (isClosed) {
+        if (after < lastMark) {
+            add("\n", after, lastMark);
+        }
+        add(last, lastMark, end);
+    }
+    preview_.runs_.resize(static_cast<std::size_t>(first));
+    preview_.runs_.insert(preview_.runs_.end(), runs.begin(), runs.end());
+    block(index).runCount = static_cast<std::int32_t>(runs.size());
+    block(index).source = span;
 }
 
 // From the first of its marks to the end of its last line.
@@ -91,10 +143,10 @@ ByteRange PreviewBuilder::coveredRange(const PreviewBlock& leaf, std::vector<Pre
     const std::size_t line = lineEnd(file_, end);
     const std::string_view rest = file_.substr(end, line - end);
     if (isInCell_) {
-        // One space before the `|` is how tables are written, and any more was typed.
+        // The spaces in front of the `|` are only how the table is written, up to where someone is typing.
         const std::size_t spaces = std::min(rest.find_first_not_of(kSpaces), rest.size());
-        if (spaces > 1 && spaces < rest.size() && rest[spaces] == '|') {
-            covered.end = covered.end + static_cast<std::int64_t>(spaces - 1);
+        if (cursor_ > covered.end && cursor_ <= covered.end + static_cast<std::int64_t>(spaces)) {
+            covered.end = cursor_;
         }
         return covered;
     }
@@ -233,9 +285,16 @@ void PreviewBuilder::coverLeaf(std::int32_t index) {
             run.isVerbatim = true;
         }
         runs.push_back(run);
+        if (run.kind == PreviewRunKind::Image) {
+            PreviewRun code = markRun(run.source, run.source);
+            code.kind = PreviewRunKind::ImageCode;
+            runs.push_back(code);
+        }
     }
     coverGap({.start = place, .end = covered.end}, runs);
-    if (std::ranges::all_of(runs, [](const PreviewRun& run) { return run.kind == PreviewRunKind::Mark; })) {
+    const bool isAllMarks =
+        std::ranges::all_of(runs, [](const PreviewRun& run) { return run.kind == PreviewRunKind::Mark; });
+    if (isAllMarks || runs.back().kind == PreviewRunKind::Break) {
         PreviewRun empty;
         empty.source = {.start = covered.end, .end = covered.end};
         empty.textStart = static_cast<std::int64_t>(preview_.text_.size());

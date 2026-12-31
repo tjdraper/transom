@@ -31,13 +31,6 @@ public:
 private:
     using Edits = std::vector<MarkdownEdit>;
 
-    // Where the text of a quote or an item starts in a line. A tab can go past that, and is then replaced.
-    struct Place {
-        std::size_t start = 0;
-        std::size_t end = 0;
-        std::string before;
-        std::string after;
-    };
     // Neighbors in one quote, item, or list.
     struct Extent {
         NodeId container = markdown::kNoNode;
@@ -83,15 +76,11 @@ private:
     [[nodiscard]] NodeId itemAround(NodeId id) const;
     [[nodiscard]] NodeId quoteAround(NodeId id) const;
     [[nodiscard]] int quotesAround(NodeId id) const;
-    [[nodiscard]] std::vector<NodeId> containersOf(NodeId id) const;
     [[nodiscard]] std::optional<Extent> extentOf(const Selection& selection) const;
     [[nodiscard]] NodeId childAround(NodeId id, NodeId container) const;
     // Where a paragraph's or a heading's own text starts.
     [[nodiscard]] std::size_t contentStart(const Node& leaf) const;
     [[nodiscard]] std::size_t afterQuotes(const Line& line, int quotes) const;
-    [[nodiscard]] Place inside(const Line& line, NodeId container, int more = 0) const;
-    // What a line right after another starts with, to be in the same quotes and items.
-    [[nodiscard]] std::string prefixOf(const Line& line, const Place& place) const;
 
     // Keeps a line apart from a paragraph that's to end right above it.
     void addGapBefore(const std::optional<Line>& line, Edits& edits) const;

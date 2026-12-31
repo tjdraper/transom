@@ -58,7 +58,8 @@ References like §3 point to [00-Info.md](00-Info.md).
   - [x] Trying those: all good, once a new task's text went after its box and not in its brackets
   - [x] The Format menu, with its commands in the code too
   - [ ] Trying the Format menu
-  - [ ] Tables, blocks of code, and images: a new row from the last cell, the lines around a block of code, and an image's code below it
+  - [x] Tables, blocks of code, and images: a new row from the last cell, the lines around a block of code, and an image's code below it
+  - [ ] Trying those
   - [ ] HTML as its code, footnotes where they're written, what doesn't show at all, several cursors, and Find and Replace in the file's text
 
 ## Measured
@@ -80,6 +81,8 @@ Editing, in a Debug build:
 | Showing a character that's typed | 0.2 ms | 1.5 ms | 7 ms |
 | Reading the file again, on another thread | 1 ms | 13 ms | 66 ms |
 | Showing what that changed | 0.2 ms | 2 ms | 9 ms |
+
+What a key does in the core, before that, for a file of 200 KB and one of 1 MB: a letter in a cell or in code takes less than 0.3 ms, and Return, Tab, or a `|` in one about 5 to 9 ms and 27 to 37 ms.
 
 ## Decisions
 
@@ -115,6 +118,25 @@ Editing, in a Debug build:
 - **Copying gives the Markdown,** and a link opens with ⌘-click.
 - **A whole block of HTML will be edited as its code,** with any Markdown inside it.
 
+**Tables, blocks of code, and images:**
+
+- **No key can break a table or a block of code.** What would is written another way, such as `|` as `\|` in a cell. Where that can't be done, it beeps, and nothing changes. The core reads the text again to be sure.
+- **Tab from a table's last cell adds a row.** When the other rows line up, its cells are as wide as theirs, and otherwise they have only the spaces around text. Backspace at the start of an empty row takes the row away.
+- **Return in a cell goes to the one below.** From the last row, it goes below the table, with a line for that when the table ends the file. At the start of a table's first cell, it adds a line above when there's no text there to go to.
+- **Text that's pasted in a cell becomes one line.**
+- **The spaces at the end of a cell don't show,** apart from those being typed.
+- **Return after a line such as `| a | b |` makes a table of it.**
+- **A selection across cells can't be removed,** unless it has all of the table's text. Then the whole table goes.
+- **A block's fences show when the cursor is in it,** in its box, and aren't on screen otherwise. So do its language and anything after that. The same goes for the code of an image.
+- **Typing the first fence adds the last,** so the rest of the file never turns into code. Typing the last one anyway goes over it.
+- **Fences stay a pair.** Another `` ` `` in the first goes in the last too, and code with a fence of its own gets longer ones around it.
+- **Return at the start of the first fence** adds a line above the block, and at the end of the last fence, one below. ↓ from the last goes to the empty line that ends most files.
+- **An arrow key never changes the file.** So a block that's first or last has no line beside it until Return adds one.
+- **Backspace next to the first fence's characters** makes plain text of the block, as with a heading's `#`. In the last fence, it goes back into the code, and changes nothing.
+- **An image's code is on a line of its own below it,** in the middle of a paragraph too. Return in it goes on after the image.
+- **While an image's address is typed,** nothing is read or loaded until the typing pauses for half a second. Otherwise, a server that's always allowed would be asked for each part of the address.
+- **Code Block does nothing with the cursor in a table's cell.** With several rows selected, it makes code of the whole table.
+
 **The Format menu:**
 
 - **Its shortcuts,** which work in Markdown files only:
@@ -142,6 +164,8 @@ Editing, in a Debug build:
 ## Limits
 
 - **The Format menu does nothing in a file over 8 MB.** Below that, a command takes about 30 ms for each MB. One for all of a 1 MB file takes up to a few seconds, since the highlighting follows each of its thousands of changes, as with Replace All.
+- **PHP without `<?php`** has no colors in a block of code, as in the code beside it.
+- **In a table written in HTML,** Tab does nothing until HTML is edited as its code.
 - **A file over 1 MB** has no preview, and says so.
 - **Text doesn't flow around an image** with `align="left"` or `align="right"`.
 - **GitHub's emoji names, math, and Mermaid** show as they're written.
@@ -152,4 +176,5 @@ Editing, in a Debug build:
 
 - **F2, F3:** `MarkdownLink`, `MarkdownParts`, and `MarkdownFollowing.bands` have the rules, and use little or nothing of AppKit's. The boxes and tables that `MarkdownBuilder` makes have to be drawn another way.
 - **G3:** the core's `MarkdownPreview` has everything to draw, down to each cell's place in its table.
+- **F2, F3, G3:** The core has what each key does in the preview: `typeInPreview`, `removeInPreview`, `joinInPreview`, `insertParagraph`, `insertLineBreak`, `goToCell`, and `indentCode`. An app says whether the cursor is in text, code, or a cell. The runs of kind `Fence` and `ImageCode` are for it to show while the cursor is in them.
 - **F2, F3, G3:** `DocumentView::formatMarkdown` does all of the Format menu. An app only has to say which command it was.

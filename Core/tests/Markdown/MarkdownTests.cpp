@@ -306,8 +306,9 @@ Preview editingOf(const std::string& markdown, std::int64_t cursor = -1) {
     return {MarkdownPreview::readForEditing(nullptr, Rope::fromText(markdown), place), transomReleaseMarkdownPreview};
 }
 
-// Its paragraphs and headings, a line for each, with its marks in brackets.
-std::string marked(const MarkdownPreview& preview) {
+// Its paragraphs and headings, a line for each, with its marks in brackets. Fences and what images are written with are
+// left out, unless they're asked for.
+std::string marked(const MarkdownPreview& preview, bool isWithCode = false) {
     std::string result;
     for (std::int32_t index = 0; index < preview.blockCount(); ++index) {
         const PreviewBlock& block = preview.blocks()[index];
@@ -317,7 +318,12 @@ std::string marked(const MarkdownPreview& preview) {
         for (std::int32_t number = block.firstRun; number < block.firstRun + block.runCount; ++number) {
             const PreviewRun& run = preview.runs()[number];
             const std::string text(preview.text() + run.textStart, static_cast<std::size_t>(run.textLength));
-            result += run.kind == PreviewRunKind::Mark ? "{" + text + "}" : text;
+            const bool isCode = run.kind == PreviewRunKind::Fence || run.kind == PreviewRunKind::ImageCode;
+            if (run.kind == PreviewRunKind::Mark || (isCode && isWithCode)) {
+                result += "{" + text + "}";
+            } else if (!isCode) {
+                result += run.kind == PreviewRunKind::Image ? "@" : text;
+            }
         }
         result += '/';
     }
@@ -349,7 +355,8 @@ void testWhatEditingShows() {
         {"a\\\n\n\nb", "a\n/b/"},
         {"a\\\nb", "a\nb/"},
         {"```\n```\n", "/"},
-        {"| **a** | |\n|---|---|\n| b   |x|\n", "{**}a{**}//b  /x/"},
+        {"| **a** | |\n|---|---|\n| b   |x|\n", "{**}a{**}//b/x/"},
+        {"| a<br> |\n|---|\n", "a\n/"},
         {"a <kbd>b</kbd>", "a {<kbd>}b{</kbd>}/"},
         {"<p><b>a</b></p>", "a/"},
     };
@@ -366,7 +373,54 @@ void testWhatEditingShows() {
     const Preview table = editingOf("| a |  |\n|---|---|\n");
     check(table->runs()[1].source.start == ByteOffset{6}, "where text goes in an empty cell");
     const Preview code = editingOf("```\n```\n");
-    check(code->runs()[0].source.start == ByteOffset{4}, "where text goes in an empty block of code");
+    check(code->runs()[2].source.start == ByteOffset{4}, "where text goes in an empty block of code");
+}
+
+void testFencesAndImageCode() {
+    const std::vector<std::pair<std::string, std::string>> cases = {
+        {"```php\na\n```", "{```php}{\n}a{\n}{```}/"},
+        {"```\n```", "{```}{\n}{```}/"},
+        {"```\n\n```", "{```}{\n}{\n}{```}/"},
+        {"```\n\n\n```", "{```}{\n}\n{\n}{```}/"},
+        {"```", "{```}/"},
+        {"```\n", "{```}/"},
+        {"```\na", "{```}{\n}a/"},
+        {"```\n~~~\n``", "{```}{\n}~~~\n``/"},
+        {"> ~~~ js x\n> a\n>\n> ~~~~  ", "{~~~ js x}{\n}a\n{\n}{~~~~  }/"},
+        {"- ```\n  a\n  ```\n- b", "{```}{\n}a{\n}{```}/b/"},
+        {"    ```\n    a", "```\na/"},
+        {"<pre>\n```\na\n```\n</pre>", "```\na\n```/"},
+        {"a ![b](c.png) d", "a @{![b](c.png)} d/"},
+        {"[![b](c)](d)", "{[}@{![b](c)}{](d)}/"},
+        {"a <img src=\"b\">", "a @{<img src=\"b\">}/"},
+        {"<p><img src=\"b\"></p>", "@/"},
+        {"| ![b\\|](c) |\n|---|", "@{![b\\|](c)}/"},
+    };
+    for (const auto& [text, shown] : cases) {
+        const Preview preview = editingOf(text);
+        const std::string found = marked(*preview, true);
+        std::string name = "with its fences, " + text;
+        name += " shows as " + found;
+        check(found == shown, name);
+        checkPlaces(text, *preview, "with fences " + text);
+        std::string windows = text;
+        for (std::size_t at = windows.find('\n'); at != std::string::npos; at = windows.find('\n', at + 2)) {
+            windows.replace(at, 1, "\r\n");
+        }
+        const Preview other = editingOf(windows);
+        std::string same = marked(*other, true);
+        std::erase(same, '\r');
+        name = "with other line endings, " + text;
+        name += " shows as " + same;
+        check(same == shown, name);
+        checkPlaces(windows, *other, "with fences and other line endings " + text);
+    }
+}
+
+// Those a table is written with don't show, and those someone types do.
+void testSpacesAtACellsEnd() {
+    const std::string text = "| a   | b |\n|---|---|\n";
+    check(marked(*editingOf(text, 3)) == "a/b/" && marked(*editingOf(text, 5)) == "a  /b/", "up to the cursor");
 }
 
 // Written with ¦ for the cursor, whose line always shows.
@@ -458,6 +512,9 @@ void testEditingLeavesNothingOut() {
             check(preview->runs()[block.firstRun].source.start >= end, "blocks in order in " + text);
             const bool isText = block.kind == PreviewBlockKind::Paragraph || block.kind == PreviewBlockKind::Heading;
             for (std::int32_t run = block.firstRun; run < block.firstRun + block.runCount; ++run) {
+                if (preview->runs()[run].kind == PreviewRunKind::ImageCode) {
+                    continue;
+                }
                 check(!isText || run == block.firstRun || preview->runs()[run].source.start == end,
                       "nothing between two runs in " + text);
                 end = preview->runs()[run].source.end;
@@ -516,6 +573,8 @@ void testMarkdown() {
     testLineEndings();
     testPlaces();
     testWhatEditingShows();
+    testFencesAndImageCode();
+    testSpacesAtACellsEnd();
     testTheCursorsLineShows();
     testMarksShowByTheCursor();
     testEditingLeavesNothingOut();

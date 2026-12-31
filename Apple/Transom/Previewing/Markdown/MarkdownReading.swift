@@ -33,8 +33,9 @@ nonisolated enum MarkdownReading {
         /// What's on screen, unless all of it has to be made again, as in another look.
         let shown: Shown?
         let isAllNew: Bool
-        /// Where the cursor is in the file, for editing.
+        /// Where the cursor is in the file, for editing, and the other end of what's selected.
         var cursor = 0
+        var anchor: Int?
     }
 
     @concurrent
@@ -62,7 +63,8 @@ nonisolated enum MarkdownReading {
         let parts = (same ..< fingerprints.count - sameEnd).map { index in
             MarkdownBuilder.part(
                 Int32(index), of: preview, look: request.look,
-                toggled: index < count - sameEnd ? request.toggled[index] : []
+                toggled: index < count - sameEnd ? request.toggled[index] : [],
+                cursors: request.look.isEditing ? [request.cursor, request.anchor ?? request.cursor] : []
             )
         }
         return Update(

@@ -30,6 +30,7 @@ void testFolding();
 void testHighlighting();
 void testMarkdown();
 void testMarkdownFormats();
+void testMarkdownKeys();
 // What a Markdown text looks like, for reading.
 std::string describedMarkdown(const std::string& text);
 void testNameQueries();

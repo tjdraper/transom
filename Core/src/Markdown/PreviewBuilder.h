@@ -18,7 +18,8 @@ public:
     // With one reference to it, which is the caller's.
     static MarkdownPreview* make(std::vector<markdown::Element> elements, const MarkdownPreview* earlier);
     static MarkdownPreview* makeForEditing(std::vector<markdown::Element> elements, const MarkdownPreview* earlier,
-                                           std::string_view file, const markdown::TypingPlace* place);
+                                           std::string_view file, const markdown::TypingPlace* place,
+                                           ByteOffset cursor);
 
 private:
     PreviewBuilder(std::vector<markdown::Element> elements, const MarkdownPreview* earlier, MarkdownPreview& preview)
@@ -66,8 +67,8 @@ private:
 
     // For editing, in PreviewCovering.cpp.
     void noteForEditing(const Element& element);
-    void addEmptyRun(ByteOffset place, const Context& context);
-    void addEmptyCode(const Element& element, const Context& context);
+    void addFences(std::int32_t index, const Element& element, ByteOffset text);
+    [[nodiscard]] PreviewRun fenceRun(std::string_view text, ByteRange source, ByteRange span);
     void coverLeaf(std::int32_t index);
     [[nodiscard]] ByteRange coveredRange(const PreviewBlock& leaf, std::vector<PreviewRun>& runs);
     void coverGap(ByteRange gap, std::vector<PreviewRun>& runs);
@@ -105,6 +106,7 @@ private:
     std::string_view file_;
     bool isForEditing_ = false;
     const markdown::TypingPlace* place_ = nullptr;
+    ByteOffset cursor_;
     // What marks in the text being read belong to, and the heading it is.
     std::vector<ByteRange> spans_;
     // Where they start and end, in order. And while going through the text, those it's in, and how many have started.

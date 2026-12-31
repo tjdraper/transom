@@ -106,12 +106,14 @@ MarkdownPreview* PreviewBuilder::make(std::vector<Element> elements, const Markd
 }
 
 MarkdownPreview* PreviewBuilder::makeForEditing(std::vector<Element> elements, const MarkdownPreview* earlier,
-                                                std::string_view file, const markdown::TypingPlace* place) {
+                                                std::string_view file, const markdown::TypingPlace* place,
+                                                ByteOffset cursor) {
     auto* const preview = new MarkdownPreview();
     PreviewBuilder builder(std::move(elements), earlier, *preview);
     builder.file_ = file;
     builder.isForEditing_ = true;
     builder.place_ = place;
+    builder.cursor_ = cursor;
     builder.build();
     return preview;
 }
@@ -434,10 +436,11 @@ void PreviewBuilder::addCode(const Element& element, const Context& context) {
     addInside(element, inside);
     isAtPreStart_ = false;
     leaf_ = -1;
+    // An empty first line has a place of its own, once what ends it is cut.
+    const ByteOffset text = block(index).runCount > 0
+                                ? preview_.runs_[static_cast<std::size_t>(block(index).firstRun)].source.start
+                                : ByteOffset{-1};
     cutLastNewline(index);
-    if (isForEditing_ && block(index).runCount == 0) {
-        addEmptyCode(element, inside);
-    }
     std::string language = valueOf(element.html, "lang");
     if (language.empty() && element.firstChild >= 0) {
         // As other renderers write it.
@@ -448,6 +451,9 @@ void PreviewBuilder::addCode(const Element& element, const Context& context) {
         }
     }
     highlight(index, language);
+    if (isForEditing_ && element.origin == markdown::Origin::Markdown) {
+        addFences(index, element, text);
+    }
     closeBlock(index);
 }
 
@@ -651,8 +657,8 @@ void PreviewBuilder::closeLeaf() {
     space_.isPending = false;
     closeBlock(index);
     const PreviewBlock& closed = block(index);
-    // A break at the end has nothing after it to break before.
-    if (closed.runCount > 1 && preview_.runs_.back().kind == PreviewRunKind::Break) {
+    // A break at the end has nothing after it to break before, unless something is typed there.
+    if (closed.runCount > 1 && preview_.runs_.back().kind == PreviewRunKind::Break && (!isForEditing_ || isInHtml_)) {
         preview_.runs_.pop_back();
         --block(index).runCount;
     }
@@ -855,7 +861,7 @@ std::uint64_t PreviewBuilder::fingerprint(const PreviewBlock& first, std::int32_
             const PreviewRun& run = preview_.runs_[static_cast<std::size_t>(number)];
             addNumbers({static_cast<int>(run.kind), run.styles, static_cast<int>(run.code), run.isVerbatim});
             addSource(run.source);
-            if (run.kind == PreviewRunKind::Mark) {
+            if (run.kind == PreviewRunKind::Mark || run.kind == PreviewRunKind::Fence) {
                 addSource(run.span);
             }
             print.add(std::string_view(preview_.text_)

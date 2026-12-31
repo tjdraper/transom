@@ -191,7 +191,9 @@ final class MarkdownEditingView: MarkdownTextView {
         case #selector(cancelOperation(_:)): break
         default:
             editing?.settle()
-            super.doCommand(by: selector)
+            if !movesToHidden(by: selector) {
+                super.doCommand(by: selector)
+            }
         }
     }
 
@@ -215,26 +217,26 @@ final class MarkdownEditingView: MarkdownTextView {
     }
 
     override func cut(_: Any?) {
-        guard !leavesCell(selectedRange()) else {
+        editing?.settle()
+        let place = place
+        if selectedRange().length > 0 {
+            canvas?.copy(nil)
+            attempt { $0.removeInPreview(place) }
+        } else if place == .Text {
+            editing?.run(#selector(EditorCanvas.cut(_:)))
+        } else {
+            // With nothing selected, it would be the whole line, and that can be what makes a table one.
             NSSound.beep()
-            return
         }
-        editing?.run(#selector(EditorCanvas.cut(_:)))
     }
 
     override func paste(_: Any?) {
-        guard !leavesCell(selectedRange()) else {
-            NSSound.beep()
-            return
-        }
-        guard cell(at: selectedRange().location) != nil else {
+        editing?.settle()
+        let place = place
+        if place == .Text, selectedRange().length == 0 {
             editing?.run(#selector(EditorCanvas.paste(_:)))
-            return
-        }
-        // A table's row is one line.
-        if let text = NSPasteboard.general.string(forType: .string) {
-            let line = text.split(whereSeparator: \.isNewline).joined(separator: " ")
-            editing?.change { $0.insertText(std.string(line)) }
+        } else if let text = NSPasteboard.general.string(forType: .string) {
+            attempt { $0.typeInPreview(std.string(text), place) }
         }
     }
 

@@ -40,6 +40,11 @@ nonisolated struct MarkdownRuns {
             attributes[.markdownHidden] = true
             return attributes
         }
+        if run.kind == .Fence {
+            attributes[.font] = look.code(size: nil, isBold: false, isItalic: false)
+            attributes[.foregroundColor] = look.secondary
+            return attributes
+        }
         guard let size else {
             // A block of code.
             let style = look.style(run.code)
@@ -88,6 +93,16 @@ nonisolated struct MarkdownRuns {
         attributes[look.isEditing ? .markdownLink : .link] = MarkdownTarget(.address(address))
         attributes[.foregroundColor] = look.link
         attributes[.toolTip] = title.isEmpty ? address : "\(title)\n\(address)"
+    }
+
+    /// What an image is written with.
+    func imageCode(_ run: transom.PreviewRun, base: Attributes) -> NSAttributedString {
+        var attributes = base
+        attributes[.font] = look.code(
+            size: look.textSize * MarkdownLook.codeScale, isBold: false, isItalic: false
+        )
+        attributes[.foregroundColor] = look.secondary
+        return NSAttributedString(string: string(of: run), attributes: attributes)
     }
 
     private func image(_ run: transom.PreviewRun, _ base: Attributes) -> NSAttributedString {

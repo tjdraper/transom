@@ -86,8 +86,10 @@ struct PreviewBlock {
     bool isOpen = false;
 };
 
-// A mark is something like `**`, which only shows while the cursor is in what it belongs to.
-enum class PreviewRunKind : std::uint8_t { Text, Break, Image, Mark };
+// These are only there for editing, apart from the first three, and only show while the cursor is in what they belong
+// to: a mark, such as `**`, a block of code's fences and its language, and what an image is written with. The last
+// comes right after its image, and is from the same place in the file.
+enum class PreviewRunKind : std::uint8_t { Text, Break, Image, Mark, Fence, ImageCode };
 
 // What a run's `styles` are made of.
 enum class PreviewStyle : std::uint16_t {
@@ -111,7 +113,7 @@ struct PreviewRun {
     // Whether its text is just as in the file, so that a place in one is a place in the other.
     bool isVerbatim = true;
     ByteRange source;
-    // What a mark belongs to, both of its marks included.
+    // What a mark or a fence belongs to, both of its marks included.
     ByteRange span;
     // In the bytes of `text`.
     std::int64_t textStart = 0;
@@ -167,7 +169,8 @@ public:
     // The same, without highlighting any code again that was in an earlier one.
     static MarkdownPreview* readAfter(const MarkdownPreview* earlier, const Rope& text) TRANSOM_RETURNS_RETAINED;
     // For editing in the preview, where the cursor has to have a place for all that can be typed. The runs of a
-    // paragraph or a heading leave out nothing of its text, marks and spaces included, and empty lines that aren't
+    // paragraph or a heading leave out nothing of its text, marks and spaces included, and those of a block of code
+    // have its fences. A cell's have the spaces at its end only as far as the cursor. Empty lines that aren't
     // only between two blocks are paragraphs. So is one with the cursor, which is read as if something was typed there.
     // HTML that's a block of its own is as in any other preview.
     static MarkdownPreview* readForEditing(const MarkdownPreview* earlier, const Rope& text,

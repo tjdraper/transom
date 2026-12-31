@@ -173,8 +173,12 @@ void testMarkdownPreviewKeys() {
         {"- - one¦", "- - one\n  - ¦", "- - one\\\n¦"},
     };
     for (const Case& each : cases) {
-        expect("markdown", each.before, [](const Editor& editor) { editor.view->insertParagraph(); }, each.paragraph);
-        expect("markdown", each.before, [](const Editor& editor) { editor.view->insertLineBreak(); }, each.line);
+        expect(
+            "markdown", each.before, [](const Editor& editor) { editor.view->insertParagraph(PreviewPlace::Text); },
+            each.paragraph);
+        expect(
+            "markdown", each.before, [](const Editor& editor) { editor.view->insertLineBreak(PreviewPlace::Text); },
+            each.line);
     }
 }
 
@@ -220,7 +224,7 @@ void testTypingTasks() {
     for (const auto& [before, typed, after] : cases) {
         const auto type = [&](const Editor& editor) {
             for (const char character : typed) {
-                editor.view->typeInPreview(std::string(1, character));
+                editor.view->typeInPreview(std::string(1, character), PreviewPlace::Text);
                 editor.parse();
             }
         };
@@ -553,8 +557,8 @@ void testCommandsAtRandom() {
         [](DocumentView& view) { view.typeText(">"); },
         [](DocumentView& view) { view.typeText("/"); },
         [](DocumentView& view) { view.insertNewline(); },
-        [](DocumentView& view) { view.insertParagraph(); },
-        [](DocumentView& view) { view.insertLineBreak(); },
+        [](DocumentView& view) { view.insertParagraph(PreviewPlace::Text); },
+        [](DocumentView& view) { view.insertLineBreak(PreviewPlace::Text); },
         [](DocumentView& view) { view.indentItems(); },
         [](DocumentView& view) { view.outdentItems(); },
         [](DocumentView& view) { view.removeBlockMark(view.primarySelection().head); },

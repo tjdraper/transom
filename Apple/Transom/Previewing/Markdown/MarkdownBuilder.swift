@@ -30,26 +30,27 @@ nonisolated final class MarkdownBuilder {
     private var detailsCount = 0
 
     static func part(
-        _ index: Int32, of preview: transom.MarkdownPreview, look: MarkdownLook, toggled: Set<Int>
+        _ index: Int32, of preview: transom.MarkdownPreview, look: MarkdownLook, toggled: Set<Int>, cursors: [Int] = []
     ) -> MarkdownPart {
         let part = preview.part(index)
-        let builder = MarkdownBuilder(part, of: preview, look: look, toggled: toggled)
+        let builder = MarkdownBuilder(part, of: preview, look: look, toggled: toggled, cursors: cursors)
         var context = Context()
         builder.add(part.block, &context)
         return MarkdownPart(
             fingerprint: part.fingerprint, text: builder.draft.text, pieces: builder.draft.pieces,
-            leaves: builder.draft.leaves
+            leaves: builder.draft.leaves, written: builder.draft.written
         )
     }
 
     private init(
-        _ part: transom.PreviewPart, of preview: transom.MarkdownPreview, look: MarkdownLook, toggled: Set<Int>
+        _ part: transom.PreviewPart, of preview: transom.MarkdownPreview, look: MarkdownLook, toggled: Set<Int>,
+        cursors: [Int]
     ) {
         self.preview = preview
         self.look = look
         self.toggled = toggled
         marks = MarkdownMarks(look: look)
-        draft = MarkdownDraft(of: part, runs: MarkdownRuns(preview: preview, look: look))
+        draft = MarkdownDraft(of: part, runs: MarkdownRuns(preview: preview, look: look), cursors: cursors)
     }
 
     private func block(_ index: Int32) -> transom.PreviewBlock {

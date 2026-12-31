@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../Markdown/Tree.h"
+#include "MarkdownEdits.h"
 #include "TransomCore/Document.h"
 #include "TransomCore/Positions.h"
 
@@ -33,6 +34,14 @@ protected:
         std::size_t end = 0;
         // Where the first thing is that isn't a space or a `>`.
         std::size_t text = 0;
+    };
+
+    // Where the text of a quote or an item starts in a line. A tab can go past that, and is then replaced.
+    struct Place {
+        std::size_t start = 0;
+        std::size_t end = 0;
+        std::string before;
+        std::string after;
     };
 
     MarkdownText(std::string_view text, bool usesTabs, std::string_view lineBreak);
@@ -69,6 +78,37 @@ protected:
                                      std::string_view newText) const;
     // What goes in front of a line's text to keep it apart from a paragraph right above.
     [[nodiscard]] std::string gapAbove(const Line& line, std::size_t mark) const;
+
+    // Calls `visit(node)` for all of it, footnotes included.
+    template <typename Visit> void visitAll(const Visit& visit) const {
+        const auto from = [&](NodeId root) {
+            tree_.walk(root, [&](NodeId id, bool isEntering) {
+                if (isEntering) {
+                    visit(id);
+                }
+            });
+        };
+        from(markdown::Tree::kRoot);
+        for (const auto& [label, footnote] : tree_.footnotes) {
+            from(footnote);
+        }
+    }
+
+    [[nodiscard]] std::vector<NodeId> containersOf(NodeId id) const;
+    [[nodiscard]] Place inside(const Line& line, NodeId container, int more = 0) const;
+    // What a line right after another starts with, to be in the same quotes and items.
+    [[nodiscard]] std::string prefixOf(const Line& line, const Place& place) const;
+    // Whether a block of code has the fence that ends it.
+    [[nodiscard]] bool isClosed(const Node& code) const;
+    // Whether there's text right above a block that the cursor can go to instead of a line of its own.
+    [[nodiscard]] bool isBelowText(NodeId block) const;
+    // An empty line of its own, with the cursor, above what starts there or below what ends there.
+    [[nodiscard]] FormattedMarkdown withLineAbove(std::size_t block) const;
+    [[nodiscard]] FormattedMarkdown withLineBelow(std::size_t end, const std::string& prefix) const;
+    // What's in front of a place in its line, with an item's marker as spaces.
+    [[nodiscard]] std::string blankPrefix(std::size_t offset) const;
+    // The selection counts in the text as it is after the changes.
+    [[nodiscard]] static FormattedMarkdown edited(Changes changes, std::size_t anchor, std::size_t head);
 
     std::string_view text_;
     bool usesTabs_;

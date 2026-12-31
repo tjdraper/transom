@@ -39,10 +39,10 @@ struct MarkdownEditingTests {
         var string: NSString { text.string as NSString }
     }
 
-    private func screen(_ markdown: String) -> Screen {
+    private func screen(_ markdown: String, cursor: Int = 0) -> Screen {
         var screen = Screen()
         let update = MarkdownReading.readNow(.init(
-            text: DocumentText(markdown), look: look, toggled: [], shown: nil, isAllNew: false
+            text: DocumentText(markdown), look: look, toggled: [], shown: nil, isAllNew: false, cursor: cursor
         ))
         update.parts.forEach { screen.text.append($0.text) }
         _ = screen.parts.replace(update.replaced, with: update.parts, sources: update.sources)
@@ -65,6 +65,70 @@ struct MarkdownEditingTests {
         }
     }
 
+    /// How many bytes come before some text.
+    private func offset(of text: String, in markdown: String) throws -> Int {
+        let start = try #require(markdown.range(of: text)).lowerBound
+        return markdown.utf8.distance(from: markdown.startIndex, to: start)
+    }
+
+    @Test func aBlocksFencesShowWithTheCursorInIt() throws {
+        // Arrange
+        let markdown = "one\n\n> ```swift\n> let a = 1\n> ```\n\ntwo"
+
+        // Act
+        let hidden = screen(markdown)
+        let atCode = screen(markdown, cursor: try offset(of: "a = 1", in: markdown))
+        let atFence = screen(markdown, cursor: try offset(of: "\n\ntwo", in: markdown))
+
+        // Assert
+        #expect(hidden.text.string == "one\nlet a = 1\ntwo\n")
+        #expect(atCode.text.string == "one\n```swift\nlet a = 1\n```\ntwo\n")
+        #expect(atFence.text.string == atCode.text.string)
+    }
+
+    @Test func anImagesCodeShowsBelowIt() throws {
+        // Arrange
+        let alone = "one\n\n![a](b.png)\n\ntwo", inside = "one ![a](b.png) two [![c](d)](e)"
+
+        // Act
+        let hidden = screen(alone)
+        let shown = screen(alone, cursor: try offset(of: "b.png", in: alone))
+        let between = screen(inside, cursor: try offset(of: "b.png", in: inside))
+
+        // Assert
+        #expect(hidden.text.string == "one\n\u{FFFC}\ntwo\n")
+        #expect(shown.text.string == "one\n\u{FFFC}\u{2028}![a](b.png)\ntwo\n")
+        #expect(between.text.string == "one \u{FFFC}\u{2028}![a](b.png)\u{2028} two [\u{FFFC}](e)\n")
+    }
+
+    @Test func theArrowsGoThroughWhatAnImageIsWrittenWith() throws {
+        for markdown in ["one\n\n![a](b)\n\ntwo", "one ![a](b) two", "![a](b)![c](d)", "- ![a](b)"] {
+            // Arrange
+            let image = try offset(of: "![a](b)", in: markdown)
+            let screen = screen(markdown, cursor: image + 2)
+            for isForward in [true, false] {
+                var place = screen.parts.place(ofSource: isForward ? image : image + 7, in: screen.string)
+                var sources = [isForward ? image : image + 7]
+
+                // Act
+                while isForward ? sources.last ?? 0 < image + 7 : sources.last ?? 0 > image {
+                    let step = isForward ? place + 1 : place - 1
+                    let next = try #require(screen.parts.arrowPlace(
+                        near: step, from: place, isForward: isForward, in: screen.string
+                    ))
+                    let source = try #require(screen.parts.source(at: next, in: screen.string))
+                    try #require(source != sources.last, "stuck at \(source) in \(markdown)")
+                    sources.append(source)
+                    place = screen.parts.place(ofSource: source, in: screen.string)
+                }
+
+                // Assert
+                let all = Array(image ... image + 7)
+                #expect(sources == (isForward ? all : all.reversed()), "\(markdown)")
+            }
+        }
+    }
+
     @Test func theArrowsReachEveryPlace() throws {
         // Arrange
         let screen = screen(Self.sample + "\n\n---\n\n- [x] a\n  1. b\n\n| a |\n|---|\n\n| b |\n|---|\n\nLast")
@@ -78,7 +142,9 @@ struct MarkdownEditingTests {
                 // As far as AppKit goes, which is over a whole character.
                 let character = screen.string.rangeOfComposedCharacterSequence(at: isForward ? place : place - 1)
                 let step = isForward ? NSMaxRange(character) : character.location
-                let next = try #require(screen.parts.cursorPlace(near: step, isForward: isForward))
+                let next = try #require(screen.parts.arrowPlace(
+                    near: step, from: place, isForward: isForward, in: screen.string
+                ))
                 let source = try #require(screen.parts.source(at: next, in: screen.string))
                 let shown = screen.parts.place(ofSource: source, in: screen.string)
 
@@ -120,6 +186,29 @@ struct MarkdownEditingTests {
                 pieces.map(\.source) == expected.map(\.source) && pieces.map(\.span) == expected.map(\.span),
                 "\(typed) in \(word.map { Self.sample[$0] } ?? "")"
             )
+        }
+    }
+
+    @Test func whatIsTypedInCodeIsShownAsReadingItWould() throws {
+        let markdown = "one ![a](bc.png) two\n\n```swift\nlet a = 1\n```\n\nthree"
+        for (word, inWord) in [("bc.png", 1), ("swift", 5), ("let", 1), (" two", 1)] {
+            // Arrange
+            let source = try offset(of: word, in: markdown) + inWord
+            var screen = screen(markdown, cursor: source)
+            var typed = Array(markdown.utf8)
+            typed.insert(contentsOf: Array("é".utf8), at: source)
+            let after = String(bytes: typed, encoding: .utf8) ?? ""
+
+            // Act
+            let taken = screen.parts.take(source ..< source, with: "é", in: screen.string)
+            screen.text.replaceCharacters(in: try #require(taken).place, with: "é")
+
+            // Assert
+            let whole = self.screen(after, cursor: source + 2)
+            #expect(screen.text.string == whole.text.string, "\(word)")
+            // Another language has other colors, and so other pieces.
+            let place = { (screen: Screen) in screen.parts.place(ofSource: source + 2, in: screen.string) }
+            #expect(place(screen) == place(whole), "\(word)")
         }
     }
 

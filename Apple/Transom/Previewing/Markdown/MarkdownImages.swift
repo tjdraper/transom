@@ -23,6 +23,9 @@ final class MarkdownImages {
     private var revisions: [String: String] = [:]
     private let attachments = NSHashTable<MarkdownImageAttachment>.weakObjects()
     private var loading: [Source: Task<Void, Never>] = [:]
+    /// While addresses are being typed, one is only read or loaded once the typing pauses. Otherwise, a server that's
+    /// always allowed would be asked for every part of one.
+    var isBeingTyped = false
     var isDark = false {
         didSet {
             if isDark != oldValue {
@@ -97,8 +100,11 @@ final class MarkdownImages {
         default: break
         }
         change(.web(url), to: .loading)
-        let allowed = isAsked ? nil : domains
+        let allowed = isAsked ? nil : domains, isWaiting = isBeingTyped && !isAsked
         loading[.web(url)] = Task { [weak self] in
+            if isWaiting, await self?.isStillWanted(.web(url)) != true {
+                return
+            }
             let state = await WebImage.state(from: url, atMost: Self.most, onlyFrom: allowed)
             if !Task.isCancelled {
                 self?.change(.web(url), to: state)
@@ -155,6 +161,20 @@ final class MarkdownImages {
         }
     }
 
+    /// Whether an image still has this address once the typing has paused. One that doesn't is forgotten.
+    private func isStillWanted(_ source: Source) async -> Bool {
+        try? await Task.sleep(for: .milliseconds(500))
+        guard !Task.isCancelled else {
+            return false
+        }
+        let isWanted = attachments.allObjects.contains { self.source(address(of: $0)) == source }
+        if !isWanted {
+            states[source] = nil
+            loading[source] = nil
+        }
+        return isWanted
+    }
+
     private func change(_ source: Source, to state: MarkdownImageAttachment.State) {
         states[source] = state
         loading[source] = nil
@@ -171,7 +191,11 @@ final class MarkdownImages {
         guard loading[source] == nil else {
             return
         }
+        let isWaiting = isBeingTyped && revisions[path] == nil
         loading[source] = Task { [weak self, client = workspace.runner.client, known = revisions[path]] in
+            if isWaiting, await self?.isStillWanted(source) != true {
+                return
+            }
             var state: MarkdownImageAttachment.State?
             var revision: String?
             do {

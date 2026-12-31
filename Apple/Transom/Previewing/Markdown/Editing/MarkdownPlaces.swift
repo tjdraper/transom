@@ -10,7 +10,11 @@ extension MarkdownParts {
             return 0
         }
         let inside = source - sources[index], pieces = parts[index].pieces
-        guard let piece = pieces.last(where: { $0.source.lowerBound <= inside && inside <= $0.source.upperBound })
+        // What an image is written with starts at the same place as the image, which comes first.
+        guard let piece = pieces.last(where: {
+            $0.source.lowerBound <= inside && inside <= $0.source.upperBound
+                && !($0.isImageCode && inside == $0.source.lowerBound)
+        })
             ?? pieces.last(where: { $0.source.upperBound < inside }) ?? pieces.first else {
             return places[index]
         }
@@ -20,6 +24,15 @@ extension MarkdownParts {
         }
         let shown = text.substring(with: NSRange(location: start, length: piece.place.length))
         return start + Self.units(in: shown, bytes: inside - piece.source.lowerBound)
+    }
+
+    /// The last place in the file that shows, or would with the cursor there.
+    var sourceEnd: Int {
+        guard let last = parts.last, let start = sources.last else {
+            return 0
+        }
+        let ends = last.pieces.map(\.source.upperBound) + last.written.sources.map(\.upperBound)
+        return start + (ends.max() ?? 0)
     }
 
     private static func units(in text: String, bytes: Int) -> Int {
@@ -46,6 +59,25 @@ extension MarkdownParts {
                 .map { NSMaxRange($0.place) + places[number] }
         }.first
         return isForward ? forward ?? backward : backward ?? forward
+    }
+
+    /// Where an arrow key takes the cursor from `last`, when AppKit would take it to `place`. That can be the same
+    /// place in the file, as from in front of an image to the start of what it's written with, and then it goes one
+    /// further.
+    func arrowPlace(near place: Int, from last: Int, isForward: Bool, in text: NSString) -> Int? {
+        var found = cursorPlace(near: place, isForward: isForward)
+        while let next = found, next != last, let source = source(at: next, in: text),
+              self.place(ofSource: source, in: text) == last {
+            guard isForward ? next < text.length : next > 0 else {
+                return last
+            }
+            let character = text.rangeOfComposedCharacterSequence(at: isForward ? next : next - 1)
+            found = cursorPlace(near: isForward ? NSMaxRange(character) : character.location, isForward: isForward)
+            if found == next {
+                return next
+            }
+        }
+        return found
     }
 
     struct Found {
@@ -83,6 +115,7 @@ extension MarkdownParts {
         let start = change.lowerBound - sources[index], end = change.upperBound - sources[index]
         guard let number = parts[index].pieces.firstIndex(where: {
             $0.isVerbatim && $0.span == nil && $0.source.lowerBound <= start && end <= $0.source.upperBound
+                && (!$0.isImageCode || (start > $0.source.lowerBound && end < $0.source.upperBound))
         }) else {
             return nil
         }
@@ -113,6 +146,8 @@ private extension MarkdownPart {
             if index == number {
                 pieces[index].source = grown.source.lowerBound ..< grown.source.upperBound + bytes
                 pieces[index].place.length += units
+            } else if pieces[index].source == grown.source, grown.isImageCode {
+                pieces[index].source = grown.source.lowerBound ..< grown.source.upperBound + bytes
             } else if index > number {
                 pieces[index].source = grown.source.upperBound <= pieces[index].source.lowerBound
                     ? pieces[index].source.lowerBound + bytes ..< pieces[index].source.upperBound + bytes

@@ -17,22 +17,20 @@ extension MarkdownEditingView {
         if !isComposed {
             editing.settle()
         }
-        guard !leavesCell(selectedRange()) else {
-            NSSound.beep()
-            return
-        }
-        let isInCell = cell(at: selectedRange().location) != nil
-        let typed = plain(string)
-        let text = std.string(isInCell ? typed.replacingOccurrences(of: "|", with: "\\|") : typed)
+        let place = place, text = std.string(plain(string))
         let replaced = replacementRange.location == NSNotFound || isComposed ? nil : source(of: replacementRange)
+        var isDone = true
         editing.change(isUrgent: isComposed) { textView in
             if let replaced {
                 textView.replaceTyped(replaced, text)
-            } else if text.size() == 1, !isComposed {
-                textView.typeInPreview(text)
             } else {
-                textView.insertText(text)
+                // What was composed is typed again, as a whole.
+                textView.cancelMarkedText()
+                isDone = textView.typeInPreview(text, place)
             }
+        }
+        if !isDone {
+            NSSound.beep()
         }
         if isComposed {
             showComposing()
@@ -48,7 +46,7 @@ extension MarkdownEditingView {
     }
 
     override func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
-        guard let editing, let canvas, !leavesCell(self.selectedRange()) else {
+        guard let editing, let canvas, !isAcrossBlocks else {
             return
         }
         let isComposing = canvas.textView.hasMarkedText()

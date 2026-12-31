@@ -21,7 +21,7 @@ MarkdownPreview* MarkdownPreview::readForEditing(const MarkdownPreview* earlier,
     const auto place = markdown::TypingPlace::of(file, cursor);
     const std::string& read = place ? place->text() : file;
     return PreviewBuilder::makeForEditing(markdown::elementsOf(markdown::readMarkdown(read)), earlier, read,
-                                          place ? &*place : nullptr);
+                                          place ? &*place : nullptr, cursor);
 }
 
 bool MarkdownPreview::isEmptyPlace(const Rope& text, ByteOffset cursor) {

@@ -60,6 +60,8 @@ void testMarking() {
     toggles(Format::Bold, "日本«語»です", "日本**«語»**です");
     toggles(Format::Bold, "# «One»", "# **«One»**");
     toggles(Format::Bold, "| a | «b» |\n|---|---|", "| a | **«b»** |\n|---|---|");
+    toggles(Format::Code, "| «a\\|b» |\n|---|", "| `«a\\|b»` |\n|---|");
+    refuses(Format::Bold, "| a\\¦|b |\n|---|");
     toggles(Format::Bold, "- «one\n- two»", "- **«one**\n- **two»**");
     toggles(Format::Bold, "«a» and «b»", "**«a»** and **«b»**");
     toggles(Format::Bold, "[^1]\n\n[^1]: a «b»", "[^1]\n\n[^1]: a **«b»**");
@@ -254,6 +256,8 @@ void testCodeBlocks() {
     formats(Format::CodeBlock, "> a\nb¦", "> ```\n> a\n> b¦\n> ```");
     formats(Format::CodeBlock, "text\n```php\na¦\n```\nmore", "text\n\na¦\n\nmore");
     formats(Format::CodeBlock, "    a¦\n\n      b", "a¦\n\n  b");
+    refuses(Format::CodeBlock, "| a¦ |\n|---|");
+    toggles(Format::CodeBlock, "«| a |\n|---|»", "```\n«| a |\n|---|»\n```");
     formats(Format::CodeBlock, "one¦\r\ntwo\r\n", "```\r\none¦\r\ntwo\r\n```\r\n");
 }
 

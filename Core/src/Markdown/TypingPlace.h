@@ -20,6 +20,8 @@ public:
     static std::optional<TypingPlace> of(std::string_view text, ByteOffset cursor);
 
     [[nodiscard]] const std::string& text() const { return text_; }
+    // In front of spaces with nothing after them, it's at their end.
+    [[nodiscard]] ByteOffset cursor() const { return cursor_; }
     // Where a place in it is in the text as it was.
     [[nodiscard]] ByteOffset original(ByteOffset offset) const;
     [[nodiscard]] ByteRange original(ByteRange range) const {

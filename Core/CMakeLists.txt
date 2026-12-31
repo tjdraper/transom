@@ -38,9 +38,12 @@ add_library(TransomCore STATIC
     src/Editing/MarkdownBlockFormatLists.cpp
     src/Editing/MarkdownBlockFormatQuotes.cpp
     src/Editing/MarkdownBlocks.cpp
+    src/Editing/MarkdownCode.cpp
     src/Editing/MarkdownEdits.cpp
+    src/Editing/MarkdownShapes.cpp
     src/Editing/MarkdownSpans.cpp
     src/Editing/MarkdownSpansLinks.cpp
+    src/Editing/MarkdownTables.cpp
     src/Editing/MarkdownText.cpp
     src/Editing/Surroundings.cpp
     src/Finding/MatchList.cpp
@@ -82,7 +85,7 @@ target_include_directories(TransomCore PRIVATE src)
 transom_strict(TransomCore)
 
 enable_testing()
-add_executable(CoreTests tests/ArrivingTests.cpp tests/Checks.cpp tests/ComparingTests.cpp tests/ConflictTests.cpp tests/CoreTests.cpp tests/DocumentTests.cpp tests/EditingTests.cpp tests/EditorConfigTests.cpp tests/FindingTests.cpp tests/FoldingTests.cpp tests/HighlightingTests.cpp tests/Markdown/HtmlWriter.cpp tests/Markdown/MarkdownTests.cpp tests/MarkdownFormatTests.cpp tests/NameQueryTests.cpp tests/Samples/SampleChecks.cpp tests/ThemeTests.cpp)
+add_executable(CoreTests tests/ArrivingTests.cpp tests/Checks.cpp tests/ComparingTests.cpp tests/ConflictTests.cpp tests/CoreTests.cpp tests/DocumentTests.cpp tests/EditingTests.cpp tests/EditorConfigTests.cpp tests/FindingTests.cpp tests/FoldingTests.cpp tests/HighlightingTests.cpp tests/Markdown/HtmlWriter.cpp tests/Markdown/MarkdownTests.cpp tests/MarkdownFormatTests.cpp tests/MarkdownKeysTests.cpp tests/NameQueryTests.cpp tests/Samples/SampleChecks.cpp tests/ThemeTests.cpp)
 target_include_directories(CoreTests PRIVATE tests/Samples/include)
 target_link_libraries(CoreTests PRIVATE TransomCore TransomGrammars)
 transom_strict(CoreTests)

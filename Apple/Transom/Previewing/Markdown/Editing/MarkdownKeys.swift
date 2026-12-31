@@ -27,60 +27,75 @@ extension MarkdownEditingView {
         blocks(at: place).lazy.compactMap { $0 as? NSTextTableBlock }.last
     }
 
-    /// Whether changing some text would take what's between two cells with it.
-    func leavesCell(_ range: NSRange) -> Bool {
-        range.length > 0 && cell(at: range.location) !== cell(at: NSMaxRange(range))
+    /// Whether what's selected starts in one cell or block of code and ends outside of it.
+    var isAcrossBlocks: Bool {
+        let range = selectedRange()
+        guard range.length > 0 else {
+            return false
+        }
+        let ends = [range.location, NSMaxRange(range)].map { place in
+            blocks(at: place).last { $0 is MarkdownCodeBox || $0 is NSTextTableBlock }
+        }
+        return ends[0] !== ends[1]
     }
 
     private var isInCode: Bool {
         blocks(at: selectedRange().location).last is MarkdownCodeBox
     }
 
+    /// What the core goes by for each key.
+    var place: transom.PreviewPlace {
+        cell(at: selectedRange().location) != nil ? .Cell : isInCode ? .Code : .Text
+    }
+
+    /// Does something that the core may not be able to do without breaking a table or a block of code.
+    @discardableResult
+    func attempt(isQuiet: Bool = false, _ change: (transom.DocumentView) -> Bool) -> Bool {
+        var isDone = false
+        editing?.change { isDone = change($0) }
+        if !isDone, !isQuiet {
+            NSSound.beep()
+        }
+        return isDone
+    }
+
     func startParagraph() {
         editing?.settle()
-        if leavesCell(selectedRange()) {
-            NSSound.beep()
-        } else if cell(at: selectedRange().location) != nil {
+        let place = place
+        if !attempt(isQuiet: place == .Cell, { $0.insertParagraph(place) }), place == .Cell {
             super.doCommand(by: #selector(moveDown(_:)))
-        } else if isInCode {
-            editing?.change { $0.insertNewline() }
-        } else {
-            editing?.change { $0.insertParagraph() }
         }
     }
 
     func breakLine() {
         editing?.settle()
-        if leavesCell(selectedRange()) {
-            NSSound.beep()
-        } else if cell(at: selectedRange().location) != nil {
-            editing?.change { $0.insertText(std.string("<br>")) }
-        } else if isInCode {
-            editing?.change { $0.insertNewline() }
-        } else {
-            editing?.change { $0.insertLineBreak() }
-        }
+        attempt { $0.insertLineBreak(place) }
     }
 
     func tab(isBackward: Bool) {
         editing?.settle()
-        let line = shownText.paragraphRange(for: NSRange(location: selectedRange().location, length: 0))
-        if let table = cell(at: line.location)?.table {
-            let next = isBackward ? line.location - 1 : NSMaxRange(line)
-            guard next >= 0, cell(at: next)?.table === table else {
-                return
-            }
-            let start = shownText.paragraphRange(for: NSRange(location: next, length: 0))
-            setSelectedRange(NSRange(location: start.location, length: max(start.length - 1, 0)))
-            scrollRangeToVisible(selectedRange())
-        } else if isInCode {
-            editing?.change { isBackward ? $0.outdentLines() : $0.insertIndent() }
-        } else {
-            var isMoved = false
-            editing?.change { isMoved = isBackward ? $0.outdentItems() : $0.indentItems() }
-            if !isMoved {
-                NSSound.beep()
-            }
+        switch place {
+        case .Cell: attempt(isQuiet: true) { $0.goToCell(isBackward) }
+        case .Code: attempt { $0.indentCode(isBackward) }
+        default: attempt { isBackward ? $0.outdentItems() : $0.indentItems() }
+        }
+    }
+
+    /// Goes to a place that isn't on screen until the cursor is there, which AppKit can't know of: a fence, or the
+    /// empty line below a block of code that ends the file. False when it's for AppKit.
+    func movesToHidden(by selector: Selector) -> Bool {
+        switch selector {
+        case #selector(moveDown(_:)):
+            let line = shownText.paragraphRange(for: NSRange(location: selectedRange().location, length: 0))
+            return isInCode && NSMaxRange(line) >= shownText.length && attempt(isQuiet: true) { $0.goBelowCode() }
+        case #selector(moveToBeginningOfDocument(_:)):
+            editing?.goToEnd(isStart: true)
+            return true
+        case #selector(moveToEndOfDocument(_:)):
+            editing?.goToEnd(isStart: false)
+            return true
+        default:
+            return false
         }
     }
 
@@ -99,14 +114,18 @@ extension MarkdownEditingView {
         guard let editing, let canvas, let parts = editing.preview?.parts else {
             return
         }
-        let range = selectedRange()
+        let range = selectedRange(), kind = place
         guard range.length == 0 else {
-            if leavesCell(range) {
-                NSSound.beep()
-            } else {
-                editing.change { $0.removeBackward() }
-            }
+            attempt { $0.removeInPreview(kind) }
             return
+        }
+        let isAtLineStart = range.location == shownText.paragraphRange(for: range).location
+        let isWhole = parts.piece(beside: range.location, isBefore: true).map { !$0.isVerbatim } == true
+        if kind == .Code || (kind == .Cell && (isAtLineStart || !isWhole)) {
+            let isDone = attempt(isQuiet: isAtLineStart) { $0.removeInPreview(kind) }
+            if isDone || kind == .Cell || !isAtLineStart {
+                return
+            }
         }
         let place = range.location
         let source = Int(canvas.textView.primarySelection().head.value)
@@ -119,19 +138,21 @@ extension MarkdownEditingView {
             if !isRemoved {
                 editing.change { $0.removeBackward() }
             }
-        } else if place == shownText.paragraphRange(for: range).location {
-            guard place > 0, cell(at: place) == nil, let before = parts.source(at: place - 1, in: shownText) else {
+        } else if isAtLineStart {
+            guard place > 0, let before = parts.source(at: place - 1, in: shownText) else {
                 return
             }
             // What's between two paragraphs goes as one, since none of it shows.
-            remove(before ..< max(before, source)) { between in
-                between.allSatisfy { $0.isWhitespace || $0 == ">" }
+            editing.change {
+                $0.joinInPreview(.init(
+                    start: .init(value: Int64(before)), end: .init(value: Int64(max(before, source)))
+                ))
             }
         } else if let piece = parts.piece(beside: place, isBefore: true),
                   !piece.isVerbatim || isHeadingMark(at: place - 1) {
             remove(piece.source) { _ in true }
         } else {
-            editing.change { $0.removeBackward() }
+            attempt { $0.removeInPreview(kind) }
         }
     }
 

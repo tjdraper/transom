@@ -12,20 +12,20 @@ final class MarkdownFilePreview: FilePreview {
 
     let markdown: MarkdownPane
     /// When it takes typing.
-    private let editing: MarkdownEditing?
-    private weak var tab: FileTab?
-    private let images: MarkdownImages
-    private let following: MarkdownFollowing
-    private(set) var parts = MarkdownParts()
-    private var shown: MarkdownReading.Shown?
+    let editing: MarkdownEditing?
+    weak var tab: FileTab?
+    let images: MarkdownImages
+    let following: MarkdownFollowing
+    var parts = MarkdownParts()
+    private(set) var shown: MarkdownReading.Shown?
     // The text that's on screen, or is being read for it.
-    private var readText: transom.Rope?
+    private(set) var readText: transom.Rope?
     // The text that's on screen, with what was typed since it was read.
     private var shownText: transom.Rope?
     private var isReading = false
     private var needsNewLook = false
     // Where to go once there's something to go to.
-    private var waitingName: String?
+    var waitingName: String?
     private var waitingTop: Int?
 
     init(of file: OpenFile, in tab: FileTab, editingWith editor: EditorView? = nil) {
@@ -132,7 +132,7 @@ final class MarkdownFilePreview: FilePreview {
         readEmptyPlace = emptyPlace
         return MarkdownReading.Request(
             text: DocumentText(text), look: look, toggled: parts.toggled, shown: shown, isAllNew: needsNewLook,
-            cursor: editing?.cursor ?? 0
+            cursor: editing?.cursor ?? 0, anchor: editing?.anchor
         )
     }
 
@@ -164,6 +164,11 @@ final class MarkdownFilePreview: FilePreview {
         }
     }
 
+    /// Whether the cursor's line is on screen, if it's an empty one.
+    var isEmptyPlaceShown: Bool {
+        emptyPlace == shownEmptyPlace
+    }
+
     var isCurrent: Bool {
         shownText.map { $0.isSameTree(file.document.currentText()) } == true
     }
@@ -171,7 +176,7 @@ final class MarkdownFilePreview: FilePreview {
     /// Reads the file here and now, for something that can't wait for another thread.
     func readNow() {
         let text = file.document.currentText()
-        guard file.isReady, isShort(text), !(isCurrent && isUpToDate) else {
+        guard file.isReady, isShort(text), !(isCurrent && isUpToDate && isEmptyPlaceShown) else {
             return
         }
         readText = text
@@ -197,7 +202,7 @@ final class MarkdownFilePreview: FilePreview {
         markdown.textView.settle()
     }
 
-    private var look: MarkdownLook {
+    var look: MarkdownLook {
         MarkdownLook(
             for: self, tabColumns: Int(file.document.indentation().tabColumns), isEditing: editing != nil
         )
@@ -270,7 +275,7 @@ final class MarkdownFilePreview: FilePreview {
         }
     }
 
-    private func replace(_ range: Range<Int>, with new: [MarkdownPart], sources: [Int]) {
+    func replace(_ range: Range<Int>, with new: [MarkdownPart], sources: [Int]) {
         guard let storage = markdown.textView.textStorage else {
             return
         }
@@ -279,6 +284,7 @@ final class MarkdownFilePreview: FilePreview {
         guard !new.isEmpty || replaced.length > 0 else {
             return
         }
+        images.isBeingTyped = editing?.hasTyped == true
         let text = NSMutableAttributedString()
         new.forEach { text.append($0.text) }
         storage.replaceCharacters(in: replaced, with: text)
@@ -298,100 +304,32 @@ final class MarkdownFilePreview: FilePreview {
     }
 }
 
-// MARK: - Images and clicks
+// MARK: - Fences, and what images are written with
 
 extension MarkdownFilePreview {
-    fileprivate func changed(_ attachment: MarkdownImageAttachment) {
-        if markdown.textView.show(attachment, loading: images.unloadedAddress(of: attachment)) {
-            following.refollow()
+    /// Shows what the blocks of code and the images that the cursor is in are written with, and hides it around the
+    /// others. Returns whether anything changed.
+    func showWritten(at cursors: [Int]) -> Bool {
+        // Otherwise, the next reading has it.
+        guard isCurrent, isUpToDate, let shown else {
+            return false
         }
-    }
-
-    var imageHosts: [String] {
-        images.hosts
-    }
-
-    // MARK: Clicks
-
-    fileprivate func goToCode(at place: Int) {
-        if let source = parts.source(at: place, in: markdown.textView.string as NSString) {
-            following.goToCode(at: source)
+        let changed = parts.parts.indices.filter { index in
+            let written = parts.parts[index].written
+            let places = cursors.map { $0 - parts.sources[index] }
+            return !written.sources.isEmpty && written.around(places) != written.shown
         }
-    }
-
-    fileprivate func click(_ target: MarkdownTarget, at place: Int) {
-        switch target.kind {
-        case let .loadImage(address): images.load(address)
-        case let .details(index): toggle(index, at: place)
-        case let .task(box): check(box, at: place)
-        case .address where editing != nil && !NSEvent.modifierFlags.contains(.command):
-            markdown.textView.setSelectedRange(NSRange(location: place, length: 0))
-        case let .address(address): open(address)
+        guard !changed.isEmpty else {
+            return false
         }
-    }
-
-    private func check(_ box: Int, at place: Int) {
-        editing?.settle()
-        if let index = parts.part(at: place) {
-            editing?.change { _ = $0.toggleTask(.init(value: Int64(box + parts.sources[index]))) }
-        }
-    }
-
-    private func toggle(_ details: Int, at place: Int) {
-        guard let index = parts.part(at: place), let shown else {
-            return
-        }
-        parts.toggle(details, inPart: index)
-        let part = MarkdownBuilder.part(Int32(index), of: shown.preview, look: look, toggled: parts.toggled[index])
-        replace(index ..< index + 1, with: [part], sources: parts.sources)
-        if let readText {
-            following.take(parts.blocksInOrder, of: readText)
-        }
-    }
-
-    private func open(_ address: String) {
-        guard let tab else {
-            return
-        }
-        switch MarkdownLink(address, inFile: file.path, root: tab.workspace.openProject?.project.path) {
-        case let .here(name):
-            go(to: name)
-        case let .file(path, name):
-            tab.part?.becomeActive()
-            tab.part?.area?.open(path, showing: name)
-        case let .elsewhere(url):
-            NSWorkspace.shared.open(url)
-        case .refused:
-            FailureAlert.show(
-                String(localized: "This link can’t be opened from here"),
-                String(localized: """
-                It isn’t to a web page, an email address, or a file in this project: \(address)
-                """),
-                over: window
+        let look = look
+        for index in changed {
+            let part = MarkdownBuilder.part(
+                Int32(index), of: shown.preview, look: look, toggled: parts.toggled[index], cursors: cursors
             )
+            replace(index ..< index + 1, with: [part], sources: parts.sources)
         }
-    }
-
-    /// Goes to a heading, or to something else that has a name.
-    func go(to name: String) {
-        guard let shown else {
-            waitingName = name
-            return
-        }
-        guard !name.isEmpty else {
-            markdown.scroll(to: 0)
-            following.previewScrolled()
-            return
-        }
-        let block = shown.preview.blockNamed(std.string(name))
-        let index = (0 ..< shown.preview.partCount()).last { shown.preview.part($0).block <= block }
-        guard block >= 0, let index,
-              let place = parts.place(ofBlock: Int(block - shown.preview.part(index).block), inPart: Int(index)) else {
-            NSSound.beep()
-            return
-        }
-        markdown.reveal(place, isAtTop: true)
-        following.previewScrolled()
+        return true
     }
 }
 #endif

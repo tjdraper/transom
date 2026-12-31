@@ -86,6 +86,11 @@ std::optional<MarkdownBlockFormat::Edits> MarkdownBlockFormat::codeBlocks() cons
     for (const Selection& selection : selections_) {
         for (const NodeId leaf : leavesIn(selection)) {
             isAllCode = isAllCode && tree_[leaf].kind == NodeKind::CodeBlock;
+            const auto [start, end] = linesOf(selection);
+            if (tree_[leaf].kind == NodeKind::Table && lineAt(start).end >= end) {
+                // In one of its rows, all of the table isn't what's meant.
+                return std::nullopt;
+            }
             code.push_back(leaf);
         }
     }
@@ -152,18 +157,14 @@ void MarkdownBlockFormat::removeFences(const Node& code, Edits& edits) const {
         addGapBefore(lineAfter(last), edits);
         return;
     }
-    const std::string_view end = withoutEndSpaces(slice(inside(last, code.parent).end, last.end));
-    const std::size_t marks = end.size() - std::min(end.find_first_not_of(kSpaces), end.size());
-    const bool isClosed = last.start != first.start && std::cmp_greater_equal(marks, code.fenceLength) &&
-                          end.find_first_not_of(code.fence, end.size() - marks) == std::string_view::npos;
     const std::optional<Line> body = lineAfter(first);
-    if (last.start == first.start || !body || (isClosed && body->start == last.start)) {
+    if (last.start == first.start || !body || (isClosed(code) && body->start == last.start)) {
         edits.push_back({.start = start, .end = last.end, .text = {}, .isClosing = false});
         return;
     }
     const Place text = inside(*body, code.parent);
     edits.push_back({.start = start, .end = text.start, .text = {}, .isClosing = false});
-    if (isClosed) {
+    if (isClosed(code)) {
         edits.push_back(
             {.start = lineBefore(last).value_or(last).end, .end = last.end, .text = {}, .isClosing = false});
     }

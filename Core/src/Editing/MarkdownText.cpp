@@ -4,8 +4,11 @@
 #include "../Markdown/TypingPlace.h"
 
 #include <algorithm>
+#include <utility>
 
 namespace transom {
+
+using markdown::kNoNode;
 
 std::size_t MarkdownText::boxLength(std::string_view text) {
     if (text.size() < 3 || text[0] != '[' || text[2] != ']' ||
@@ -84,6 +87,146 @@ std::string MarkdownText::gapAbove(const Line& line, std::size_t mark) const {
         return {};
     }
     return std::string(withoutEndSpaces(prefix)) + lineBreak_;
+}
+
+// The quotes and items that something is in, itself included, from the outermost.
+std::vector<MarkdownText::NodeId> MarkdownText::containersOf(NodeId id) const {
+    std::vector<NodeId> found;
+    for (; id != kNoNode; id = tree_[id].parent) {
+        const NodeKind kind = tree_[id].kind;
+        if (kind == NodeKind::BlockQuote || kind == NodeKind::Item || kind == NodeKind::Footnote) {
+            found.push_back(id);
+        }
+    }
+    std::ranges::reverse(found);
+    return found;
+}
+
+MarkdownText::Place MarkdownText::inside(const Line& line, NodeId container, int more) const {
+    std::size_t place = line.start;
+    int column = 0;
+    // Of the tab before `place`, for what's only partly in there.
+    int tabUsed = 0;
+    int tabLeft = 0;
+    std::string missing;
+    const auto take = [&](int columns) {
+        while (columns > 0) {
+            if (tabLeft > 0) {
+                const int taken = std::min(columns, tabLeft);
+                tabUsed += taken;
+                tabLeft -= taken;
+                columns -= taken;
+            } else if (place < line.end && kSpaces.find(text_[place]) != std::string_view::npos) {
+                const int width = columnAfter(column, text_[place]) - column;
+                column += width;
+                tabUsed = 0;
+                tabLeft = width;
+                ++place;
+            } else {
+                return columns;
+            }
+        }
+        return 0;
+    };
+    const auto goTo = [&](std::size_t next) {
+        for (; place < next; ++place) {
+            column = columnAfter(column, text_[place]);
+        }
+        tabLeft = 0;
+    };
+    for (const NodeId id : containersOf(container)) {
+        const Node& node = tree_[id];
+        if (node.kind == NodeKind::BlockQuote) {
+            const std::size_t mark = std::min(text_.find_first_not_of(kSpaces, place), line.end);
+            if (missing.empty() && mark < line.end && text_[mark] == '>') {
+                goTo(mark + 1);
+                take(1);
+            } else {
+                missing += "> ";
+            }
+            continue;
+        }
+        const bool isItem = node.kind == NodeKind::Item;
+        int needed = isItem ? node.marker.markerOffset + node.marker.padding : kTab;
+        if (lineAt(startOf(node)).start == line.start) {
+            const std::size_t end = isItem ? markerEnd(node) : text_.find("]:", startOf(node)) + 2;
+            goTo(std::min(end, line.end));
+            needed = isItem ? node.marker.padding - static_cast<int>(end - startOf(node)) : 0;
+            take(needed);
+            if (!isItem) {
+                goTo(std::min(text_.find_first_not_of(kSpaces, place), line.end));
+            }
+            continue;
+        }
+        const int left = missing.empty() ? take(needed) : needed;
+        missing += std::string(static_cast<std::size_t>(left), ' ');
+    }
+    if (missing.empty()) {
+        take(more);
+    }
+    if (tabLeft > 0) {
+        return {.start = place - 1,
+                .end = place,
+                .before = std::string(static_cast<std::size_t>(tabUsed), ' '),
+                .after = std::string(static_cast<std::size_t>(tabLeft), ' ')};
+    }
+    return {.start = place, .end = place, .before = missing, .after = {}};
+}
+
+std::string MarkdownText::prefixOf(const Line& line, const Place& place) const {
+    std::string prefix(slice(line.start, place.start));
+    for (char& character : prefix) {
+        character = kBeforeText.find(character) == std::string_view::npos ? ' ' : character;
+    }
+    return prefix + place.before;
+}
+
+// MARK: What keeps blocks apart
+
+bool MarkdownText::isClosed(const Node& code) const {
+    const Line first = lineAt(startOf(code));
+    const Line last = lineAt(endOf(code));
+    const std::string_view end = withoutEndSpaces(slice(inside(last, code.parent).end, last.end));
+    const std::size_t marks = end.size() - std::min(end.find_first_not_of(kSpaces), end.size());
+    return code.isFenced && last.start != first.start && std::cmp_greater_equal(marks, code.fenceLength) &&
+           end.find_first_not_of(code.fence, end.size() - marks) == std::string_view::npos;
+}
+
+bool MarkdownText::isBelowText(NodeId block) const {
+    const NodeId above = tree_[block].previous;
+    if (above == kNoNode) {
+        return false;
+    }
+    const NodeKind kind = tree_[above].kind;
+    return kind == NodeKind::Paragraph || kind == NodeKind::Heading || kind == NodeKind::List ||
+           kind == NodeKind::BlockQuote;
+}
+
+FormattedMarkdown MarkdownText::withLineAbove(std::size_t block) const {
+    const std::string prefix = blankPrefix(block);
+    return edited({{.range = bytes(block, block),
+                    .text = lineBreak_ + std::string(withoutEndSpaces(prefix)) + lineBreak_ + prefix}},
+                  block, block);
+}
+
+FormattedMarkdown MarkdownText::withLineBelow(std::size_t end, const std::string& prefix) const {
+    std::string added = lineBreak_ + std::string(withoutEndSpaces(prefix)) + lineBreak_ + prefix;
+    const std::size_t cursor = end + added.size();
+    return edited({{.range = bytes(end, end), .text = std::move(added)}}, cursor, cursor);
+}
+
+std::string MarkdownText::blankPrefix(std::size_t offset) const {
+    std::string prefix(slice(lineAt(offset).start, offset));
+    for (char& character : prefix) {
+        character = kBeforeText.find(character) == std::string_view::npos ? ' ' : character;
+    }
+    return prefix;
+}
+
+FormattedMarkdown MarkdownText::edited(Changes changes, std::size_t anchor, std::size_t head) {
+    const auto offset = [](std::size_t place) { return ByteOffset{static_cast<std::int64_t>(place)}; };
+    return {.changes = std::move(changes),
+            .selections = {Selection{.anchor = offset(anchor), .head = offset(head), .goalX = {}}}};
 }
 
 } // namespace transom

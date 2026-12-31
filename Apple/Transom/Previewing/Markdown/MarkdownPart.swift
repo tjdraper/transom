@@ -14,6 +14,8 @@ nonisolated struct MarkdownPart: @unchecked Sendable {
         let isVerbatim: Bool
         /// For a mark, what it belongs to.
         var span: Range<Int>?
+        /// Whether it's what the image before it is written with, which that image has as its source too.
+        var isImageCode = false
     }
 
     /// A paragraph, or anything else that's a block of its own.
@@ -31,8 +33,24 @@ nonisolated struct MarkdownPart: @unchecked Sendable {
     var length: Int
     var pieces: [Piece]
     var leaves: [Leaf]
+    /// The blocks of code and the images whose fences or code show while the cursor is in them, and which do.
+    let written: Written
 
-    init(fingerprint: UInt64, text: NSAttributedString, pieces: [Piece], leaves: [Leaf]) {
+    struct Written: Equatable {
+        var sources: [Range<Int>] = []
+        var shown: Set<Int> = []
+        /// Those that have one of some places in them.
+        func around(_ places: [Int]) -> Set<Int> {
+            Set(sources.indices.filter { index in
+                places.contains { sources[index].lowerBound <= $0 && $0 <= sources[index].upperBound }
+            })
+        }
+    }
+
+    init(
+        fingerprint: UInt64, text: NSAttributedString, pieces: [Piece], leaves: [Leaf], written: Written = Written()
+    ) {
+        self.written = written
         self.fingerprint = fingerprint
         self.text = text
         length = text.length
@@ -90,7 +108,9 @@ struct MarkdownParts {
         }
         let piece = part.pieces[nearest]
         guard piece.isVerbatim, inside > piece.place.location else {
-            return sources[index] + piece.source.lowerBound
+            // After something such as an image, and not in front of it.
+            let isAfter = inside > piece.place.location && inside >= NSMaxRange(piece.place)
+            return sources[index] + (isAfter ? piece.source.upperBound : piece.source.lowerBound)
         }
         let units = min(inside - piece.place.location, piece.place.length)
         let start = places[index] + piece.place.location
