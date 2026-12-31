@@ -21,18 +21,28 @@ struct BreadcrumbTests {
     }
 
     @Test(arguments: [
-        (500, [100, 100, 100, 100, 100]),
-        (450, [100, 100, 50, 100, 100]),
-        (400, [100, 80, 20, 100, 100]),
-        (300, [100, 20, 20, 60, 100]),
-        (150, [20, 20, 20, 20, 70]),
-        (50, [20, 20, 20, 20, 20]),
+        (540, 0),
+        (539, 1),
+        (460, 1),
+        (459, 2),
+        (350, 2),
+        (349, 3),
+        (240, 3),
+        (239, 4),
+        (50, 4),
     ])
-    func theMiddleGivesWayFirst(_ room: Int, _ expected: [Int]) {
+    func theStartGivesWayFirstAndTheFileNever(_ room: Int, _ expected: Int) {
         // Act
-        let widths = Breadcrumb.widths(Array(repeating: 100, count: 5), in: CGFloat(room), smallest: 20)
+        let hidden = Breadcrumb.hiddenCount(
+            Array(repeating: 100, count: 5), in: CGFloat(room), spacing: 10, menuWidth: 20
+        )
 
         // Assert
-        #expect(widths == expected.map { CGFloat($0) })
+        #expect(hidden == expected)
+    }
+
+    @Test func aFileAloneIsNeverHidden() {
+        #expect(Breadcrumb.hiddenCount([100], in: 50, spacing: 10, menuWidth: 20) == 0)
+        #expect(Breadcrumb.hiddenCount([], in: 0, spacing: 10, menuWidth: 20) == 0)
     }
 }

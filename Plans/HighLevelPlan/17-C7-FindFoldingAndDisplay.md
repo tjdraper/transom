@@ -10,7 +10,7 @@ References like §3 point to [00-Info.md](00-Info.md).
 - **Breadcrumbs:** a thin bar above each editor, below its tabs, with the file's path from the project's folder.
   - Clicking a folder or the file lists what's beside it, from the same data as the tree, and folders in the list open further. Choosing a file opens it.
   - It works for every file, on every runner, with no language server. A file in no project shows its whole path.
-  - When there isn't room, the parts in the middle are shortened first, and the file's name last.
+  - When there isn't room, folders at the start of the path give way to a … button, whose menu lists them from the nearest one up, each opening onto what's in it. Names are never shortened, apart from a file's own that doesn't fit by itself.
   - View > Breadcrumbs turns it off for every file, and is remembered. It's on by default.
   - It works from the keyboard and with VoiceOver. D3 adds the code the cursor is in.
 - **View > Wrap Lines** turns wrapping on or off for every file, and is remembered after a relaunch. C14 shows the same choice in Settings.

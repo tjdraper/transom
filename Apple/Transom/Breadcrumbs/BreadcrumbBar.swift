@@ -7,13 +7,15 @@ final class BreadcrumbBar: NSView {
     static let height: CGFloat = 26
     private static let spacing: CGFloat = 14
     private static let margin: CGFloat = 10
-    private static let smallestPart: CGFloat = 26
 
     weak var part: EditorPart?
     private var shown: [Breadcrumb] = []
     private var buttons: [BreadcrumbButton] = []
     private var separators: [NSImageView] = []
-    private var list: BreadcrumbMenu?
+    private lazy var overflow = BreadcrumbButton.forHiddenFolders(bar: self)
+    private var hiddenCount = 0
+    /// Kept while their menus are open, since a menu doesn't keep what fills it.
+    private var lists: [BreadcrumbMenu] = []
     private let previewSwitch = PreviewSwitch()
 
     init() {
@@ -27,6 +29,8 @@ final class BreadcrumbBar: NSView {
         previewSwitch.target = self
         previewSwitch.action = #selector(switchPreview)
         addSubview(previewSwitch)
+        overflow.isHidden = true
+        addSubview(overflow)
     }
 
     @available(*, unavailable)
@@ -98,20 +102,42 @@ final class BreadcrumbBar: NSView {
             x: bounds.width - Self.margin - switchSize.width, y: ((bounds.height - switchSize.height) / 2).rounded(),
             width: switchSize.width, height: switchSize.height
         )
-        let room = bounds.width - (previewSwitch.isHidden ? 0 : switchSize.width + Self.margin)
-        let gaps = Self.spacing * CGFloat(max(buttons.count - 1, 0))
-        let widths = Breadcrumb.widths(
-            buttons.map { ceil($0.intrinsicContentSize.width) }, in: room - 2 * Self.margin - gaps,
-            smallest: Self.smallestPart
-        )
+        let room = bounds.width - (previewSwitch.isHidden ? 0 : switchSize.width + Self.margin) - 2 * Self.margin
+        let widths = buttons.map { ceil($0.intrinsicContentSize.width) }
+        let menuWidth = ceil(overflow.intrinsicContentSize.width)
+        hiddenCount = Breadcrumb.hiddenCount(widths, in: room, spacing: Self.spacing, menuWidth: menuWidth)
+        overflow.isHidden = hiddenCount == 0
+        overflow.toolTip = hiddenCount == 0 ? nil : shown[hiddenCount - 1].path
         var x = Self.margin
-        for (index, width) in widths.enumerated() {
-            buttons[index].frame = NSRect(x: x, y: 2, width: width, height: bounds.height - 4)
-            x += width
-            if separators.indices.contains(index) {
-                separators[index].frame = NSRect(x: x, y: 0, width: Self.spacing, height: bounds.height)
+        if hiddenCount > 0 {
+            overflow.frame = NSRect(x: x, y: 2, width: menuWidth, height: bounds.height - 4)
+            x += menuWidth + Self.spacing
+        }
+        let focused = window?.firstResponder
+        for (index, button) in buttons.enumerated() {
+            let isHidden = index < hiddenCount
+            if isHidden, button === focused {
+                window?.makeFirstResponder(overflow)
             }
-            x += Self.spacing
+            button.isHidden = isHidden
+            if index > 0 {
+                separators[index - 1].isHidden = isHidden
+            }
+            guard !isHidden else {
+                continue
+            }
+            if index > 0 {
+                separators[index - 1].frame = NSRect(
+                    x: x - Self.spacing, y: 0, width: Self.spacing, height: bounds.height
+                )
+            }
+            // Only the last part can be wider than what's left, when even it alone doesn't fit.
+            let width = min(widths[index], max(Self.margin + room - x, 0))
+            button.frame = NSRect(x: x, y: 2, width: width, height: bounds.height - 4)
+            x += width + Self.spacing
+        }
+        if hiddenCount == 0, overflow === focused {
+            window?.makeFirstResponder(buttons.first)
         }
     }
 
@@ -123,8 +149,9 @@ final class BreadcrumbBar: NSView {
     }
 
     func focusNeighbor(of button: BreadcrumbButton, _ step: Int) {
-        if let index = buttons.firstIndex(of: button), buttons.indices.contains(index + step) {
-            window?.makeFirstResponder(buttons[index + step])
+        let visible = (hiddenCount > 0 ? [overflow] : []) + buttons.dropFirst(hiddenCount)
+        if let index = visible.firstIndex(of: button), visible.indices.contains(index + step) {
+            window?.makeFirstResponder(visible[index + step])
         }
     }
 
@@ -135,39 +162,84 @@ final class BreadcrumbBar: NSView {
     // MARK: Lists
 
     func open(_ button: BreadcrumbButton) {
-        guard let part, let index = buttons.firstIndex(of: button) else {
-            return
+        if button === overflow {
+            openHidden()
+        } else if let index = buttons.firstIndex(of: button) {
+            // Nothing is beside the project's own folder, so it lists what's in it.
+            guard let list = list(of: shown[max(index - 1, 0)].path) else {
+                return
+            }
+            lists = [list]
+            pop(up: list.menu, from: button)
         }
-        // Nothing is beside the project's own folder, so it lists what's in it.
-        let folder = index == 0 ? shown[0].path : shown[index - 1].path
-        let list = BreadcrumbMenu(
-            of: folder, in: part.workspace, onPath: Set(shown.map(\.path))
-        ) { [weak part] path in
+    }
+
+    /// Lists the folders there's no room for, from the nearest one up as in a window's title. Each opens onto
+    /// what's in it.
+    private func openHidden() {
+        let menu = NSMenu(title: String(localized: "Folders That Don’t Fit"))
+        lists = []
+        for crumb in shown.prefix(hiddenCount).reversed() {
+            guard let list = list(of: crumb.path) else {
+                return
+            }
+            lists.append(list)
+            let item = menu.addItem(withTitle: crumb.name, action: nil, keyEquivalent: "")
+            item.image = NSImage(systemSymbolName: "folder", accessibilityDescription: nil)
+            item.submenu = list.menu
+        }
+        pop(up: menu, from: overflow)
+    }
+
+    private func list(of folder: String) -> BreadcrumbMenu? {
+        guard let part else {
+            return nil
+        }
+        return BreadcrumbMenu(of: folder, in: part.workspace, onPath: Set(shown.map(\.path))) { [weak part] path in
             part?.open(path)
         }
-        self.list = list
-        list.popUp(from: button)
+    }
+
+    private func pop(up menu: NSMenu, from button: BreadcrumbButton) {
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.maxY + 4), in: button)
     }
 }
 
-/// A folder of the path, or the file.
+/// A folder of the path, the file, or the menu of the folders there's no room for.
 final class BreadcrumbButton: NSButton {
     private weak var bar: BreadcrumbBar?
 
-    init(_ crumb: Breadcrumb, isFile: Bool, bar: BreadcrumbBar) {
+    private init(title: String, help: String, bar: BreadcrumbBar) {
         self.bar = bar
         super.init(frame: .zero)
-        title = crumb.name
-        toolTip = crumb.path
+        self.title = title
         isBordered = false
         font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        contentTintColor = isFile ? .labelColor : .secondaryLabelColor
+        contentTintColor = .secondaryLabelColor
         lineBreakMode = .byTruncatingMiddle
         target = self
         action = #selector(clicked)
         // A button's cell is what VoiceOver meets, and setting these on the button makes it a second one.
         cell?.setAccessibilityRole(.popUpButton)
-        cell?.setAccessibilityHelp(String(localized: "Lists what’s beside it"))
+        cell?.setAccessibilityHelp(help)
+    }
+
+    convenience init(_ crumb: Breadcrumb, isFile: Bool, bar: BreadcrumbBar) {
+        self.init(title: crumb.name, help: String(localized: "Lists what’s beside it"), bar: bar)
+        toolTip = crumb.path
+        if isFile {
+            contentTintColor = .labelColor
+        }
+    }
+
+    static func forHiddenFolders(bar: BreadcrumbBar) -> BreadcrumbButton {
+        let button = BreadcrumbButton(
+            title: "", help: String(localized: "Lists the folders that don’t fit"), bar: bar
+        )
+        button.image = NSImage(systemSymbolName: "ellipsis", accessibilityDescription: nil)
+        button.imagePosition = .imageOnly
+        button.cell?.setAccessibilityLabel(String(localized: "More Folders"))
+        return button
     }
 
     @available(*, unavailable)

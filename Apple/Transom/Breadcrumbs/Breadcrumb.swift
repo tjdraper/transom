@@ -17,23 +17,21 @@ struct Breadcrumb: Equatable {
         return parts
     }
 
-    /// How wide each part is when there isn't room for them all: the ones in the middle give way first, then
-    /// the first one, and the last one only at the end.
-    static func widths(_ natural: [CGFloat], in room: CGFloat, smallest: CGFloat) -> [CGFloat] {
-        guard natural.count > 1 else {
-            return natural.map { min($0, max(room, smallest)) }
+    /// How many parts at the start give way to the menu for them, so that the rest fit whole. The last one
+    /// always stays.
+    static func hiddenCount(_ widths: [CGFloat], in room: CGFloat, spacing: CGFloat, menuWidth: CGFloat) -> Int {
+        var needed = widths.reduce(0, +) + spacing * CGFloat(max(widths.count - 1, 0))
+        guard needed > room else {
+            return 0
         }
-        let last = natural.count - 1
-        let middle = CGFloat(last) / 2
-        let inner = (1 ..< last).sorted { abs(CGFloat($0) - middle) < abs(CGFloat($1) - middle) }
-        var widths = natural
-        var excess = natural.reduce(0, +) - room
-        for index in inner + [0, last] where excess > 0 {
-            let cut = min(excess, max(widths[index] - smallest, 0))
-            widths[index] -= cut
-            excess -= cut
+        needed += menuWidth + spacing
+        for (index, width) in widths.dropLast().enumerated() {
+            needed -= width + spacing
+            if needed <= room {
+                return index + 1
+            }
         }
-        return widths
+        return max(widths.count - 1, 0)
     }
 }
 #endif

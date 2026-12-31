@@ -28,8 +28,8 @@ final class BreadcrumbMenu: NSObject {
         folders.add(self)
     }
 
-    func popUp(from view: NSView) {
-        menu(of: root).popUp(positioning: nil, at: NSPoint(x: 0, y: view.bounds.maxY + 4), in: view)
+    var menu: NSMenu {
+        menu(of: root)
     }
 
     private func menu(of folder: TreeItem) -> NSMenu {
