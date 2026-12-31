@@ -43,45 +43,47 @@ Check off a slice here when its "done when" is true.
 - [x] [C15. Opening files from outside Transom](25-C15-OpeningFilesFromOutside.md): Mixed, 1–2 sessions, installed build
 - [ ] [C16. Markdown preview](26-C16-MarkdownPreview.md): UI, 4–5 sessions, needs you
 - [ ] [C17. Automatic saving](27-C17-AutomaticSaving.md): Mixed, 1 session, needs you
-- [ ] [C18. First run, release, and updates](28-C18-FirstRunReleaseAndUpdates.md): Mixed, 2 sessions, installed build, needs you
+- [ ] [C18. Lua highlighting](28-C18-LuaHighlighting.md): Engine, 1 session
+- [ ] [C19. First run, release, and updates](29-C19-FirstRunReleaseAndUpdates.md): Mixed, 2 sessions, installed build, needs you
 
 ### Phase D: Languages
 
-- [ ] [D1. Trust and installing tools](29-D1-TrustAndInstallingTools.md): Engine, 2–3 sessions
-- [ ] [D2. Running tools in containers](30-D2-RunningToolsInContainers.md): Engine, 2 sessions
-- [ ] [D3. Language servers and navigation](31-D3-LanguageServersAndNavigation.md): Mixed, 3–4 sessions, needs you
-- [ ] [D4. Completion, hover, rename, and quick fixes](32-D4-CompletionHoverRenameAndQuickFixes.md): UI, 2–3 sessions
-- [ ] [D5. Linters and fixers, with the problems list](33-D5-LintersFixersAndProblems.md): Mixed, 2–3 sessions
-- [ ] [D6. The other languages](34-D6-TheOtherLanguages.md): Engine, 2–3 sessions
+- [ ] [D1. Trust and installing tools](30-D1-TrustAndInstallingTools.md): Engine, 2–3 sessions
+- [ ] [D2. Running tools in containers](31-D2-RunningToolsInContainers.md): Engine, 2 sessions
+- [ ] [D3. Language servers and navigation](32-D3-LanguageServersAndNavigation.md): Mixed, 3–4 sessions, needs you
+- [ ] [D4. Completion, hover, rename, and quick fixes](33-D4-CompletionHoverRenameAndQuickFixes.md): UI, 2–3 sessions
+- [ ] [D5. Linters and fixers, with the problems list](34-D5-LintersFixersAndProblems.md): Mixed, 2–3 sessions
+- [ ] [D6. The other languages](35-D6-TheOtherLanguages.md): Engine, 2–3 sessions
+- [ ] [D7. The Lua language server](36-D7-LuaLanguageServer.md): Engine, 1 session
 
 ### Phase E: Debugging
 
-- [ ] [E1. The debugger, with Xdebug in Docker](35-E1-TheDebuggerWithXdebug.md): Mixed, 3–4 sessions
-- [ ] [E2. Next.js and Node in Docker](36-E2-NextJSAndNode.md): Mixed, 1–2 sessions
+- [ ] [E1. The debugger, with Xdebug in Docker](37-E1-TheDebuggerWithXdebug.md): Mixed, 3–4 sessions
+- [ ] [E2. Next.js and Node in Docker](38-E2-NextJSAndNode.md): Mixed, 1–2 sessions
 
 ### Phase F: iPad and iPhone
 
-- [ ] [F1. First TestFlight build](37-F1-FirstTestFlightBuild.md): Engine, 1 session, needs you
-- [ ] [F2. Transom on iPad](38-F2-TransomOnIPad.md): UI, 2–3 sessions, TestFlight
-- [ ] [F3. Transom on iPhone](39-F3-TransomOnIPhone.md): UI, 2 sessions, TestFlight
+- [ ] [F1. First TestFlight build](39-F1-FirstTestFlightBuild.md): Engine, 1 session, needs you
+- [ ] [F2. Transom on iPad](40-F2-TransomOnIPad.md): UI, 2–3 sessions, TestFlight
+- [ ] [F3. Transom on iPhone](41-F3-TransomOnIPhone.md): UI, 2 sessions, TestFlight
 
 ### Phase G: The Linux app
 
-- [ ] [G1. The Linux app, runners, and pairing](40-G1-TheLinuxAppRunnersAndPairing.md): Mixed, 1–2 sessions
-- [ ] [G2. The Linux tree, tabs, and editor](41-G2-TheLinuxTreeTabsAndEditor.md): UI, 4 sessions
-- [ ] [G3. Linux commands, search, and themes](42-G3-LinuxCommandsSearchAndThemes.md): UI, 4–5 sessions, needs you
-- [ ] [G4. Languages and linting on Linux](43-G4-LanguagesAndLintingOnLinux.md): UI, 2 sessions
-- [ ] [G5. Debugging in the Linux app](44-G5-DebuggingOnLinux.md): UI, 1–2 sessions
-- [ ] [G6. Linux packages and updates](45-G6-LinuxPackagesAndUpdates.md): Engine, 1–2 sessions, needs you
+- [ ] [G1. The Linux app, runners, and pairing](42-G1-TheLinuxAppRunnersAndPairing.md): Mixed, 1–2 sessions
+- [ ] [G2. The Linux tree, tabs, and editor](43-G2-TheLinuxTreeTabsAndEditor.md): UI, 4 sessions
+- [ ] [G3. Linux commands, search, and themes](44-G3-LinuxCommandsSearchAndThemes.md): UI, 4–5 sessions, needs you
+- [ ] [G4. Languages and linting on Linux](45-G4-LanguagesAndLintingOnLinux.md): UI, 2 sessions
+- [ ] [G5. Debugging in the Linux app](46-G5-DebuggingOnLinux.md): UI, 1–2 sessions
+- [ ] [G6. Linux packages and updates](47-G6-LinuxPackagesAndUpdates.md): Engine, 1–2 sessions, needs you
 
 ### Phase H: Open source
 
-- [ ] [H1. README and a guide to language modules](46-H1-READMEAndModulesGuide.md): Mixed, 1–2 sessions, needs you
+- [ ] [H1. README and a guide to language modules](48-H1-READMEAndModulesGuide.md): Mixed, 1–2 sessions, needs you
 
 ### Phase I: Additions
 
-- [ ] [I1. Debugging code in the browser](47-I1-DebuggingCodeInTheBrowser.md): Mixed, 2 sessions
-- [ ] [I2. Following Omarchy's theme](48-I2-FollowingOmarchysTheme.md): UI, 1 session, needs you
+- [ ] [I1. Debugging code in the browser](49-I1-DebuggingCodeInTheBrowser.md): Mixed, 2 sessions
+- [ ] [I2. Following Omarchy's theme](50-I2-FollowingOmarchysTheme.md): UI, 1 session, needs you
 
 G1 to G4 can start once D5 is done, in parallel with E and F. G5 needs E2.
 
@@ -93,8 +95,8 @@ G1 to G4 can start once D5 is done, in parallel with E and F. G5 needs E2.
 | --- | --- | --- |
 | M1. It feels right | See the icon in the Dock, and type in the prototype on a Mac, an iPhone, and Omarchy | A1–A2 |
 | M2. A runner anywhere | Run the runner on a Mac, a Linux desktop, and a headless server, and pair with each | A3–A4, B1–B6 |
-| M3. An editor | Edit projects on any runner from the Mac app, with search, the palette, themes, and Markdown previews | C1–C18 |
-| M4. An IDE | Navigate, complete, rename, lint, and fix | D1–D6 |
+| M3. An editor | Edit projects on any runner from the Mac app, with search, the palette, themes, and Markdown previews | C1–C19 |
+| M4. An IDE | Navigate, complete, rename, lint, and fix | D1–D7 |
 | M5. Debugging | Debug PHP and Next.js in Docker | E1–E2 |
 | M6. iPad and iPhone | Use Transom from TestFlight | F1–F3 |
 | M7. Linux | Use the Linux app on Omarchy | G1–G6 |
@@ -130,7 +132,7 @@ The editor is never a web view.
 
 **Headless servers.** The runner never needs a desktop, or the app on the same computer:
 
-- **Its own download:** a tarball for x86_64 and arm64 with the static `transom` binary and the language modules, separate from the app. It updates with `transom update` (C18).
+- **Its own download:** a tarball for x86_64 and arm64 with the static `transom` binary and the language modules, separate from the app. It updates with `transom update` (C19).
 - **Everything can be set up over SSH:** installing, choosing listen addresses, pairing, listing and revoking devices, and checking status.
 - **It starts at boot** as a `systemd --user` service with lingering, with its keys in `0600` files, since a server has no unlocked keyring.
 - **Questions go to the app.** Trusting a project (§4) and downloading a tool (§8) are asked on the connected device, never on the server's screen.
@@ -189,7 +191,7 @@ To be checked by A2 on real devices, then enforced by tests where possible:
 - Web: JavaScript, TypeScript, JSX, TSX, HTML, CSS, PostCSS, SCSS, Less, PHP, and Twig
 - Apple: Swift and Objective-C
 - Systems: Go, C, C++, QML, and CMake
-- Scripts: sh, Bash, Zsh, fish, and Python
+- Scripts: sh, Bash, Zsh, fish, Python, and Lua
 - Data and config: JSON, YAML, TOML, XML, INI, `.env`, Dockerfile, SQL, and Markdown
 
 **Linters and fixers** (a star marks one that fixes): ESLint\*, Biome\*, Stylelint\*, PHPCS with PHPCBF\*, PHPStan, Psalm\*, SwiftLint\*, golangci-lint\*, clang-tidy\*, clang-format\*, qmllint, ShellCheck, Hadolint, Ruff\*, Prettier\*, and PHP-CS-Fixer\*.
@@ -202,7 +204,7 @@ To be checked by A2 on real devices, then enforced by tests where possible:
 - **Tools a project doesn't carry** are installed by the runner when first needed, after asking, at a pinned version (D1).
 - **Where tools run** is a setting for each sub-project: on the runner's computer, which is the default, with a chosen version of PHP or Node, or in a named container there with its paths mapped (D2). Language servers always run on the runner's computer.
 
-First choices for language servers: PHPantom for PHP, Transom's own copy of TypeScript 7 for every project, SourceKit-LSP, gopls, and clangd. D3 tests PHPantom against PHPStorm on real projects before settling.
+First choices for language servers: PHPantom for PHP, Transom's own copy of TypeScript 7 for every project, SourceKit-LSP, gopls, clangd, and lua-language-server. D3 tests PHPantom against PHPStorm on real projects before settling.
 
 ## §9. The interface
 
@@ -260,7 +262,7 @@ First choices for language servers: PHPantom for PHP, Transom's own copy of Type
 
 ## §12. Open source
 
-MIT, in a repository that's public from the start. Update feeds are served from GitHub Pages, and downloads are attached to GitHub releases (C18). Secrets, team IDs, and signing settings never go in the repository. Bundled parts need licenses compatible with MIT. Tools with others, such as ShellCheck (GPL), are downloaded and run as separate programs.
+MIT, in a repository that's public from the start. Update feeds are served from GitHub Pages, and downloads are attached to GitHub releases (C19). Secrets, team IDs, and signing settings never go in the repository. Bundled parts need licenses compatible with MIT. Tools with others, such as ShellCheck (GPL), are downloaded and run as separate programs.
 
 ## §13. Later
 
@@ -282,7 +284,7 @@ MIT, in a repository that's public from the start. Update feeds are served from 
 - [ ] Whether PHPantom finds enough in your projects to replace PHPStorm (D3).
 - [ ] Which bridge gives SourceKit-LSP the settings of an Xcode project (D6).
 - [ ] Whether TypeScript 7's language server covers everything D3 and D4 need, and checks older projects closely enough (D3).
-- [x] Where update feeds and downloads live: GitHub Pages and GitHub releases, from a repository that's public from the start (§12, C18)
+- [x] Where update feeds and downloads live: GitHub Pages and GitHub releases, from a repository that's public from the start (§12, C19)
 
 ---
 

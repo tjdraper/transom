@@ -58,4 +58,4 @@ References like §3 point to [00-Info.md](00-Info.md).
 ## For the slices that build on this
 
 - **F2, F3, and G3:** `SettingsValues` has the rules for `changedAt`, and its tests say what two devices come to. Each app has to follow the same ones.
-- **C18:** `ChoosingSettingsFolder` asks everything there is to ask about the folder.
+- **C19:** `ChoosingSettingsFolder` asks everything there is to ask about the folder.

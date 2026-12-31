@@ -49,5 +49,5 @@ References like §3 point to [00-Info.md](00-Info.md).
 
 ## Notes for later slices
 
-- **C18:** the first run can offer the command with `CommandLineTool`. An app that runs from its download has to be moved first, which it says.
+- **C19:** the first run can offer the command with `CommandLineTool`. An app that runs from its download has to be moved first, which it says.
 - **G1, G2, G6:** `Runner/internal/command/open_app.go` starts and shows the app only on a Mac. Linux needs its own there.

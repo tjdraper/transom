@@ -4,7 +4,7 @@
 
 References like §3 point to [00-Info.md](00-Info.md).
 
-- **The runner's tarball** for x86_64 and arm64, with the static binary and `Languages/`. Until C18 adds updating, a new one is installed over the old one by hand.
+- **The runner's tarball** for x86_64 and arm64, with the static binary and `Languages/`. Until C19 adds updating, a new one is installed over the old one by hand.
 - **Everything over SSH:** install, status, listen addresses, pairing, devices, and uninstalling (§3).
 - **Questions for a person** go to a connected device. With none connected, the runner waits, and never assumes yes. D1 asks the first real one, so here it's tested with a made-up question.
 - **Lingering can need an administrator** on some servers. Say what to run, instead of failing partway.
@@ -36,4 +36,4 @@ References like §3 point to [00-Info.md](00-Info.md).
 
 - **D1:** `questions.Board`, in `Options.Questions` of `connections`, has `Ask`, which returns the option someone chose, or an error when its context ends. An error is never a yes. Nothing keeps two identical questions from being asked at once.
 - **D1:** `Languages/` is beside the binary in the tarball, and nothing reads it yet.
-- **C18:** the tarballs don't carry the licenses of the Go modules in the binary, which a published download needs. `transom update` has to replace the whole folder.
+- **C19:** the tarballs don't carry the licenses of the Go modules in the binary, which a published download needs. `transom update` has to replace the whole folder.
