@@ -17,7 +17,7 @@ Files and folders go between the tree and Finder, or any other app that takes fi
 
 **Into the tree:**
 
-- **Files and folders dropped on a folder are copied there,** on whichever computer the project is on. One dropped on a file goes in its folder, as in the tree's own dragging. Dropped on an editor or its tabs, they aren't copied, and nothing happens until C14 opens files from Finder.
+- **Files and folders dropped on a folder are copied there,** on whichever computer the project is on. One dropped on a file goes in its folder, as in the tree's own dragging. Dropped on an editor or its tabs, they aren't copied, and nothing happens until C15 opens files from Finder.
 - **This needs a request that sends a file's bytes,** in pieces, to the spec, the fixtures, and every client. The runner writes them beside the destination, and puts the file in place only when all of it has arrived, so half a file is never seen in a project.
 - **Nothing is replaced without asking:** Replace, Keep Both, or Skip, and one answer can count for the rest. A file with unsaved edits is never replaced.
 - **Undo** moves what was added to the trash, as long as it hasn't changed since. What was replaced goes to the trash too, so undo can put it back.

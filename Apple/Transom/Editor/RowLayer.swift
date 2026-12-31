@@ -5,9 +5,6 @@ import TransomCore
 
 /// One shaped piece of text, drawn once and then only moved.
 nonisolated final class RowLayer: CALayer {
-    /// Room above and below the row for accents and scripts taller than it.
-    static let overhang: CGFloat = 4
-
     private(set) var line: CTLine?
     private var marks: InvisibleMarks?
     private var font: EditorFont?
@@ -17,14 +14,14 @@ nonisolated final class RowLayer: CALayer {
         self.marks = marks
         self.font = font
         let width = ceil(max(CTLineGetTypographicBounds(line, nil, nil, nil), marks?.width ?? 0)) + 4
-        bounds = CGRect(x: 0, y: 0, width: width, height: font.rowHeight + 2 * Self.overhang)
+        bounds = CGRect(x: 0, y: 0, width: width, height: font.rowHeight + 2 * font.overhang)
         anchorPoint = .zero
         contentsScale = scale
         setNeedsDisplay()
     }
 
     func place(x: CGFloat, rowTop: CGFloat) {
-        let target = CGPoint(x: x, y: rowTop - Self.overhang)
+        let target = CGPoint(x: x, y: rowTop - (font?.overhang ?? 0))
         if position != target {
             position = target
         }
@@ -34,7 +31,7 @@ nonisolated final class RowLayer: CALayer {
         guard let line, let font else { return }
         context.translateBy(x: 0, y: bounds.height)
         context.scaleBy(x: 1, y: -1)
-        let baseline = bounds.height - Self.overhang - font.baseline
+        let baseline = bounds.height - font.overhang - font.baseline
         context.textPosition = CGPoint(x: 0, y: baseline)
         CTLineDraw(line, context)
         marks?.draw(in: context, baseline: baseline, font: font)

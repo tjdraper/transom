@@ -14,7 +14,9 @@ References like §3 point to [00-Info.md](00-Info.md).
 - **Finding, folding, and how files look,** as in C7. The folding arrows always show, since a finger can't point at the gutter first.
 - **Git marks, images, PDFs, and previews of SVGs,** as in C8, with the border of a file that's new to Git, and the tree's marks, as in C9. Any other binary file is offered to other apps from the share sheet, as a copy.
 - **Files changed by other programs and devices,** as in C11: the bar over the editor, Compare, and the marks on tabs. In a narrow window or on iPhone, Compare shows one version above the other for each change, since there's no room side by side.
+- **The Markdown preview,** as in C16: beside the code, scrolling with it, and edited in place. The commands for bold, lists, and the rest are above the keyboard too.
 - **Dragging files in and out,** as in C6, to and from the Files app and others beside it. On iPhone, the same is in a file's menu.
+- **Themes, and the list of fonts with a size, space between lines, and ligatures for each,** as in C13, on iPhone too.
 - **Several windows,** including beside another app.
 - **Coming back from the background** reconnects at once, with nothing typed lost. The app keeps unsent edits on the device (§5).
 - **Choosing the settings folder** (§9), on iPad and iPhone alike:

@@ -17,6 +17,7 @@ module TransomCore {
     header "TransomCore/RowLayout.h"
     header "TransomCore/Search.h"
     header "TransomCore/Styles.h"
+    header "TransomCore/Theme.h"
     header "TransomCore/SwiftBridging.h"
     requires cplusplus
     export *

@@ -18,8 +18,8 @@ final class EditorSurface {
     let document: transom.Document
     let textView: transom.DocumentView
     let root = CALayer()
-    var font: EditorFont { didSet { invalidateDrawing() } }
-    var theme = EditorTheme(isDark: false) { didSet { if theme != oldValue { invalidateDrawing() } } }
+    private(set) var font: EditorFont { didSet { invalidateDrawing() } }
+    var theme = Themes.shared.current(isDark: false) { didSet { if theme !== oldValue { invalidateDrawing() } } }
     var scale: CGFloat = 2 { didSet { if scale != oldValue { invalidateDrawing() } } }
     var size = CGSize.zero
     var showsCarets = true
@@ -49,10 +49,10 @@ final class EditorSurface {
     let folds = FoldMarks()
     let changes = ChangeMarks()
 
-    init(document: transom.Document, textView: transom.DocumentView, font: EditorFont) {
+    init(document: transom.Document, textView: transom.DocumentView) {
         self.document = document
         self.textView = textView
-        self.font = font
+        font = .current(tabColumns: Int(document.indentation().tabColumns))
         root.addSublayer(textClip)
         textClip.masksToBounds = true
         for layer in [backdrop.layer, matches.layer, selections.layer, textContainer, folds.layer, selections.carets] {
@@ -72,10 +72,16 @@ final class EditorSurface {
     /// Wrapped lines leave nothing to scroll to.
     var contentWidth: CGFloat { textView.isWrapped() ? 0 : textLeft + textView.contentWidth() + 40 }
 
+    /// Has everything drawn as the settings have it now.
+    func displayChanged() {
+        display = Settings.shared.display
+        font = .current(tabColumns: font.tabColumns)
+    }
+
     func updateMetrics() {
         let tabColumns = Int(document.indentation().tabColumns)
         if font.tabColumns != tabColumns {
-            font = EditorFont(size: font.size, tabColumns: tabColumns)
+            font = .current(tabColumns: tabColumns)
         }
         let digits = display[.lineNumbers] ? CGFloat(max(String(document.lines()).count, 2)) : 0
         gutterWidth = digits * font.cellWidth + (display[.lineNumbers] ? 12 : 0) + FoldMarks.gutterWidth
@@ -171,10 +177,13 @@ final class EditorSurface {
         CFAttributedStringReplaceString(text, CFRange(), string)
         CFAttributedStringSetAttributes(text, CFRange(location: 0, length: Int(fragment.textLength)), attributes, true)
         for span in UnsafeBufferPointer(start: fragment.styles, count: Int(fragment.styleCount)) {
-            CFAttributedStringSetAttribute(
-                text, CFRange(location: Int(span.start), length: Int(span.length)),
-                kCTForegroundColorAttributeName, theme.color(for: span.style)
-            )
+            let range = CFRange(location: Int(span.start), length: Int(span.length))
+            let style = theme.style(span.style)
+            CFAttributedStringSetAttribute(text, range, kCTForegroundColorAttributeName, style.color)
+            if style.isBold || style.isItalic {
+                let face = font.face(isBold: style.isBold, isItalic: style.isItalic)
+                CFAttributedStringSetAttribute(text, range, kCTFontAttributeName, face)
+            }
         }
         return CTLineCreateWithAttributedString(text)
     }
@@ -193,7 +202,7 @@ final class EditorSurface {
             let isCurrent = line == currentLine
             let key = UInt64(line.value) << 1 | (isCurrent ? 1 : 0)
             let number = gutterPool.layer(for: key, in: gutterNumbers) { layer in
-                let color = isCurrent ? theme.text : theme.gray
+                let color = isCurrent ? theme.text : theme.lineNumber
                 layer.show(font.shaped("\(line.value + 1)", color: color), font: font, scale: scale)
             }
             number.place(x: foldsRight - FoldMarks.gutterWidth + 4 - number.bounds.width, rowTop: fragment.rowTop)

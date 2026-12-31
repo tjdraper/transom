@@ -219,7 +219,7 @@ final class ComparisonView: NSView {
     override var wantsUpdateLayer: Bool { true }
 
     private var theme: EditorTheme {
-        EditorTheme(isDark: effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua)
+        .current(for: self)
     }
 
     override func updateLayer() {
@@ -255,11 +255,16 @@ final class ComparisonView: NSView {
         }
         shown = ComparisonLayout(
             versions, around: around,
-            font: EditorFont(size: 13, tabColumns: Int(file.document.indentation().tabColumns)),
+            font: .current(tabColumns: Int(file.document.indentation().tabColumns)),
             theme: theme, width: rowWidth
         )
         needsDisplay = true
         table.reloadData()
+    }
+
+    /// Shows the text in the font and colors the settings have now.
+    func displayChanged() {
+        reload()
     }
 
     private func redraw() {

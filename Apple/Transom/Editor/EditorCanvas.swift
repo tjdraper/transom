@@ -34,7 +34,7 @@ final class EditorCanvas: NSView {
     init(file: OpenFile) {
         self.file = file
         textView = transom.DocumentView.create(file.document)
-        surface = EditorSurface(document: file.document, textView: textView, font: EditorFont(size: 13))
+        surface = EditorSurface(document: file.document, textView: textView)
         super.init(frame: .zero)
         wantsLayer = true
         layer?.addSublayer(surface.root)
@@ -84,7 +84,7 @@ final class EditorCanvas: NSView {
 
     private func updateAppearance() {
         surface.scale = window?.backingScaleFactor ?? 2
-        surface.theme = EditorTheme(isDark: effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua)
+        surface.theme = .current(for: self)
         editor?.refresh()
     }
 

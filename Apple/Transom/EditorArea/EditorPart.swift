@@ -82,8 +82,11 @@ class EditorPart: NSView {
     /// Shows files as the settings have it now.
     func displayChanged() {
         layOutContent()
+        breadcrumbs.needsDisplay = true
+        tabBar.update()
         for tab in tabs {
             tab.editor?.displayChanged()
+            tab.comparison?.displayChanged()
         }
     }
 

@@ -40,7 +40,7 @@ All of this was agreed after trying the slice in an installed build. What isn't 
 **For the plan, and not built here:**
 
 - [x] **A slice for the file tree's change marks,** which is [C9](19-C9-ChangeMarksInTheFileTree.md). §2 allows them now.
-- [x] **Previewing `.icon` folders,** which is in [D6](30-D6-TheOtherLanguages.md).
+- [x] **Previewing `.icon` folders,** which is in [D6](33-D6-TheOtherLanguages.md).
 - [x] **SVG and PDF previews, the new-file border, and the tree's marks** are in the Linux, iPad, and iPhone slices too.
 
 - [x] The app is installed and notarized again.

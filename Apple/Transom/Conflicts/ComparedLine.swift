@@ -10,6 +10,9 @@ struct ComparedLine {
 
     let number: Int64
     let text: NSAttributedString
+    /// The same text with only the color behind the part that differs. That's drawn by itself, since AppKit
+    /// doesn't keep it behind text that's in the middle of its row.
+    let backdrop: NSAttributedString?
 
     /// `other` is the line beside it in the other version, when it has one that differs.
     init(
@@ -20,11 +23,7 @@ struct ComparedLine {
         let index = transom.LineIndex(value: line)
         let string = document.lineString(line) as NSString
         let differing = other.map { Self.differing(string, $0 as NSString) }
-        let text = NSMutableAttributedString(string: string as String, attributes: [
-            .font: font.font as NSFont,
-            .foregroundColor: NSColor(cgColor: theme.text) ?? .textColor,
-            .paragraphStyle: Self.paragraphs(font),
-        ])
+        let text = NSMutableAttributedString(string: string as String, attributes: font.attributes(color: theme.text))
         let start = document.startOf(index)
         let first = Int(document.utf16(start).value)
         for span in document.styles(index) {
@@ -32,19 +31,25 @@ struct ComparedLine {
             var range = document.nsRange(from, transom.ByteOffset(value: from.value + Int64(span.length)))
             range.location -= first
             if range.location >= 0, NSMaxRange(range) <= text.length,
-               let color = NSColor(cgColor: theme.color(for: span.style)) {
+               let color = NSColor(cgColor: theme.style(span.style).color) {
                 text.addAttribute(.foregroundColor, value: color, range: range)
             }
         }
-        if let differing, differing.length > 0, let mark, let color = NSColor(cgColor: mark) {
-            text.addAttribute(.backgroundColor, value: color, range: differing)
-        }
         self.text = Self.cut(text, around: differing?.location ?? 0)
+        if let differing, differing.length > 0, let mark, let color = NSColor(cgColor: mark) {
+            let whole = NSRange(location: 0, length: text.length)
+            text.removeAttribute(.baselineOffset, range: whole)
+            text.addAttribute(.foregroundColor, value: NSColor.clear, range: whole)
+            text.addAttribute(.backgroundColor, value: color, range: differing)
+            backdrop = Self.cut(text, around: differing.location)
+        } else {
+            backdrop = nil
+        }
     }
 
     private static func cut(_ text: NSMutableAttributedString, around place: Int) -> NSAttributedString {
         guard text.length > mostShown else {
-            return text
+            return NSAttributedString(attributedString: text)
         }
         let string = text.string as NSString
         let from = min(max(place - shownBefore, 0), text.length - mostShown)
@@ -81,16 +86,6 @@ struct ComparedLine {
         return line.rangeOfComposedCharacterSequences(
             for: NSRange(location: start, length: line.length - start - end)
         )
-    }
-
-    private static func paragraphs(_ font: EditorFont) -> NSParagraphStyle {
-        let style = NSMutableParagraphStyle()
-        style.tabStops = []
-        style.defaultTabInterval = font.cellWidth * CGFloat(font.tabColumns)
-        style.minimumLineHeight = font.rowHeight
-        style.maximumLineHeight = font.rowHeight
-        style.lineBreakMode = .byCharWrapping
-        return style
     }
 }
 

@@ -29,5 +29,6 @@ void testFinding();
 void testFolding();
 void testHighlighting();
 void testNameQueries();
+void testThemes();
 
 } // namespace transom::checks

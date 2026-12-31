@@ -43,7 +43,8 @@ final class BreadcrumbBar: NSView {
     }
 
     override func updateLayer() {
-        layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
+        // One surface with the text below it.
+        layer?.backgroundColor = EditorTheme.current(for: self).background
     }
 
     override func setFrameSize(_ size: NSSize) {

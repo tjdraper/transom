@@ -42,6 +42,7 @@ add_library(TransomCore STATIC
     src/Highlighting/Highlighter.cpp
     src/Highlighting/ParseJob.cpp
     src/Highlighting/Query.cpp
+    src/Highlighting/StyleNames.cpp
     src/Highlighting/SyntaxTree.cpp
     src/Languages/Language.cpp
     src/Languages/LanguageTable.cpp
@@ -50,6 +51,7 @@ add_library(TransomCore STATIC
     src/RopeArriving.cpp
     src/RopeComparing.cpp
     src/RowLayout.cpp
+    src/Themes/Theme.cpp
 )
 target_include_directories(TransomCore PUBLIC include)
 target_link_libraries(TransomCore PUBLIC Threads::Threads PRIVATE TransomGrammars TransomRE2)
@@ -57,7 +59,7 @@ target_include_directories(TransomCore PRIVATE src)
 transom_strict(TransomCore)
 
 enable_testing()
-add_executable(CoreTests tests/ArrivingTests.cpp tests/Checks.cpp tests/ComparingTests.cpp tests/ConflictTests.cpp tests/CoreTests.cpp tests/DocumentTests.cpp tests/EditingTests.cpp tests/EditorConfigTests.cpp tests/FindingTests.cpp tests/FoldingTests.cpp tests/HighlightingTests.cpp tests/NameQueryTests.cpp tests/Samples/SampleChecks.cpp)
+add_executable(CoreTests tests/ArrivingTests.cpp tests/Checks.cpp tests/ComparingTests.cpp tests/ConflictTests.cpp tests/CoreTests.cpp tests/DocumentTests.cpp tests/EditingTests.cpp tests/EditorConfigTests.cpp tests/FindingTests.cpp tests/FoldingTests.cpp tests/HighlightingTests.cpp tests/NameQueryTests.cpp tests/Samples/SampleChecks.cpp tests/ThemeTests.cpp)
 target_include_directories(CoreTests PRIVATE tests/Samples/include)
 target_link_libraries(CoreTests PRIVATE TransomCore TransomGrammars)
 transom_strict(CoreTests)

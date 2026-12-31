@@ -51,9 +51,24 @@ final class EditorView: NSView {
 
     /// Shows how files look now, after that was changed.
     func displayChanged() {
-        canvas.surface.display = Settings.shared.display
+        canvas.oldLines?.close()
+        let oldWidth = canvas.surface.font.cellWidth
+        canvas.surface.displayChanged()
+        canvas.surface.theme = .current(for: canvas)
+        keepColumns(widerBy: canvas.surface.font.cellWidth / oldWidth)
         window?.invalidateCursorRects(for: canvas)
         textChanged()
+    }
+
+    /// Stays as many columns to the right as it was, in a font that's wider or narrower.
+    private func keepColumns(widerBy ratio: CGFloat) {
+        let origin = scrollView.contentView.bounds.origin
+        guard ratio != 1, origin.x > 0 else {
+            return
+        }
+        isAdjusting = true
+        scrollView.contentView.setBoundsOrigin(NSPoint(x: origin.x * ratio, y: origin.y))
+        isAdjusting = false
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {

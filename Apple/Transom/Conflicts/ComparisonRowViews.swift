@@ -129,22 +129,17 @@ final class ComparedLinesView: NSView {
         }
         // What's left out can still be read.
         context.setAlpha(isKept ? 1 : 0.4)
-        // As the line itself is, so the two are level.
-        let paragraphs = NSMutableParagraphStyle()
-        paragraphs.alignment = .right
-        paragraphs.minimumLineHeight = style.font.rowHeight
-        paragraphs.maximumLineHeight = style.font.rowHeight
-        let number = NSAttributedString(string: String(line.number), attributes: [
-            .font: style.font.font as NSFont, .foregroundColor: NSColor(cgColor: style.theme.gray) ?? .gray,
-            .paragraphStyle: paragraphs,
-        ])
+        let number = NSAttributedString(
+            string: String(line.number),
+            attributes: style.font.attributes(color: style.theme.lineNumber, alignment: .right)
+        )
         number.draw(with: NSRect(
             x: side.left, y: 0, width: style.numberWidth - ComparisonStyle.margin, height: style.font.rowHeight
         ), options: .usesLineFragmentOrigin)
-        line.text.draw(
-            with: NSRect(x: side.left + style.textInset, y: 0, width: style.textWidth, height: bounds.height),
-            options: .usesLineFragmentOrigin
-        )
+        let place = NSRect(x: side.left + style.textInset, y: 0, width: style.textWidth, height: bounds.height)
+        // AppKit colors only as much as the font is high, at the bottom of the row.
+        line.backdrop?.draw(with: place.offsetBy(dx: 0, dy: -style.font.margin), options: .usesLineFragmentOrigin)
+        line.text.draw(with: place, options: .usesLineFragmentOrigin)
     }
 }
 

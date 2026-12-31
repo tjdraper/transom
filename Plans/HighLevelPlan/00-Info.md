@@ -38,46 +38,49 @@ Check off a slice here when its "done when" is true.
 - [x] [C10. Commands, menus, shortcuts, and the command palette](20-C10-CommandsMenusAndThePalette.md): UI, 1–2 sessions
 - [x] [C11. Files changed by other programs](21-C11-FilesChangedByOtherPrograms.md): Mixed, 1–2 sessions
 - [ ] [C12. Quick open and project-wide search and replace](22-C12-QuickOpenAndProjectSearch.md): UI, 1–2 sessions, needs you
-- [ ] [C13. Themes](23-C13-Themes.md): UI, 1 session, needs you
-- [ ] [C14. First run, release, and updates](24-C14-FirstRunReleaseAndUpdates.md): Mixed, 2–3 sessions, installed build, needs you
+- [x] [C13. Themes](23-C13-Themes.md): UI, 1 session, needs you
+- [ ] [C14. Settings](24-C14-Settings.md): UI, 1–2 sessions, needs you
+- [ ] [C15. Opening files from outside Transom](25-C15-OpeningFilesFromOutside.md): Mixed, 1–2 sessions, installed build
+- [ ] [C16. Markdown preview](26-C16-MarkdownPreview.md): UI, 4–5 sessions, needs you
+- [ ] [C17. First run, release, and updates](27-C17-FirstRunReleaseAndUpdates.md): Mixed, 2 sessions, installed build, needs you
 
 ### Phase D: Languages
 
-- [ ] [D1. Trust and installing tools](25-D1-TrustAndInstallingTools.md): Engine, 2–3 sessions
-- [ ] [D2. Running tools in containers](26-D2-RunningToolsInContainers.md): Engine, 2 sessions
-- [ ] [D3. Language servers and navigation](27-D3-LanguageServersAndNavigation.md): Mixed, 3–4 sessions, needs you
-- [ ] [D4. Completion, hover, rename, and quick fixes](28-D4-CompletionHoverRenameAndQuickFixes.md): UI, 2–3 sessions
-- [ ] [D5. Linters and fixers, with the problems list](29-D5-LintersFixersAndProblems.md): Mixed, 2–3 sessions
-- [ ] [D6. The other languages](30-D6-TheOtherLanguages.md): Engine, 2–3 sessions
+- [ ] [D1. Trust and installing tools](28-D1-TrustAndInstallingTools.md): Engine, 2–3 sessions
+- [ ] [D2. Running tools in containers](29-D2-RunningToolsInContainers.md): Engine, 2 sessions
+- [ ] [D3. Language servers and navigation](30-D3-LanguageServersAndNavigation.md): Mixed, 3–4 sessions, needs you
+- [ ] [D4. Completion, hover, rename, and quick fixes](31-D4-CompletionHoverRenameAndQuickFixes.md): UI, 2–3 sessions
+- [ ] [D5. Linters and fixers, with the problems list](32-D5-LintersFixersAndProblems.md): Mixed, 2–3 sessions
+- [ ] [D6. The other languages](33-D6-TheOtherLanguages.md): Engine, 2–3 sessions
 
 ### Phase E: Debugging
 
-- [ ] [E1. The debugger, with Xdebug in Docker](31-E1-TheDebuggerWithXdebug.md): Mixed, 3–4 sessions
-- [ ] [E2. Next.js and Node in Docker](32-E2-NextJSAndNode.md): Mixed, 1–2 sessions
+- [ ] [E1. The debugger, with Xdebug in Docker](34-E1-TheDebuggerWithXdebug.md): Mixed, 3–4 sessions
+- [ ] [E2. Next.js and Node in Docker](35-E2-NextJSAndNode.md): Mixed, 1–2 sessions
 
 ### Phase F: iPad and iPhone
 
-- [ ] [F1. First TestFlight build](33-F1-FirstTestFlightBuild.md): Engine, 1 session, needs you
-- [ ] [F2. Transom on iPad](34-F2-TransomOnIPad.md): UI, 2–3 sessions, TestFlight
-- [ ] [F3. Transom on iPhone](35-F3-TransomOnIPhone.md): UI, 2 sessions, TestFlight
+- [ ] [F1. First TestFlight build](36-F1-FirstTestFlightBuild.md): Engine, 1 session, needs you
+- [ ] [F2. Transom on iPad](37-F2-TransomOnIPad.md): UI, 2–3 sessions, TestFlight
+- [ ] [F3. Transom on iPhone](38-F3-TransomOnIPhone.md): UI, 2 sessions, TestFlight
 
 ### Phase G: The Linux app
 
-- [ ] [G1. The Linux app, runners, and pairing](36-G1-TheLinuxAppRunnersAndPairing.md): Mixed, 1–2 sessions
-- [ ] [G2. The Linux tree, tabs, and editor](37-G2-TheLinuxTreeTabsAndEditor.md): UI, 4 sessions
-- [ ] [G3. Linux commands, search, and themes](38-G3-LinuxCommandsSearchAndThemes.md): UI, 3 sessions, needs you
-- [ ] [G4. Languages and linting on Linux](39-G4-LanguagesAndLintingOnLinux.md): UI, 2 sessions
-- [ ] [G5. Debugging in the Linux app](40-G5-DebuggingOnLinux.md): UI, 1–2 sessions
-- [ ] [G6. Linux packages and updates](41-G6-LinuxPackagesAndUpdates.md): Engine, 1–2 sessions, needs you
+- [ ] [G1. The Linux app, runners, and pairing](39-G1-TheLinuxAppRunnersAndPairing.md): Mixed, 1–2 sessions
+- [ ] [G2. The Linux tree, tabs, and editor](40-G2-TheLinuxTreeTabsAndEditor.md): UI, 4 sessions
+- [ ] [G3. Linux commands, search, and themes](41-G3-LinuxCommandsSearchAndThemes.md): UI, 4–5 sessions, needs you
+- [ ] [G4. Languages and linting on Linux](42-G4-LanguagesAndLintingOnLinux.md): UI, 2 sessions
+- [ ] [G5. Debugging in the Linux app](43-G5-DebuggingOnLinux.md): UI, 1–2 sessions
+- [ ] [G6. Linux packages and updates](44-G6-LinuxPackagesAndUpdates.md): Engine, 1–2 sessions, needs you
 
 ### Phase H: Open source
 
-- [ ] [H1. README and a guide to language modules](42-H1-READMEAndModulesGuide.md): Mixed, 1–2 sessions, needs you
+- [ ] [H1. README and a guide to language modules](45-H1-READMEAndModulesGuide.md): Mixed, 1–2 sessions, needs you
 
 ### Phase I: Additions
 
-- [ ] [I1. Debugging code in the browser](43-I1-DebuggingCodeInTheBrowser.md): Mixed, 2 sessions
-- [ ] [I2. Following Omarchy's theme](44-I2-FollowingOmarchysTheme.md): UI, 1 session, needs you
+- [ ] [I1. Debugging code in the browser](46-I1-DebuggingCodeInTheBrowser.md): Mixed, 2 sessions
+- [ ] [I2. Following Omarchy's theme](47-I2-FollowingOmarchysTheme.md): UI, 1 session, needs you
 
 G1 to G4 can start once D5 is done, in parallel with E and F. G5 needs E2.
 
@@ -89,7 +92,7 @@ G1 to G4 can start once D5 is done, in parallel with E and F. G5 needs E2.
 | --- | --- | --- |
 | M1. It feels right | See the icon in the Dock, and type in the prototype on a Mac, an iPhone, and Omarchy | A1–A2 |
 | M2. A runner anywhere | Run the runner on a Mac, a Linux desktop, and a headless server, and pair with each | A3–A4, B1–B6 |
-| M3. An editor | Edit projects on any runner from the Mac app, with search, the palette, and themes | C1–C14 |
+| M3. An editor | Edit projects on any runner from the Mac app, with search, the palette, themes, and Markdown previews | C1–C17 |
 | M4. An IDE | Navigate, complete, rename, lint, and fix | D1–D6 |
 | M5. Debugging | Debug PHP and Next.js in Docker | E1–E2 |
 | M6. iPad and iPhone | Use Transom from TestFlight | F1–F3 |
@@ -126,7 +129,7 @@ The editor is never a web view.
 
 **Headless servers.** The runner never needs a desktop, or the app on the same computer:
 
-- **Its own download:** a tarball for x86_64 and arm64 with the static `transom` binary and the language modules, separate from the app. It updates with `transom update` (C14).
+- **Its own download:** a tarball for x86_64 and arm64 with the static `transom` binary and the language modules, separate from the app. It updates with `transom update` (C17).
 - **Everything can be set up over SSH:** installing, choosing listen addresses, pairing, listing and revoking devices, and checking status.
 - **It starts at boot** as a `systemd --user` service with lingering, with its keys in `0600` files, since a server has no unlocked keyring.
 - **Questions go to the app.** Trusting a project (§4) and downloading a tool (§8) are asked on the connected device, never on the server's screen.
@@ -207,6 +210,7 @@ First choices for language servers: PHPantom for PHP, Transom's own copy of Type
 - **A project has one window, ever.** A file tab dragged out gets a window with no tree, which can be moved and closed by itself, and closes when the project does.
 - **Split editors:** the editor's side of the window can be split right or down, each part with its own tabs. The same file can be open in more than one, sharing its text and undo, with a cursor and scroll position in each.
 - **Breadcrumbs:** a thin bar above each editor with the file's path in the project, and then where the cursor is in the code. Each part can be clicked for what's beside it.
+- **Previews:** an SVG or a Markdown file can show its code, its preview, or both side by side. The two sides of a Markdown file scroll together, and its preview can be edited too (C16).
 - **The status bar:** line and column, language, tabs or spaces, encoding, line endings, linting, indexing, problems, and the runner when it isn't this computer. Each item can be clicked to change or open it.
 - **One list of commands.** Each command is defined once, with its name, menu, shortcut, and when it's available. The menus, the command palette, and the shortcut settings are all made from that list, so none can fall behind.
 - **The command palette** runs any command, finds it by any part of its name, and shows its shortcut. It opens with ⌘P and ⇧⌘P, and Ctrl+P and Ctrl+Shift+P on Linux.
@@ -232,13 +236,15 @@ First choices for language servers: PHPantom for PHP, Transom's own copy of Type
 | Background | `#FAF9F5` | `#1F1F1E` |
 | Text | `#3D3929` | `#C9C7BC` |
 | Cursor | `#C96442` | `#D17455` |
-| Red | `#B05730` | `#F14746` |
-| Green | `#5A7A3F` | `#A8B97F` |
-| Yellow | `#A66D1F` | `#E0A85C` |
-| Orange (the palette's blue) | `#C96442` | `#D17455` |
+| Red | `#A8324A` | `#EE8A8C` |
+| Green | `#527238` | `#A8B97F` |
+| Yellow | `#8F5D16` | `#E0A85C` |
+| Orange (the palette's blue) | `#AE4F2C` | `#D57A5B` |
 | Purple | `#8A4F70` | `#C49BB8` |
-| Teal | `#3F7A6A` | `#86B5A6` |
-| Gray | `#83827D` | `#6B6963` |
+| Teal | `#38705F` | `#86B5A6` |
+| Gray | `#6E6D68` | `#918E86` |
+
+  C13 made these easier to read than the palette they come from. Every color that code has stands out from the background by at least 4.5 to 1.
 
 - **Selections** use a light tint of the cursor's color, since the palette's solid orange would hide highlighting.
 - **The editor's fonts** are a setting (§9): a list in order of preference, each with its own size, space between lines, and ligatures. A device uses the first one it has. Only monospaced fonts are offered: those installed on the device, and those in the settings folder's `Fonts` folder, which every device then has.
@@ -253,7 +259,7 @@ First choices for language servers: PHPantom for PHP, Transom's own copy of Type
 
 ## §12. Open source
 
-MIT, in a repository that's public from the start. Update feeds are served from GitHub Pages, and downloads are attached to GitHub releases (C14). Secrets, team IDs, and signing settings never go in the repository. Bundled parts need licenses compatible with MIT. Tools with others, such as ShellCheck (GPL), are downloaded and run as separate programs.
+MIT, in a repository that's public from the start. Update feeds are served from GitHub Pages, and downloads are attached to GitHub releases (C17). Secrets, team IDs, and signing settings never go in the repository. Bundled parts need licenses compatible with MIT. Tools with others, such as ShellCheck (GPL), are downloaded and run as separate programs.
 
 ## §13. Later
 
@@ -275,7 +281,7 @@ MIT, in a repository that's public from the start. Update feeds are served from 
 - [ ] Whether PHPantom finds enough in your projects to replace PHPStorm (D3).
 - [ ] Which bridge gives SourceKit-LSP the settings of an Xcode project (D6).
 - [ ] Whether TypeScript 7's language server covers everything D3 and D4 need, and checks older projects closely enough (D3).
-- [x] Where update feeds and downloads live: GitHub Pages and GitHub releases, from a repository that's public from the start (§12, C14)
+- [x] Where update feeds and downloads live: GitHub Pages and GitHub releases, from a repository that's public from the start (§12, C17)
 
 ---
 

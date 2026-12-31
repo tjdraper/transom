@@ -12,6 +12,7 @@ Transom is organized by what people do with it, such as opening a project or sea
 | `Linux/` | The app for Linux, in C++20 and Qt 6 Quick, with the protocol's client in `src/Protocol/` | |
 | `Protocol/` | The spec, and the fixtures every client tests against | All three clients' tests |
 | `Commands/` | The one list of commands, with their menus and shortcuts | Both apps |
+| `Themes/` | Transom's own themes, a file each | Both apps |
 | `Languages/` | A module for each language | The runner, and the core, which has a copy built in |
 | `Grammars/` | Tree-sitter and its parsers, exactly as their authors released them | The core |
 | `RE2/` | Google's regular expressions, exactly as released | The core |
@@ -112,6 +113,13 @@ The runner writes the text to the new path, and moves the document there, in `do
 ## Settings
 
 `Settings` has how the app looks and behaves, and the shortcuts that were changed, from the JSON files in one folder. Changing one tells every window. A project's own settings are its runner's, and never go there.
+
+## Themes and fonts
+
+1. **`Themes/`** has Transom's own themes, and the settings folder's `Themes` folder has others. The core's `Theme` works out every color from one, and what a file leaves out comes from Transom's own.
+2. **`Themes`,** in the app, has all of them, and which one goes with each of the system's appearances. `EditorTheme` has its colors, ready to draw with.
+3. **`FontLibrary`** finds fonts, installed or in the settings folder's `Fonts` folder. The files are never registered with the system.
+4. **`FontSettings`** is the list, in order, with a size, space between lines, and ligatures for each. `EditorFont` is the first one that's here, measured for the layout.
 
 ## EditorConfig
 

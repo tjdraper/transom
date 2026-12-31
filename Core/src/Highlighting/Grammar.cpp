@@ -1,9 +1,8 @@
 #include "Grammar.h"
 
 #include "../Languages/LanguageTable.h"
+#include "StyleNames.h"
 
-#include <algorithm>
-#include <array>
 #include <atomic>
 #include <memory>
 #include <mutex>
@@ -13,32 +12,6 @@
 namespace transom {
 
 namespace {
-
-constexpr std::array<std::pair<std::string_view, StyleId>, 23> kStyleNames{{
-    {"plain", StyleId::Plain},
-    {"keyword", StyleId::Keyword},
-    {"string", StyleId::String},
-    {"escape", StyleId::Escape},
-    {"comment", StyleId::Comment},
-    {"number", StyleId::Number},
-    {"constant", StyleId::Constant},
-    {"type", StyleId::Type},
-    {"function", StyleId::Function},
-    {"variable", StyleId::Variable},
-    {"parameter", StyleId::Parameter},
-    {"property", StyleId::Property},
-    {"operator", StyleId::Operator},
-    {"punctuation", StyleId::Punctuation},
-    {"tag", StyleId::Tag},
-    {"attribute", StyleId::Attribute},
-    {"namespace", StyleId::Namespace},
-    {"annotation", StyleId::Annotation},
-    {"heading", StyleId::Heading},
-    {"link", StyleId::Link},
-    {"emphasis", StyleId::Emphasis},
-    {"strong", StyleId::Strong},
-    {"code", StyleId::Code},
-}};
 
 struct Slot {
     std::once_flag once;
@@ -72,9 +45,7 @@ Grammar::Grammar(const GrammarSource& source)
     injections.content = injections.query.capture("injection.content");
     injections.language = injections.query.capture("injection.language");
     for (const std::string& name : highlights.captureNames()) {
-        const auto* const found =
-            std::ranges::find(kStyleNames, std::string_view(name), &std::pair<std::string_view, StyleId>::first);
-        styles.push_back(found == kStyleNames.end() ? std::nullopt : std::optional(found->second));
+        styles.push_back(styleNamed(name));
     }
 }
 

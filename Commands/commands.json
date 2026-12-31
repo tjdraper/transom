@@ -5,7 +5,8 @@
         {"id": "about", "title": "About Transom"}
       ],
       [
-        {"id": "showSettings", "title": "Settings…", "apple": ["cmd+,"]}
+        {"id": "showSettings", "title": "Settings…", "apple": ["cmd+,"]},
+        {"id": "showSettingsFolder", "title": "Show Settings Folder in Finder"}
       ],
       [
         {"submenu": "services", "title": "Services"}
@@ -188,6 +189,26 @@
       [
         {"id": "toggleProjectTabBar", "title": "Show Project Tab Bar"},
         {"id": "showAllProjectTabs", "title": "Show All Project Tabs", "apple": ["shift+cmd+\\"]}
+      ],
+      [
+        {"submenu": "theme", "title": "Theme"},
+        {"submenu": "font", "title": "Font", "groups": [
+          [
+            {"submenu": "chosenFonts", "title": "Fonts in Order"},
+            {"submenu": "addFont", "title": "Add Font"}
+          ],
+          [
+            {"id": "largerText", "title": "Larger Text", "apple": ["ctrl+shift+."]},
+            {"id": "smallerText", "title": "Smaller Text", "apple": ["ctrl+shift+,"]}
+          ],
+          [
+            {"id": "moreLineSpacing", "title": "More Space Between Lines"},
+            {"id": "lessLineSpacing", "title": "Less Space Between Lines"}
+          ],
+          [
+            {"id": "ligatures", "title": "Ligatures"}
+          ]
+        ]}
       ],
       [
         {"id": "display.wrapLines", "title": "Wrap Lines", "value": "wrapLines"},

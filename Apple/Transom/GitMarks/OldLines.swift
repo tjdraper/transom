@@ -53,7 +53,7 @@ final class OldLines {
                 let until = transom.ByteOffset(value: from.value + Int64(span.length))
                 var range = document.nsRange(from, until)
                 range.location -= Int(document.utf16(start).value)
-                if NSMaxRange(range) <= text.length, let color = NSColor(cgColor: theme.color(for: span.style)) {
+                if NSMaxRange(range) <= text.length, let color = NSColor(cgColor: theme.style(span.style).color) {
                     text.addAttribute(.foregroundColor, value: color, range: range)
                 }
             }

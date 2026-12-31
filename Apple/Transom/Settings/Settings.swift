@@ -16,6 +16,7 @@ final class Settings {
             : URL.applicationSupportDirectory.appending(path: "Transom/Settings")
     }
 
+    let folder: URL
     private let file: SettingsFile
     // Those of Linux have a file of their own.
     private let shortcutsFile: SettingsFile
@@ -27,6 +28,7 @@ final class Settings {
     var onShortcutsChange: (() -> Void)?
 
     init(folder: URL) {
+        self.folder = folder
         file = SettingsFile(url: folder.appending(path: "settings.json"))
         do {
             display = DisplaySettings(try file.read())

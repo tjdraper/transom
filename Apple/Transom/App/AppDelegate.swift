@@ -9,11 +9,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var recentProjects = RecentProjectsMenu(runners: runners)
     private lazy var palette = CommandPalette()
     private lazy var settingsWindow = SettingsWindow()
+    private var fontWatching: Task<Void, Never>?
 
     func applicationWillFinishLaunching(_: Notification) {
         MainMenu.install(recentProjects: recentProjects)
         Settings.shared.onDisplayChange = {
             ProjectWindows.shared.displayChanged()
+        }
+        fontWatching = Task {
+            for await _ in NotificationCenter.default.notifications(named: NSFont.fontSetChangedNotification) {
+                FontLibrary.shared.forget()
+                ProjectWindows.shared.displayChanged()
+            }
         }
         Settings.shared.onShortcutsChange = {
             MainMenu.shortcutsChanged()
@@ -30,6 +37,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidBecomeActive(_: Notification) {
         runners.retryAll()
+        // Both are read, whatever the first one says.
+        let changes = [FontLibrary.shared.readAgain(), Themes.shared.readAgain()]
+        if changes.contains(true) {
+            ProjectWindows.shared.displayChanged()
+        }
     }
 
     func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows: Bool) -> Bool {
@@ -125,6 +137,9 @@ extension AppDelegate: NSMenuItemValidation {
         case #selector(toggleDisplay(_:)), #selector(showInvisibles(_:)):
             item.state = isChosen(item) ? .on : .off
             return true
+        case #selector(makeTextLarger(_:)), #selector(makeTextSmaller(_:)), #selector(addLineSpacing(_:)),
+             #selector(removeLineSpacing(_:)), #selector(toggleLigatures(_:)):
+            return validateFontCommand(item)
         case #selector(closeWindow(_:)):
             return NSApp.keyWindow != nil
         case #selector(closeTab(_:)):

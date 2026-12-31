@@ -19,6 +19,8 @@ struct DisplaySettings: Equatable {
     var invisibles = Invisibles.selection
     /// Where the ruler is in a file whose `.editorconfig` doesn't say.
     var rulerColumn = 120
+    var fonts = FontSettings()
+    var themes = ThemeChoice()
 
     subscript(option: Option) -> Bool {
         get { isOn.contains(option) }
@@ -46,6 +48,8 @@ extension DisplaySettings {
         if let column = values[Self.rulerColumnName] as? Int, (1 ... Self.widestRuler).contains(column) {
             rulerColumn = column
         }
+        fonts = FontSettings(values)
+        themes = ThemeChoice(values)
     }
 
     /// What has to be written for these to come back, when they were `before`.
@@ -61,6 +65,8 @@ extension DisplaySettings {
             changes[Self.rulerColumnName] = rulerColumn
         }
         return changes
+            .merging(fonts.changes(since: before.fonts)) { $1 }
+            .merging(themes.changes(since: before.themes)) { $1 }
     }
 }
 #endif

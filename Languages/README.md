@@ -1,6 +1,6 @@
 # Language modules
 
-A folder for each language. The apps' half of a module is here: which files are in the language, how it's highlighted and folded, and what the editor needs to know to edit it. [D1](../Plans/HighLevelPlan/25-D1-TrustAndInstallingTools.md) adds the runner's half: language servers, linters, fixers, and debuggers.
+A folder for each language. The apps' half of a module is here: which files are in the language, how it's highlighted and folded, and what the editor needs to know to edit it. [D1](../Plans/HighLevelPlan/28-D1-TrustAndInstallingTools.md) adds the runner's half: language servers, linters, fixers, and debuggers.
 
 | File | What it holds |
 | --- | --- |

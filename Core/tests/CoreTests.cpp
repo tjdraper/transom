@@ -148,6 +148,7 @@ int main(int count, char** values) {
         testFolding();
         testHighlighting();
         testNameQueries();
+        testThemes();
     }
     const int failed = failureCount() + samples::check(argument) + samples::checkEdits(argument);
     if (failed > 0) {

@@ -13,7 +13,7 @@ It has each menu, with its groups in order. There's a line between two groups. W
 | `apple` | Its shortcuts on Mac, iPad, and iPhone. Menus show the first |
 | `in` | Which menus of a right click it's in: `editor`, `fileTree`, or `fileTab` |
 | `each` | Stands for a command for each `language`, `encoding`, or `lineEnding` |
-| `submenu` | In place of an `id`, a menu inside this one, with a `title` and `groups`. Without `groups`, the app fills it |
+| `submenu` | In place of an `id`, a menu inside this one, with a `title` and `groups`. Without `groups`, the app fills it, such as with recent projects, themes, or fonts |
 
 ## Shortcuts
 

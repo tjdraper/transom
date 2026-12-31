@@ -8,6 +8,22 @@ extension AppDelegate {
         }
     }
 
+    /// Shows where the settings, themes, and font files are, with a folder ready for each kind.
+    @objc func showSettingsFolder(_: Any?) {
+        let folder = Settings.shared.folder
+        do {
+            for name in ["Themes", "Fonts"] {
+                try FileManager.default.createDirectory(
+                    at: folder.appending(path: name), withIntermediateDirectories: true
+                )
+            }
+            NSWorkspace.shared.open(folder)
+        } catch {
+            let title = String(localized: "The settings folder can’t be shown")
+            FailureAlert.show(title, error.localizedDescription, over: NSApp.keyWindow)
+        }
+    }
+
     @objc func showInvisibles(_ sender: NSMenuItem) {
         if let choice = (sender.representedObject as? String).flatMap(DisplaySettings.Invisibles.init) {
             changeDisplay { $0.invisibles = choice }
@@ -22,7 +38,7 @@ extension AppDelegate {
         return DisplaySettings.Option(rawValue: value).map { display[$0] } ?? (display.invisibles.rawValue == value)
     }
 
-    private func changeDisplay(_ change: (inout DisplaySettings) -> Void) {
+    func changeDisplay(_ change: (inout DisplaySettings) -> Void) {
         SettingsAlert.showIfNeeded(for: "settings.json") {
             try Settings.shared.changeDisplay(change)
         }

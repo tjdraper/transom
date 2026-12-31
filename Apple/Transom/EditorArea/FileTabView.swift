@@ -85,10 +85,15 @@ final class FileTabView: NSView {
     override func updateLayer() {
         layer?.cornerRadius = bounds.height / 2
         layer?.cornerCurve = .continuous
-        let color: NSColor = isFront ? .fileTabFront : (isHovered ? .quaternarySystemFill : .clear)
-        layer?.backgroundColor = color.cgColor
+        layer?.backgroundColor = isFront ? frontColor : (isHovered ? NSColor.quaternarySystemFill : .clear).cgColor
         layer?.borderColor = NSColor.quaternaryLabelColor.cgColor
         layer?.borderWidth = isFront ? 1 / (window?.backingScaleFactor ?? 2) : 0
+    }
+
+    /// The editor's own background where that's lighter than the bar, as the tab in front has to be.
+    private var frontColor: CGColor {
+        effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            ? NSColor.systemFill.cgColor : EditorTheme.current(for: self).background
     }
 
     private func showState() {
@@ -305,13 +310,6 @@ extension FileTabView {
             .strikethroughStyle: tab.isDeleted ? NSUnderlineStyle.single.rawValue : 0,
             .paragraphStyle: style,
         ])
-    }
-}
-
-private extension NSColor {
-    /// The tab in front, which is lighter than the bar in both appearances.
-    static let fileTabFront = NSColor(name: "fileTabFront") { appearance in
-        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .systemFill : .controlBackgroundColor
     }
 }
 #endif

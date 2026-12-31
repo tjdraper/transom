@@ -132,11 +132,7 @@ private final class OldLinesTextView: NSTextView {
     init(_ old: OldLines, _ surface: EditorSurface) {
         self.old = old
         let layout = NSLayoutManager()
-        let storage = NSTextStorage(string: old.string, attributes: [
-            .font: surface.font.font as NSFont,
-            .foregroundColor: NSColor(cgColor: surface.theme.text) ?? .textColor,
-            .paragraphStyle: Self.paragraphs(surface.font),
-        ])
+        let storage = NSTextStorage(string: old.string, attributes: surface.font.attributes(color: surface.theme.text))
         let endless = CGFloat.greatestFiniteMagnitude
         let container = NSTextContainer(size: NSSize(width: endless, height: endless))
         container.widthTracksTextView = false
@@ -160,14 +156,6 @@ private final class OldLinesTextView: NSTextView {
     @available(*, unavailable)
     required init?(coder _: NSCoder) {
         fatalError("Not used from a nib")
-    }
-
-    private static func paragraphs(_ font: EditorFont) -> NSParagraphStyle {
-        let style = NSMutableParagraphStyle()
-        style.tabStops = []
-        style.defaultTabInterval = font.cellWidth * CGFloat(font.tabColumns)
-        style.minimumLineHeight = font.rowHeight
-        return style
     }
 }
 

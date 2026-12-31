@@ -70,7 +70,7 @@ final class FoldMarks {
         pills.path = pillPath
         dots.path = dotPath
         closed.strokeColor = surface.theme.text
-        open.strokeColor = surface.theme.gray
+        open.strokeColor = surface.theme.lineNumber
         pills.fillColor = surface.theme.bracket
         dots.fillColor = surface.theme.text
     }
