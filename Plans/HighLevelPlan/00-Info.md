@@ -40,7 +40,7 @@ Check off a slice here when its "done when" is true.
 - [ ] [C12. Quick open and project-wide search and replace](22-C12-QuickOpenAndProjectSearch.md): UI, 1–2 sessions, needs you
 - [x] [C13. Themes](23-C13-Themes.md): UI, 1 session, needs you
 - [x] [C14. Settings](24-C14-Settings.md): UI, 1–2 sessions, needs you
-- [ ] [C15. Opening files from outside Transom](25-C15-OpeningFilesFromOutside.md): Mixed, 1–2 sessions, installed build
+- [x] [C15. Opening files from outside Transom](25-C15-OpeningFilesFromOutside.md): Mixed, 1–2 sessions, installed build
 - [ ] [C16. Markdown preview](26-C16-MarkdownPreview.md): UI, 4–5 sessions, needs you
 - [ ] [C17. Automatic saving](27-C17-AutomaticSaving.md): Mixed, 1 session, needs you
 - [ ] [C18. First run, release, and updates](28-C18-FirstRunReleaseAndUpdates.md): Mixed, 2 sessions, installed build, needs you

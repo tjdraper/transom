@@ -25,6 +25,7 @@ import (
 	"github.com/tjdraper/transom/Runner/internal/lastcommit"
 	"github.com/tjdraper/transom/Runner/internal/listening"
 	"github.com/tjdraper/transom/Runner/internal/memory"
+	"github.com/tjdraper/transom/Runner/internal/opening"
 	"github.com/tjdraper/transom/Runner/internal/presence"
 	"github.com/tjdraper/transom/Runner/internal/projects"
 	"github.com/tjdraper/transom/Runner/internal/protocol"
@@ -133,6 +134,7 @@ func Run(ctx context.Context, options Options) error {
 		Names:     finding.New(reached, rules, options.Log),
 		Texts:     &textsearch.Searcher{Access: reached, Rules: rules, Documents: open},
 		Questions: questions.NewBoard(options.Log),
+		Opening:   opening.NewDesk(options.Log, opening.TakenWithin),
 	})
 	if err != nil {
 		return err //nolint:wrapcheck // It says what failed.

@@ -29,10 +29,10 @@ final class ProjectsWindow {
     func chooseFolder(on runner: Runner) {
         guard runner.isThisMac else {
             show()
-            let picker = RemoteFolderPicker(runner: runner) { [weak self] path in
+            let picker = RemoteFolderPicker(runner: runner) { [weak self] chosen in
                 self?.window?.endSheet(self?.window?.attachedSheet ?? NSWindow())
-                if let path {
-                    self?.open(path, on: runner)
+                if let chosen {
+                    self?.open(chosen.path, on: runner)
                 }
             }
             window?.beginSheet(NSWindow(contentViewController: NSHostingController(rootView: picker)))

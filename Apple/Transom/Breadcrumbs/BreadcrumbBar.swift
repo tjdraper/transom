@@ -64,8 +64,8 @@ final class BreadcrumbBar: NSView {
         if previewSwitch.isHidden != wasHidden {
             layOutParts()
         }
-        let project = part.project.project
-        let parts = Breadcrumb.parts(of: tab.path, inProject: project.name, at: project.path)
+        let project = part.workspace.openProject?.project
+        let parts = Breadcrumb.parts(of: tab.path, inProject: project?.name ?? "/", at: project?.path ?? "/")
         guard parts != shown else {
             return
         }
@@ -141,7 +141,7 @@ final class BreadcrumbBar: NSView {
         // Nothing is beside the project's own folder, so it lists what's in it.
         let folder = index == 0 ? shown[0].path : shown[index - 1].path
         let list = BreadcrumbMenu(
-            of: folder, in: part.project, onPath: Set(shown.map(\.path))
+            of: folder, in: part.workspace, onPath: Set(shown.map(\.path))
         ) { [weak part] path in
             part?.open(path)
         }

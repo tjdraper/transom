@@ -32,7 +32,7 @@ final class FileTabBar: NSView {
         scrollView.layer?.masksToBounds = true
         addSubview(track)
         addSubview(scrollView)
-        registerForDraggedTypes([.transomFileTab, .transomTreeFile])
+        registerForDraggedTypes([.transomFileTab, .transomTreeFile, .transomTreeItem, .fileURL])
         setAccessibilityElement(true)
         setAccessibilityRole(.tabGroup)
         setAccessibilityLabel(String(localized: "File tabs"))
@@ -211,7 +211,11 @@ final class FileTabBar: NSView {
         view.isHidden = false
         layOutTabs(isAnimated: true, except: [view])
     }
+}
 
+// MARK: - Dropping a tab, or files from the tree or elsewhere
+
+extension FileTabBar {
     override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
         draggingUpdated(sender)
     }
@@ -221,7 +225,12 @@ final class FileTabBar: NSView {
             return []
         }
         let tab = FileTabDrag.tab(from: sender)
-        guard tab?.project === part.project || !FileTreePane.files(in: sender, from: part.project).isEmpty else {
+        let outside = tab == nil ? OutsideDrop(sender, on: part.workspace) : nil
+        if let outside, !outside.belongsHere {
+            return outside.operation
+        }
+        let isFromTree = !FileTreePane.files(in: sender, from: part.workspace).isEmpty
+        guard outside != nil || isFromTree || tab?.workspace === part.workspace else {
             return []
         }
         scrollIfNearEnd(sender)
@@ -231,7 +240,7 @@ final class FileTabBar: NSView {
             layOutTabs(isAnimated: true)
         }
         guard let tab else {
-            return .generic
+            return outside?.operation ?? .generic
         }
         return FileTabDrag.isCopying(sender) && tab.part !== part ? .copy : .move
     }
@@ -245,7 +254,7 @@ final class FileTabBar: NSView {
         guard let part else {
             return false
         }
-        let files = FileTreePane.files(in: sender, from: part.project)
+        let files = FileTreePane.files(in: sender, from: part.workspace)
         if !files.isEmpty {
             let index = index(at: sender)
             dropIndex = nil
@@ -254,7 +263,13 @@ final class FileTabBar: NSView {
             layOutTabs(isAnimated: true)
             return true
         }
-        guard let tab = FileTabDrag.tab(from: sender), tab.project === part.project else {
+        if let outside = OutsideDrop(sender, on: part.workspace) {
+            outside.open(in: part, at: nil, index: outside.belongsHere ? index(at: sender) : nil)
+            dropIndex = nil
+            layOutTabs(isAnimated: true)
+            return true
+        }
+        guard let tab = FileTabDrag.tab(from: sender), tab.workspace === part.workspace else {
             return false
         }
         let index = index(at: sender)

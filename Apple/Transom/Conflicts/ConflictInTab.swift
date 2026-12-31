@@ -9,7 +9,7 @@ extension FileTab {
         if let file {
             return !file.status.state.conflicts.isEmpty
         }
-        return project.unsaved.contains { $0.conflicts > 0 && $0.path.utf8.elementsEqual(path.utf8) }
+        return workspace.unsaved.contains { $0.conflicts > 0 && $0.path.utf8.elementsEqual(path.utf8) }
     }
 
     /// Whether its file is gone from the disk, while its text is still here.
@@ -36,7 +36,7 @@ extension FileTab {
             }
             stopComparing()
             FailureAlert.show(
-                String(localized: "The versions can’t be compared right now"), error, on: project.runner, over: window
+                String(localized: "The versions can’t be compared right now"), error, on: workspace.runner, over: window
             )
         }
         replaceContent { self.comparison = comparison }

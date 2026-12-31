@@ -11,6 +11,7 @@ import (
 
 	"github.com/tjdraper/transom/Runner/internal/documents"
 	"github.com/tjdraper/transom/Runner/internal/files"
+	"github.com/tjdraper/transom/Runner/internal/opening"
 	"github.com/tjdraper/transom/Runner/internal/protocol"
 )
 
@@ -50,6 +51,8 @@ type connection struct {
 	unsaved   unsavedTold
 	// leaveQuestions is nil for a connection that isn't asked any.
 	leaveQuestions func()
+	// opening is nil for one that isn't asked to show files. It's set before anything is taken from it.
+	opening *opening.App
 }
 
 func newLocalConnection(server *Server, conn *net.UnixConn) *connection {
@@ -90,6 +93,9 @@ func (c *connection) serve() {
 	c.server.windows.Left(c)
 	if c.leaveQuestions != nil {
 		c.leaveQuestions()
+	}
+	if c.opening != nil {
+		c.opening.Leave()
 	}
 	c.watching.stop()
 	c.uploads.Leave()
@@ -196,6 +202,7 @@ func (c *connection) greet(envelope protocol.Envelope) bool {
 		c.signedIn.Store(true)
 		c.server.Log.Info("a client connected", "kind", knownKind(hello.Client.Kind))
 		c.hearQuestions()
+		c.hearOfOpening(hello.Client.Kind)
 	}
 	return true
 }

@@ -6,7 +6,7 @@ import TransomCore
 /// A runner with one document, `/a`, which other programs change only at its start and its end, so
 /// what a merge makes is never in doubt.
 final class FakeRunner: Sendable {
-    private enum Outside {
+    fileprivate enum Outside {
         case atStart(String)
         case atEnd(String)
 
@@ -18,7 +18,7 @@ final class FakeRunner: Sendable {
         }
     }
 
-    private struct Contents {
+    fileprivate struct Contents {
         var encoding = JSONValue.string("utf-8")
         // The first version is 1. Each has what another program did to make it, if one did.
         var versions: [(text: String, outside: Outside?)]
@@ -27,6 +27,9 @@ final class FakeRunner: Sendable {
         var connection: Connection?
         var refusesToSave = false
         var refusals = ["refused": ErrorCode.notFound]
+        /// Answers this many saves as if the file had just changed.
+        var changesBeforeSaving = 0
+        var isSaved = false
         var saves = 0
         var methods: [String] = []
         var conflicts: [Conflict] = []
@@ -34,7 +37,7 @@ final class FakeRunner: Sendable {
         var state: JSONValue {
             .object([
                 "path": .string("/a"), "file": .string("present"), "writable": .bool(true),
-                "encoding": encoding, "unsaved": .bool(true),
+                "encoding": encoding, "unsaved": .bool(!isSaved),
                 "conflicts": (try? JSONValue(encoding: conflicts)) ?? .null,
             ])
         }
@@ -106,6 +109,10 @@ final class FakeRunner: Sendable {
 
     func refuseToSave() {
         contents.withLock { $0.refusesToSave = true }
+    }
+
+    func changeBeforeSaving(times: Int) {
+        contents.withLock { $0.changesBeforeSaving = times }
     }
 
     /// As when what's in the way isn't what it was.
@@ -184,10 +191,9 @@ final class FakeRunner: Sendable {
                     "version": .integer(Int64(contents.versions.count)), "state": contents.state,
                 ]))
             case "documents/save":
-                contents.saves += 1
-                let refusal = JSONValue.object(["code": .integer(1024), "message": .string("No room.")])
-                let saved = contents.refusesToSave ? ["error": refusal] : ["state": contents.state]
-                return Envelope(id: request.id, result: .object(["documents": .array([.object(saved)])]))
+                return Envelope(id: request.id, result: Self.save(&contents))
+            case "document/revert":
+                return Envelope(id: request.id, result: try Self.revert(&contents))
             case "documents/listUnsaved":
                 return Envelope(id: request.id, result: .object(["documents": .array([.object([
                     "documentId": .string("doc_2"), "path": .string("/b"), "version": .integer(1),
@@ -246,6 +252,7 @@ final class FakeRunner: Sendable {
             var text = try Change.apply(edit.changes, to: contents.versions[base - 1].text)
             contents.versions.append((text, nil))
             contents.edits[edit.editID] = contents.versions.count
+            contents.isSaved = false
             if !outside.isEmpty {
                 for change in outside {
                     text = change.made(to: text)
@@ -281,9 +288,38 @@ final class FakeRunner: Sendable {
         ])
     }
 
-    private static func changes(from before: String, to after: String) throws -> JSONValue {
+    fileprivate static func changes(from before: String, to after: String) throws -> JSONValue {
         before == after ? .array([]) : try JSONValue(encoding: [
             Change(start: 0, end: ByteOffset(endOf: before), text: after),
+        ])
+    }
+}
+
+/// Finishing with the document.
+extension FakeRunner {
+    fileprivate static func save(_ contents: inout Contents) -> JSONValue {
+        contents.saves += 1
+        var refusal: ErrorCode? = contents.refusesToSave ? .writeFailed : nil
+        if contents.changesBeforeSaving > 0 {
+            contents.changesBeforeSaving -= 1
+            refusal = .outOfDate
+        }
+        contents.isSaved = refusal == nil
+        let saved = refusal.map { code in
+            ["error": JSONValue.object(["code": .integer(Int64(code.rawValue)), "message": .string("No room.")])]
+        } ?? ["state": contents.state]
+        return .object(["documents": .array([.object(saved)])])
+    }
+
+    /// Goes back to the first text.
+    fileprivate static func revert(_ contents: inout Contents) throws -> JSONValue {
+        let own = contents.versions.count
+        let changes = try changes(from: contents.versions[own - 1].text, to: contents.versions[0].text)
+        contents.versions.append((contents.versions[0].text, nil))
+        contents.isSaved = true
+        return .object([
+            "version": .integer(Int64(own)), "state": contents.state,
+            "merged": .object(["version": .integer(Int64(own + 1)), "changes": changes]),
         ])
     }
 }

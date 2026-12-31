@@ -24,15 +24,15 @@ struct OpeningElsewhere {
     private static let runningApps: Set<String> = ["com.apple.Terminal", "com.apple.installer"]
 
     private let path: String
-    private let project: OpenProject
+    private let workspace: Workspace
 
-    init(of path: String, in project: OpenProject) {
+    init(of path: String, in workspace: Workspace) {
         self.path = path
-        self.project = project
+        self.workspace = workspace
     }
 
     private var isHere: Bool {
-        project.runner.isThisMac
+        workspace.runner.isThisMac
     }
 
     var way: Way {
@@ -75,7 +75,7 @@ struct OpeningElsewhere {
         let name = path.lastPathComponent
         if case .app = way, !isHere {
             return String(localized: """
-            “\(name)” isn’t text, an image, or a PDF. It’s on \(project.runner.name), so another app gets a copy \
+            “\(name)” isn’t text, an image, or a PDF. It’s on \(workspace.runner.name), so another app gets a copy \
             that can’t be changed.
             """)
         }
@@ -105,7 +105,7 @@ struct OpeningElsewhere {
 
     private func fail(_ error: any Error, over window: NSWindow?) {
         let title = String(localized: "“\(path.lastPathComponent)” couldn’t be opened")
-        FailureAlert.show(title, error, on: project.runner, over: window)
+        FailureAlert.show(title, error, on: workspace.runner, over: window)
     }
 
     private func openCopy(in app: URL, over window: NSWindow?) {
@@ -120,8 +120,8 @@ struct OpeningElsewhere {
             let request = CopyRequest(
                 source: path, folder: folder.path(percentEncoded: false), name: path.lastPathComponent
             )
-            let outcome = await project.copies.copy(
-                [request], from: .runner(project.runner), to: .thisMac, over: window
+            let outcome = await workspace.copies.copy(
+                [request], from: .runner(workspace.runner), to: .thisMac, over: window
             )
             guard let placed = outcome.placed.first else {
                 return

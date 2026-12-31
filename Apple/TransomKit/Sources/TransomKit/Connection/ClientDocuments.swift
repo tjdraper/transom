@@ -64,7 +64,13 @@ extension RunnerClient {
         return Set(waiting + listed.documents.map(\.path))
     }
 
-    /// Saves a project's unsaved files, apart from those `links` follow, and gives those that were
+    /// The files with unsaved edits that are in no project.
+    public func looseUnsaved() async throws -> [UnsavedDocument] {
+        let listed: DocumentList = try await request("documents/listUnsaved", ProjectReference(id: nil))
+        return listed.documents
+    }
+
+    /// Saves a project's unsaved files, or those in none, apart from those `links` follow, and gives those that were
     /// refused.
     public func saveOthers(
         inProject projectID: String?, except links: [DocumentLink]

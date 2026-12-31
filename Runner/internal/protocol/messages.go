@@ -81,8 +81,9 @@ var Messages = []Message{
 	request[Path, CommittedText]("git/committed"),
 	request[Path, EditorConfigFiles]("editorConfig/read"),
 	request[AnswerQuestion, Empty]("question/answer").byPerson(),
-	request[OpenRequest, Empty]("open/request").local(),
-	request[TakeOpen, Empty]("open/take").local(),
+	request[OpenRequest, OpenRequestResult]("open/request").local(),
+	request[OpenRequestID, Empty]("open/take").local(),
+	request[OpenRequestID, Empty]("open/close").local(),
 
 	notification[Cancel]("cancel").fromClient(),
 	notification[Closing]("connection/closing"),
@@ -97,6 +98,7 @@ var Messages = []Message{
 	notification[Question]("question/asked"),
 	notification[QuestionID]("question/closed"),
 	notification[OpenRequested]("open/requested"),
+	notification[OpenClosed]("open/closed"),
 }
 
 // LookUp finds a message by its method.

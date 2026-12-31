@@ -6,6 +6,10 @@ import SwiftUI
 struct GeneralSettingsView: View {
     @State private var choosing = ChoosingSettingsFolder()
 
+    private var commandLineTool: CommandLineTool {
+        .shared
+    }
+
     private var folder: SettingsFolder {
         Settings.shared.folder
     }
@@ -46,6 +50,7 @@ struct GeneralSettingsView: View {
                 """)
                 .foregroundStyle(.secondary)
             }
+            commandLine
             if folder.isShared {
                 Section {
                     sign("laptopcomputer.and.iphone", "Your devices share this one", .secondary)
@@ -59,6 +64,35 @@ struct GeneralSettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .onAppear(perform: commandLineTool.refresh)
+    }
+
+    private var commandLine: some View {
+        Section {
+            LabeledContent("The transom command") {
+                if commandLineTool.isInstalled {
+                    Text("Installed")
+                } else {
+                    Button("Install…") {
+                        NSApp.sendAction(#selector(AppDelegate.installCommandLineTool(_:)), to: nil, from: nil)
+                    }
+                }
+            }
+        } header: {
+            Text("Terminal")
+        } footer: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("""
+                It opens files and folders here, such as with transom index.php:42. Installing it in /usr/local/bin \
+                asks for your password.
+                """)
+                Text("To write Git’s commit messages in Transom, run this once:")
+                Text(verbatim: "git config --global core.editor \"transom --wait\"")
+                    .monospaced()
+                    .textSelection(.enabled)
+            }
+            .foregroundStyle(.secondary)
+        }
     }
 
     private func sign(_ symbol: String, _ meaning: LocalizedStringKey, _ color: Color) -> some View {

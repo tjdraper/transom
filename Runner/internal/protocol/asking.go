@@ -107,21 +107,35 @@ type QuestionID struct {
 
 // OpenRequest asks an app to show a file. Line and Column count from 1, as people write them.
 type OpenRequest struct {
-	Path       string `json:"path"`
-	Line       int64  `json:"line,omitempty"`
-	Column     int64  `json:"column,omitempty"`
-	WaitForApp bool   `json:"waitForApp,omitempty"`
+	Path        string `json:"path"`
+	Line        int64  `json:"line,omitempty"`
+	Column      int64  `json:"column,omitempty"`
+	WaitForApp  bool   `json:"waitForApp,omitempty"`
+	UntilClosed bool   `json:"untilClosed,omitempty"`
+}
+
+// OpenRequestResult says that an app took it. RequestID is only there when it's to be told of the file
+// being closed.
+type OpenRequestResult struct {
+	RequestID string `json:"requestId,omitempty"`
 }
 
 // OpenRequested offers that to an app.
 type OpenRequested struct {
-	RequestID string `json:"requestId"`
-	Path      string `json:"path"`
-	Line      int64  `json:"line,omitempty"`
-	Column    int64  `json:"column,omitempty"`
+	RequestID   string `json:"requestId"`
+	Path        string `json:"path"`
+	Line        int64  `json:"line,omitempty"`
+	Column      int64  `json:"column,omitempty"`
+	UntilClosed bool   `json:"untilClosed,omitempty"`
 }
 
-// TakeOpen says an app will show it.
-type TakeOpen struct {
+// OpenRequestID names one, for an app that shows the file, or has closed it.
+type OpenRequestID struct {
 	RequestID string `json:"requestId"`
+}
+
+// OpenClosed says that a file was closed, or that the app that showed it is gone.
+type OpenClosed struct {
+	RequestID string `json:"requestId"`
+	Lost      bool   `json:"lost,omitempty"`
 }

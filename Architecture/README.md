@@ -99,6 +99,14 @@ The runner refuses to open one as a document. `FileReading` then reads its begin
 
 An SVG opens as text. `SVGPreview` shows what it draws, beside the editor or in place of it, from the same `Document`. `SVGDrawing` has macOS draw it, away from the main thread.
 
+## Opening from outside
+
+1. **`transom <path>`** asks the runner, which passes it on to an app, in `opening/desk.go`. With `--wait`, the app says when the file's last tab has closed.
+2. **`OutsideOpening`** has everything else that opens files from outside: Finder, the Dock, and ⌘O. `OutsideDrop` has what's dropped on an editor.
+3. **`FileDestination`** says which window a file belongs in, by every path that `OutsideItem` finds for it.
+4. **`Workspace`** is what a window's files belong to. `OpenProject` is one, and `LooseFiles` is a runner's files that are open without a project.
+5. **`FinishingForCommand`** asks about unsaved edits before a command goes on without them.
+
 ## Commands
 
 1. **`Commands/commands.json`** has every command, with its menu, its shortcuts, and where it works. `CommandActions`, in the app, has what each one does.

@@ -20,7 +20,7 @@ final class SearchPanel: NSView {
 
     init(in project: OpenProject) {
         search = ProjectSearch(in: project)
-        preview = SearchPreview(project: project)
+        preview = SearchPreview(workspace: project)
         super.init(frame: .zero)
         wantsLayer = true
         clipsToBounds = true

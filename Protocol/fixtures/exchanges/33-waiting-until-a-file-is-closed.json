@@ -1,0 +1,28 @@
+{
+  "description": "Git waits for a commit's message to be closed. The app that shows another file goes away before it's closed, and the command hears that too.",
+  "connections": {
+    "app": {"transport": "local", "client": {"kind": "app", "version": "1.0", "platform": "linux"}, "interactive": true},
+    "command": {"transport": "local", "client": {"kind": "command", "version": "1.0", "platform": "linux"}, "interactive": true}
+  },
+  "steps": [
+    {"on": "app", "client": {"id": 1, "method": "hello", "params": {"protocol": {"version": 1, "oldest": 1}, "features": [], "client": {"kind": "app", "version": "1.0", "platform": "linux"}, "interactive": true}}},
+    {"on": "app", "runner": {"id": 1, "result": {"protocol": {"version": 1, "oldest": 1}, "features": [], "signedIn": true, "runner": {"name": "Desk", "version": "1.0", "platform": "linux"}}}},
+    {"on": "command", "client": {"id": 1, "method": "hello", "params": {"protocol": {"version": 1, "oldest": 1}, "features": [], "client": {"kind": "command", "version": "1.0", "platform": "linux"}, "interactive": true}}},
+    {"on": "command", "runner": {"id": 1, "result": {"protocol": {"version": 1, "oldest": 1}, "features": [], "signedIn": true, "runner": {"name": "Desk", "version": "1.0", "platform": "linux"}}}},
+    {"on": "command", "client": {"id": 2, "method": "open/request", "params": {"path": "/home/sam/shop/.git/COMMIT_EDITMSG", "untilClosed": true}}},
+    {"on": "app", "runner": {"method": "open/requested", "params": {"requestId": "o_1", "path": "/home/sam/shop/.git/COMMIT_EDITMSG", "untilClosed": true}}},
+    {"on": "app", "client": {"id": 2, "method": "open/take", "params": {"requestId": "o_1"}}},
+    {"on": "app", "runner": {"id": 2, "result": {}}},
+    {"on": "command", "runner": {"id": 2, "result": {"requestId": "o_1"}}},
+    {"on": "app", "client": {"id": 3, "method": "open/close", "params": {"requestId": "o_1"}}},
+    {"on": "app", "runner": {"id": 3, "result": {}}},
+    {"on": "command", "runner": {"method": "open/closed", "params": {"requestId": "o_1"}}},
+    {"on": "command", "client": {"id": 3, "method": "open/request", "params": {"path": "/home/sam/shop/a.php", "untilClosed": true}}},
+    {"on": "app", "runner": {"method": "open/requested", "params": {"requestId": "o_2", "path": "/home/sam/shop/a.php", "untilClosed": true}}},
+    {"on": "app", "client": {"id": 4, "method": "open/take", "params": {"requestId": "o_2"}}},
+    {"on": "app", "runner": {"id": 4, "result": {}}},
+    {"on": "command", "runner": {"id": 3, "result": {"requestId": "o_2"}}},
+    {"on": "app", "drops": true},
+    {"on": "command", "runner": {"method": "open/closed", "params": {"requestId": "o_2", "lost": true}}}
+  ]
+}

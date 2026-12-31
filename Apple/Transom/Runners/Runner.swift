@@ -28,11 +28,13 @@ final class Runner: Identifiable {
     @ObservationIgnored let files = OpenFiles()
     /// Called with each new connection.
     @ObservationIgnored var onConnect: (() -> Void)?
+    /// Called when the `transom` command wants a file shown.
+    @ObservationIgnored var onOpenRequest: ((OpenRequested) -> Void)?
     @ObservationIgnored private var listening: Task<Void, Never>?
     @ObservationIgnored private var followers: [WeakFollower] = []
 
     private struct WeakFollower {
-        weak var project: OpenProject?
+        weak var workspace: Workspace?
     }
 
     var isThisMac: Bool {
@@ -62,10 +64,17 @@ final class Runner: Identifiable {
         }
     }
 
-    /// Tells `project` whenever the connection, its folders, or its unsaved files change.
-    func follow(with project: OpenProject) {
-        followers.removeAll { $0.project == nil }
-        followers.append(WeakFollower(project: project))
+    /// Tells `workspace` whenever the connection, its folders, or its unsaved files change.
+    func follow(with workspace: Workspace) {
+        followers.removeAll { $0.workspace == nil }
+        followers.append(WeakFollower(workspace: workspace))
+    }
+
+    /// Waits until it's known whether there's a connection, right after the app opened.
+    func triedToConnect() async {
+        for await isTrying in Observations({ [weak self] in self?.state == .connecting }) where !isTrying {
+            return
+        }
     }
 
     func retry() {
@@ -98,8 +107,12 @@ final class Runner: Identifiable {
         setup = try await client.request("runner/status", Nothing())
     }
 
+    private var workspaces: [Workspace] {
+        followers.compactMap(\.workspace)
+    }
+
     private var openProjects: [OpenProject] {
-        followers.compactMap(\.project)
+        workspaces.compactMap(\.openProject)
     }
 
     private func take(_ event: RunnerEvent) async {
@@ -117,13 +130,19 @@ final class Runner: Identifiable {
         case let .lastCommitChanged(projectID):
             files(inProject: projectID).forEach { $0.readLastCommit() }
         case let .unsaved(unsaved):
-            for project in openProjects where project.project.id == unsaved.projectID {
-                project.unsaved = unsaved.documents
-            }
+            show(unsaved)
         case let .paired(pairing):
             lastPairing = pairing
+        case let .openRequested(request):
+            onOpenRequest?(request)
         case let .keepingEdits(isKeeping):
             setKeepingEdits(isKeeping)
+        }
+    }
+
+    private func show(_ unsaved: UnsavedDocuments) {
+        for workspace in workspaces where workspace.projectID == unsaved.projectID {
+            workspace.unsaved = unsaved.documents
         }
     }
 
@@ -143,13 +162,15 @@ final class Runner: Identifiable {
         self.state = state
         guard isConnected else {
             Self.logger.info("not connected to a runner")
+            // The runner has told them that nobody can say when their files are closed.
+            files.all.forEach { $0.forgetCommands() }
             return
         }
         Self.logger.info("connected to a runner")
         onConnect?()
         let open = openProjects
-        for project in open {
-            project.connected()
+        for workspace in workspaces {
+            workspace.connected()
         }
         // Those in a project ask once the runner has opened it, and hears of their changes only then.
         for file in files.all where !open.contains(where: { file.path.isInside($0.project.path) }) {

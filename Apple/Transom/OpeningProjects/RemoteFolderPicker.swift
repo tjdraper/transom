@@ -2,23 +2,25 @@
 import SwiftUI
 import TransomKit
 
-/// Chooses a project's folder on another computer, or where a file goes there. The folder's path is typed, and
+/// Chooses a file or a folder to open on another computer, or where a file goes there. The folder's path is typed, and
 /// the folders in the part typed so far are listed below, filtered by the rest of it. Clicking one goes into
 /// it. The arrows highlight one while the path keeps the keyboard, and Return goes into that one, or uses the
 /// path when none is. When saving, files are listed too, narrowed by the name that's typed, and clicking one takes
-/// its name.
+/// its name. When any file can be opened, clicking one opens it.
 struct RemoteFolderPicker: View {
     /// What a folder is chosen for.
     enum Purpose {
         case openingProject
+        case opening
         /// With the name the file has now, and the folder it's in.
         case saving(name: String, folder: String)
     }
 
     let runner: Runner
     var purpose = Purpose.openingProject
-    /// Called with nil when nothing was chosen, and with the whole path of the folder or the file.
-    let choose: (String?) -> Void
+    /// Called with nil when nothing was chosen, and with the whole path of the folder or the file, and whether it's
+    /// a folder.
+    let choose: ((path: String, isFolder: Bool)?) -> Void
 
     @State private var path = ""
     @State private var fileName = ""
@@ -38,15 +40,12 @@ struct RemoteFolderPicker: View {
     @FocusState private var isNameFocused: Bool
 
     private var isSaving: Bool {
-        if case .saving = purpose {
-            return true
-        }
-        return false
+        purpose.isSaving
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(isSaving ? "Save As on \(runner.name)" : "Open a Folder on \(runner.name)")
+            Text(purpose.title(on: runner.name))
                 .font(.headline)
             if isSaving {
                 TextField("Name", text: typingFileName, prompt: Text("Name"))
@@ -127,7 +126,8 @@ struct RemoteFolderPicker: View {
 
     private var rows: RemoteFolderRows {
         RemoteFolderRows(
-            listed[wholeFolder] ?? [], typed: typed, home: home, withFiles: isSaving, fileName: typedFileName
+            listed[wholeFolder] ?? [], typed: typed, home: home, withFiles: purpose.listsFiles,
+            fileName: typedFileName
         )
     }
 
@@ -205,6 +205,10 @@ struct RemoteFolderPicker: View {
             go(to: row.path)
             return
         }
+        guard isSaving else {
+            choose((TypedPath.expanded(row.path, home: home), isFolder: false))
+            return
+        }
         fileName = row.name
         typedFileName = ""
         moved = nil
@@ -265,9 +269,19 @@ struct RemoteFolderPicker: View {
         return .handled
     }
 
-    /// Only once the runner says it's a folder it can read.
+    /// Whether what's typed is the whole name of a file that's listed.
+    private var isFileTyped: Bool {
+        let names = listed[wholeFolder]?.filter { $0.kind == "file" }.map(\.name) ?? []
+        return purpose.listsFiles && !isSaving && names.contains(typed.name)
+    }
+
+    /// A folder only once the runner says it's one it can read.
     private func open() {
         let folder = chosen
+        if isFileTyped {
+            choose((folder, isFolder: false))
+            return
+        }
         guard folder.hasPrefix("/"), !isOpening, !isSaving || FileName.isUsable(fileName) else {
             return
         }
@@ -276,10 +290,34 @@ struct RemoteFolderPicker: View {
             defer { isOpening = false }
             do {
                 _ = try await entries(of: folder)
-                choose(isSaving ? folder.appendingPathComponent(fileName) : folder)
+                choose((isSaving ? folder.appendingPathComponent(fileName) : folder, isFolder: !isSaving))
             } catch {
                 openingFailure = FailureText.text(for: error, on: runner)
             }
+        }
+    }
+}
+
+extension RemoteFolderPicker.Purpose {
+    fileprivate var isSaving: Bool {
+        if case .saving = self {
+            return true
+        }
+        return false
+    }
+
+    fileprivate var listsFiles: Bool {
+        if case .openingProject = self {
+            return false
+        }
+        return true
+    }
+
+    fileprivate func title(on runner: String) -> LocalizedStringKey {
+        switch self {
+        case .openingProject: "Open a Folder on \(runner)"
+        case .opening: "Open a File or Folder on \(runner)"
+        case .saving: "Save As on \(runner)"
         }
     }
 }

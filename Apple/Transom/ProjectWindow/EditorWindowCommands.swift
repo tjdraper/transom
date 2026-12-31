@@ -44,7 +44,7 @@ extension EditorWindowController: NSMenuItemValidation {
         }
         item.state = isChosen(action, item.representedObject as? String) ? .on : .off
         let tab = tab(for: item)
-        if let isPossible = canSettle(item) ?? canView(item, tab) {
+        if let isPossible = canSettle(item) ?? canView(item, tab) ?? canUseProject(action, tab) {
             return isPossible
         }
         if Self.needingAReadyFile.contains(action) {
@@ -55,14 +55,10 @@ extension EditorWindowController: NSMenuItemValidation {
         }
         switch action {
         case #selector(saveAll(_:)):
-            return project.hasUnsaved
+            return workspace.hasUnsaved
         case #selector(closeTab(_:)):
             item.title = closingTitle(for: item)
             return true
-        case #selector(revealOpenFile(_:)):
-            return tab?.path.isInside(project.project.path) == true
-        case #selector(showProjectWindow(_:)):
-            return self is FileWindowController
         default:
             return canArrange(action, arrangedTab(for: item), item)
         }
@@ -89,7 +85,7 @@ extension EditorWindowController: NSMenuItemValidation {
         case #selector(closeTabsToRight(_:)):
             return !tabsToRight(of: tab).isEmpty
         case #selector(reopenClosedTab(_:)):
-            return ProjectWindows.shared.canReopenTab(in: project)
+            return ProjectWindows.shared.canReopenTab(in: workspace)
         case #selector(togglePin(_:)):
             item.title = tab?.isPinned == true
                 ? String(localized: "Unpin File Tab") : String(localized: "Pin File Tab")
@@ -133,7 +129,7 @@ extension EditorWindowController: NSMenuItemValidation {
             front?.part?.pointOutChange()
             return
         }
-        Task.immediate { [client = project.runner.client] in
+        Task.immediate { [client = workspace.runner.client] in
             await client.save([file.prepareToSave()].compactMap(\.self))
         }
     }
@@ -143,12 +139,12 @@ extension EditorWindowController: NSMenuItemValidation {
         guard canSave() else {
             return
         }
-        let files = project.openFiles
-        let conflicted = project.conflictedPaths
+        let files = workspace.openFiles
+        let conflicted = workspace.conflictedPaths
         for file in files {
             file.commitComposing()
         }
-        Task.immediate { [client = project.runner.client, id = project.project.id] in
+        Task.immediate { [client = workspace.runner.client, id = workspace.projectID] in
             var prepared: [DocumentToSave] = []
             for file in files where file.isUnsaved && file.settling == nil {
                 await file.prepareToSave().map { prepared.append($0) }
@@ -161,24 +157,24 @@ extension EditorWindowController: NSMenuItemValidation {
                 showConflicted(conflicted + found.filter { !conflicted.contains($0) })
                 if let first = refused.first(where: { $0.error.code != .hasConflicts }) {
                     let title = String(localized: "“\(first.path.lastPathComponent)” couldn’t be saved")
-                    FailureAlert.show(title, first.error, on: project.runner, over: window)
+                    FailureAlert.show(title, first.error, on: workspace.runner, over: window)
                 }
             } catch {
                 FailureAlert.show(
-                    String(localized: "Not everything could be saved"), error, on: project.runner, over: window
+                    String(localized: "Not everything could be saved"), error, on: workspace.runner, over: window
                 )
             }
         }
     }
 
     func canSave() -> Bool {
-        guard !project.runner.isConnected else {
+        guard !workspace.runner.isConnected else {
             return true
         }
         FailureAlert.show(
             String(localized: "Nothing can be saved right now"),
             String(localized: """
-            \(project.runner.name) can’t be reached. Your changes are kept on this Mac until it’s back.
+            \(workspace.runner.name) can’t be reached. Your changes are kept on this Mac until it’s back.
             """),
             over: window
         )
@@ -213,7 +209,7 @@ extension EditorWindowController: NSMenuItemValidation {
         if isInSearch, Self.menuTab(item) == nil {
             return String(localized: "Close Search Results")
         }
-        return arrangedTab(for: item) == nil
+        return arrangedTab(for: item) == nil && workspace.openProject != nil
             ? String(localized: "Close Project") : String(localized: "Close File Tab")
     }
 
@@ -236,7 +232,7 @@ extension EditorWindowController: NSMenuItemValidation {
 
     /// Closes the project's window, and its file windows with it.
     @objc func closeProject(_: Any?) {
-        ProjectWindows.shared.window(of: project)?.window?.performClose(nil)
+        ProjectWindows.shared.window(of: workspace)?.window?.performClose(nil)
     }
 
     // MARK: Arranging tabs
@@ -361,7 +357,7 @@ extension EditorWindowController: NSMenuItemValidation {
                 )
             } catch {
                 FailureAlert.show(
-                    String(localized: "The encoding couldn’t be changed"), error, on: project.runner, over: window
+                    String(localized: "The encoding couldn’t be changed"), error, on: workspace.runner, over: window
                 )
             }
         }

@@ -26,7 +26,8 @@ enum ProjectPlacement {
     }
 }
 
-/// Every open project. Each has one window, and any number of windows its files' tabs were moved out to.
+/// Every open project, and the files open in none. A project has one window, and any number of windows its files'
+/// tabs were moved out to.
 final class ProjectWindows: NSObject {
     static let shared = ProjectWindows()
 
@@ -39,7 +40,7 @@ final class ProjectWindows: NSObject {
     }
 
     private struct Entry {
-        let project: OpenProject
+        let workspace: Workspace
         var window: ProjectWindowController?
         var fileWindows: [FileWindowController] = []
         var closedTabs: [ClosedTab] = []
@@ -48,24 +49,29 @@ final class ProjectWindows: NSObject {
     private var entries: [Entry] = []
 
     var isEmpty: Bool {
-        entries.isEmpty
+        entries.allSatisfy { $0.window == nil && $0.fileWindows.isEmpty }
     }
 
     var projects: [OpenProject] {
-        entries.map(\.project)
+        entries.compactMap(\.workspace.openProject)
     }
 
-    private func index(of project: OpenProject) -> Int? {
-        entries.firstIndex { $0.project === project }
+    var workspaces: [Workspace] {
+        entries.map(\.workspace)
     }
 
-    func window(of project: OpenProject) -> ProjectWindowController? {
-        index(of: project).flatMap { entries[$0].window }
+    private func index(of workspace: Workspace) -> Int? {
+        entries.firstIndex { $0.workspace === workspace }
     }
 
-    /// Every window with the project's files in it.
-    func windows(of project: OpenProject) -> [EditorWindowController] {
-        guard let index = index(of: project) else {
+    /// Nil for files in no project, which have only file windows.
+    func window(of workspace: Workspace) -> ProjectWindowController? {
+        index(of: workspace).flatMap { entries[$0].window }
+    }
+
+    /// Every window with the workspace's files in it.
+    func windows(of workspace: Workspace) -> [EditorWindowController] {
+        guard let index = index(of: workspace) else {
             return []
         }
         return (entries[index].window.map { [$0] } ?? []) + entries[index].fileWindows
@@ -78,14 +84,14 @@ final class ProjectWindows: NSObject {
 
     /// Shows every file as the settings have it now.
     func displayChanged() {
-        for part in projects.flatMap(windows(of:)).flatMap(\.parts) {
+        for part in workspaces.flatMap(windows(of:)).flatMap(\.parts) {
             part.displayChanged()
         }
     }
 
     /// Shows the shortcuts on every tab as they are now.
     func shortcutsChanged() {
-        for part in projects.flatMap(windows(of:)).flatMap(\.parts) {
+        for part in workspaces.flatMap(windows(of:)).flatMap(\.parts) {
             part.tabBar.update()
         }
     }
@@ -105,14 +111,28 @@ final class ProjectWindows: NSObject {
             return open
         }
         let open = OpenProject(project, on: runner)
-        open.onUnsavedChange = { [weak self, weak open] in
-            guard let open else {
+        add(open)
+        return open
+    }
+
+    private func add(_ workspace: Workspace) {
+        workspace.onUnsavedChange = { [weak self, weak workspace] in
+            guard let workspace else {
                 return
             }
-            self?.windows(of: open).forEach { $0.showUnsaved() }
+            self?.windows(of: workspace).forEach { $0.showUnsaved() }
         }
-        entries.append(Entry(project: open))
-        return open
+        entries.append(Entry(workspace: workspace))
+    }
+
+    /// What the runner's files that are open without a project belong to, all of them together.
+    func looseFiles(on runner: Runner) -> LooseFiles {
+        if let loose = workspaces.lazy.compactMap({ $0 as? LooseFiles }).first(where: { $0.runner === runner }) {
+            return loose
+        }
+        let loose = LooseFiles(on: runner)
+        add(loose)
+        return loose
     }
 
     /// Shows a project, in the window it already has or in a new one.
@@ -151,9 +171,9 @@ final class ProjectWindows: NSObject {
         return controller
     }
 
-    func addFileWindow(to project: OpenProject) -> FileWindowController {
-        let controller = FileWindowController(project: project)
-        if let index = index(of: project) {
+    func addFileWindow(to workspace: Workspace) -> FileWindowController {
+        let controller = FileWindowController(workspace: workspace)
+        if let index = index(of: workspace) {
             entries[index].fileWindows.append(controller)
         }
         return controller
@@ -162,7 +182,7 @@ final class ProjectWindows: NSObject {
     // MARK: Closing
 
     func closed(_ controller: FileWindowController) {
-        if let index = index(of: controller.project) {
+        if let index = index(of: controller.workspace) {
             entries[index].fileWindows.removeAll { $0 === controller }
         }
     }
@@ -177,31 +197,32 @@ final class ProjectWindows: NSObject {
     }
 
     func closeAll(on runner: Runner) {
-        for project in projects where project.runner === runner {
-            close(project)
+        for workspace in workspaces where workspace.runner === runner {
+            close(workspace)
         }
     }
 
-    private func close(_ project: OpenProject) {
-        guard let index = index(of: project) else {
+    private func close(_ workspace: Workspace) {
+        guard let index = index(of: workspace) else {
             return
         }
         let entry = entries.remove(at: index)
         entry.fileWindows.forEach { $0.close() }
         entry.window?.close()
-        project.copies.stop()
-        project.close()
+        workspace.copies.stop()
+        workspace.openProject?.close()
     }
 
     // MARK: Files
 
     /// Shows a file in the project's own window.
-    func open(_ path: String, in project: OpenProject) {
+    @discardableResult
+    func open(_ path: String, in project: OpenProject, goingTo place: EditorPosition.Place? = nil) -> FileTab? {
         guard let controller = window(of: project) else {
-            return
+            return nil
         }
         controller.window?.makeKeyAndOrderFront(nil)
-        controller.area.open(path)
+        return controller.area.open(path, goingTo: place)
     }
 
     /// Gives a tab a window of its own, where it was let go or near the window it was in.
@@ -214,7 +235,7 @@ final class ProjectWindows: NSObject {
             }
             return
         }
-        let controller = addFileWindow(to: tab.project)
+        let controller = addFileWindow(to: tab.workspace)
         if let point {
             controller.window?.setFrameTopLeftPoint(Self.corner(for: point))
         } else if let source {
@@ -235,19 +256,19 @@ final class ProjectWindows: NSObject {
 
     /// Keeps where a tab was, so it can be opened again.
     func remember(_ tab: FileTab) {
-        guard let index = index(of: tab.project) else {
+        guard let index = index(of: tab.workspace) else {
             return
         }
         entries[index].closedTabs.append(ClosedTab(path: tab.path, position: tab.position, isPinned: tab.isPinned))
         entries[index].closedTabs = entries[index].closedTabs.suffix(Self.closedTabsKept)
     }
 
-    func canReopenTab(in project: OpenProject) -> Bool {
-        index(of: project).map { !entries[$0].closedTabs.isEmpty } ?? false
+    func canReopenTab(in workspace: Workspace) -> Bool {
+        index(of: workspace).map { !entries[$0].closedTabs.isEmpty } ?? false
     }
 
     func reopenTab(in area: EditorArea) {
-        guard let index = index(of: area.project), let closed = entries[index].closedTabs.popLast() else {
+        guard let index = index(of: area.workspace), let closed = entries[index].closedTabs.popLast() else {
             return
         }
         area.open(closed.path, at: closed.position, isPinned: closed.isPinned)
@@ -255,9 +276,9 @@ final class ProjectWindows: NSObject {
 
     /// Takes note of a file or folder that was moved here, for tabs that haven't opened theirs yet.
     func moved(_ path: String, to destination: String, on runner: Runner) {
-        for project in projects where project.runner === runner {
-            project.recentFiles.moved(path, to: destination)
-            for tab in windows(of: project).flatMap(\.area.tabs) {
+        for workspace in workspaces where workspace.runner === runner {
+            workspace.recentFiles.moved(path, to: destination)
+            for tab in windows(of: workspace).flatMap(\.area.tabs) {
                 tab.moved(path, to: destination)
             }
         }
@@ -265,7 +286,7 @@ final class ProjectWindows: NSObject {
 
     /// Takes note of a change to an open file's text, for the search results that are about it.
     func changed(_ file: OpenFile, _ changes: [Change]) {
-        for entry in entries where entry.project.runner === file.runner {
+        for entry in entries where entry.workspace.runner === file.runner {
             entry.window?.searchPanel?.search.changed(file, changes)
         }
     }
@@ -288,11 +309,11 @@ final class ProjectWindows: NSObject {
             }
         }
         // A file window's project always has a window too.
-        for entry in entries where entry.window == nil {
-            show(entry.project.project, on: entry.project.runner, as: .window)
+        for project in projects where window(of: project) == nil {
+            show(project.project, on: project.runner, as: .window)
         }
-        for project in projects {
-            windows(of: project).forEach { $0.area.front?.focus() }
+        for workspace in workspaces {
+            windows(of: workspace).forEach { $0.area.front?.focus() }
         }
     }
 

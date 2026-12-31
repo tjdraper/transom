@@ -22,6 +22,7 @@ import (
 	"github.com/tjdraper/transom/Runner/internal/identity"
 	"github.com/tjdraper/transom/Runner/internal/lastcommit"
 	"github.com/tjdraper/transom/Runner/internal/listening"
+	"github.com/tjdraper/transom/Runner/internal/opening"
 	"github.com/tjdraper/transom/Runner/internal/pairing"
 	"github.com/tjdraper/transom/Runner/internal/projects"
 	"github.com/tjdraper/transom/Runner/internal/protocol"
@@ -57,6 +58,7 @@ type Options struct {
 	Names     *finding.Finder
 	Texts     *textsearch.Searcher
 	Questions *questions.Board
+	Opening   *opening.Desk
 
 	Watcher *watching.Watcher
 	Log     *slog.Logger

@@ -96,7 +96,7 @@ extension EditorWindowController {
         }
         file.commitComposing()
         file.isSettling = true
-        Task { [client = project.runner.client] in
+        Task { [client = workspace.runner.client] in
             defer { file.isSettling = false }
             do {
                 try await settling(client, link, conflicts)
@@ -109,7 +109,7 @@ extension EditorWindowController {
                 )
             } catch {
                 FailureAlert.show(
-                    String(localized: "The conflict couldn’t be settled"), error, on: project.runner, over: window
+                    String(localized: "The conflict couldn’t be settled"), error, on: workspace.runner, over: window
                 )
             }
         }
@@ -124,7 +124,7 @@ extension EditorWindowController {
             ? String(localized: "“\(paths[0].lastPathComponent)” wasn’t saved")
             : String(localized: "\(paths.count) files weren’t saved")
         let mostNamed = 10
-        var names = paths.prefix(mostNamed).map { $0.relative(to: project.project.path) }
+        var names = paths.prefix(mostNamed).map(workspace.shownPath(of:))
         if paths.count > mostNamed {
             names.append(String(localized: "and \(paths.count - mostNamed) more"))
         }

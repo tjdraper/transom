@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"slices"
+	"strings"
 	"syscall"
 
 	"github.com/tjdraper/transom/Runner/internal/command"
@@ -20,7 +21,16 @@ import (
 // version is set when a release is built.
 var version = "dev"
 
-const usage = `Usage: transom <command>
+const usage = `Usage: transom [--wait] <file>[:<line>[:<column>]]...
+       transom <folder>
+       transom <command>
+
+Opens files and folders in Transom. With --wait, or -w, it ends only once every file is closed, so Git can
+use it as its editor:
+
+  git config --global core.editor "transom --wait"
+
+A file with the name of a command needs its folder, as in ./status. The commands are:
 
   status                     say whether the runner is running, and how it's set up
   status <runner>            the same, for a runner this computer is paired with
@@ -48,6 +58,9 @@ const (
 		"~/.local/state/transom.\n"
 )
 
+// alone are the commands that take nothing after them.
+var alone = []string{"version", "--version", "help", "--help", "-h"}
+
 // interrupted is what a shell expects of a command that Control-C stopped.
 const interrupted = 130
 
@@ -71,17 +84,60 @@ func run(ctx context.Context, arguments []string, output, errorOutput io.Writer)
 		return status(ctx, output, errorOutput)
 	case first == "listen" || first == "pair" || first == "devices" || first == "runners" || first == "status":
 		return ask(ctx, arguments, terminal, output, errorOutput)
-	case len(rest) > 0:
+	}
+	if !slices.Contains(alone, first) {
+		return open(ctx, arguments, terminal, output, errorOutput)
+	}
+	if len(rest) > 0 {
 		return refuse(errorOutput, usage)
 	}
 	switch first {
 	case "version", "--version":
 		return write(output, fmt.Sprintf("transom %s (protocol %d)\n", version, protocol.Current.Version))
-	case "help", "--help", "-h":
-		return write(output, usage)
 	default:
-		return refuse(errorOutput, fmt.Sprintf("transom: no command named %q\n\n%s", first, usage))
+		return write(output, usage)
 	}
+}
+
+// open is for anything that isn't a command.
+func open(ctx context.Context, arguments []string, terminal command.Console, output, errorOutput io.Writer) int {
+	var opening command.Opening
+	isPath := false
+	for _, argument := range arguments {
+		switch {
+		case isPath || argument == "-" || !strings.HasPrefix(argument, "-"):
+			opening.Arguments = append(opening.Arguments, argument)
+		case argument == "--":
+			isPath = true
+		case argument == "--wait" || argument == "-w":
+			opening.UntilClosed = true
+		default:
+			return refuse(errorOutput, fmt.Sprintf("transom: no option named %q\n\n%s", argument, usage))
+		}
+	}
+	if len(opening.Arguments) == 0 {
+		return refuse(errorOutput, usage)
+	}
+	transom, err := newCommand(terminal)
+	if err != nil {
+		return report(err, "", output, errorOutput)
+	}
+	return report(howToStart(transom.Open(ctx, command.FindApp(), opening)), "", output, errorOutput)
+}
+
+func newCommand(terminal command.Console) (command.Command, error) {
+	folder, err := service.DataFolder()
+	if err != nil {
+		return command.Command{}, err //nolint:wrapcheck // It says what failed.
+	}
+	own, err := service.CommandFolder()
+	if err != nil {
+		return command.Command{}, err //nolint:wrapcheck // It says what failed.
+	}
+	return command.Command{
+		Socket: service.SocketPath(folder), Client: self(), Terminal: terminal, Name: service.ComputerName(),
+		Folder: own, Secrets: secrets.For(own),
+	}, nil
 }
 
 func runner(ctx context.Context, arguments []string, terminal command.Console, output, errorOutput io.Writer) int {
@@ -101,17 +157,9 @@ func runner(ctx context.Context, arguments []string, terminal command.Console, o
 
 // ask is for what's asked of a runner.
 func ask(ctx context.Context, arguments []string, terminal command.Console, output, errorOutput io.Writer) int {
-	folder, err := service.DataFolder()
+	transom, err := newCommand(terminal)
 	if err != nil {
 		return report(err, "", output, errorOutput)
-	}
-	own, err := service.CommandFolder()
-	if err != nil {
-		return report(err, "", output, errorOutput)
-	}
-	transom := command.Command{
-		Socket: service.SocketPath(folder), Client: self(), Terminal: terminal, Name: service.ComputerName(),
-		Folder: own, Secrets: secrets.For(own),
 	}
 	var text, named string
 	first, rest := arguments[0], arguments[1:]

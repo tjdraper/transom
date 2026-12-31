@@ -9,6 +9,8 @@ public enum RunnerEvent: Equatable, Sendable {
     case unsaved(UnsavedDocuments)
     /// A device paired in the window that this connection opened.
     case paired(PairingCompleted)
+    /// The command wants a file shown. The first app to take it does.
+    case openRequested(OpenRequested)
     /// Whether this computer's disk takes the edits the runner hasn't answered.
     case keepingEdits(Bool)
 }

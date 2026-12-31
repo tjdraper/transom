@@ -16,7 +16,7 @@ struct EditorAreaTests {
         ) { throw CancellationError() }
         let runner = Runner(id: "test", name: "Test", paired: nil, client: client)
         project = OpenProject(Project(id: "p_1", path: "/shop", name: "shop"), on: runner)
-        area = EditorArea(project: project)
+        area = EditorArea(workspace: project)
         area.view.frame = NSRect(x: 0, y: 0, width: 1200, height: 900)
     }
 

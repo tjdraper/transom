@@ -5,8 +5,8 @@ import AppKit
 final class SearchPreview: EditorPart {
     weak var panel: SearchPanel?
 
-    override init(project: OpenProject) {
-        super.init(project: project)
+    override init(workspace: Workspace) {
+        super.init(workspace: workspace)
         // It has no tabs to take one.
         unregisterDraggedTypes()
     }
@@ -29,7 +29,7 @@ final class SearchPreview: EditorPart {
             return front
         }
         let old = front
-        let new = FileTab(path, in: project)
+        let new = FileTab(path, in: workspace)
         insert(new)
         show(new)
         if let old {

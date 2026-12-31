@@ -16,7 +16,7 @@ struct IncomingFilesTests {
         let pasteboard = NSPasteboard.withUniqueName()
         defer { pasteboard.releaseGlobally() }
         let item = NSPasteboardItem()
-        var fromTree = IncomingFiles.FromTree(runnerID: runner.id, path: "/shop/notes")
+        var fromTree = IncomingFiles.FromTree(runnerID: runner.id, path: "/shop/notes", isFolder: true)
         fromTree.app = app
         item.setData(try JSONEncoder().encode(fromTree), forType: .transomTreeItem)
         item.setString(URL(filePath: "/other/notes").absoluteString, forType: .fileURL)

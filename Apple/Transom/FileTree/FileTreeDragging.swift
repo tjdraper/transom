@@ -65,10 +65,10 @@ extension FileTreePane {
         return true
     }
 
-    /// The files being dragged from the tree of `project`, without any folders among them.
-    static func files(in info: any NSDraggingInfo, from project: OpenProject) -> [String] {
+    /// The files being dragged from the tree of the project, without any folders among them.
+    static func files(in info: any NSDraggingInfo, from workspace: Workspace) -> [String] {
         guard let source = info.draggingSource as? FileTreeOutline,
-              (source.delegate as? FileTreePane)?.project === project else {
+              (source.delegate as? FileTreePane)?.project === workspace else {
             return []
         }
         return (info.draggingPasteboard.pasteboardItems ?? []).compactMap { $0.string(forType: .transomTreeFile) }

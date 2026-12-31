@@ -4,7 +4,7 @@ import AppKit
 extension EditorWindowController {
     /// The project's search, which only its own window has.
     private var projectSearch: SearchPanel? {
-        ProjectWindows.shared.window(of: project)?.searchPanel
+        ProjectWindows.shared.window(of: workspace)?.searchPanel
     }
 
     /// Whether the keyboard is anywhere in this window's search panel.
@@ -44,7 +44,7 @@ extension EditorWindowController {
     private func openSearch(replacing: Bool) {
         // From the panel's own fields, it's what's typed there that counts.
         let selected = searchPanel?.isSearching == true ? nil : (front?.finding as? EditorFinding)?.selectedText
-        ProjectWindows.shared.window(of: project)?.openSearch(replacing: replacing, lookingFor: selected)
+        ProjectWindows.shared.window(of: workspace)?.openSearch(replacing: replacing, lookingFor: selected)
     }
 
     @objc func replaceChosen(_: Any?) {
@@ -60,7 +60,7 @@ extension EditorWindowController {
     }
 
     @objc func closeSearch(_: Any?) {
-        ProjectWindows.shared.window(of: project)?.closeSearch()
+        ProjectWindows.shared.window(of: workspace)?.closeSearch()
     }
 }
 #endif

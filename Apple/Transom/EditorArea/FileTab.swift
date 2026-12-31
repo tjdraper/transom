@@ -6,7 +6,7 @@ import TransomKit
 /// One file in one part of a window. The same file can have a tab in several, which share its text and
 /// its undo, and each have their own cursors and scroll position.
 final class FileTab {
-    let project: OpenProject
+    let workspace: Workspace
     /// The part of a window it's in.
     weak var part: EditorPart?
     private(set) var file: OpenFile?
@@ -33,10 +33,10 @@ final class FileTab {
     private let isReturning: Bool
 
     init(
-        _ path: String, in project: OpenProject, at position: EditorPosition? = nil, isPinned: Bool = false,
+        _ path: String, in workspace: Workspace, at position: EditorPosition? = nil, isPinned: Bool = false,
         showing previewMode: PreviewMode = .code, isReturning: Bool = false
     ) {
-        self.project = project
+        self.workspace = workspace
         waitingPath = path
         waitingPosition = position
         self.isPinned = isPinned
@@ -53,7 +53,7 @@ final class FileTab {
     }
 
     var isUnsaved: Bool {
-        file?.isUnsaved ?? project.unsaved.contains { $0.path.utf8.elementsEqual(waitingPath.utf8) }
+        file?.isUnsaved ?? workspace.unsaved.contains { $0.path.utf8.elementsEqual(waitingPath.utf8) }
     }
 
     /// What it shows, once there's something to.
@@ -102,8 +102,8 @@ final class FileTab {
         guard file == nil else {
             return
         }
-        let file = project.runner.files.open(
-            waitingPath, for: self, on: project.runner, isAsked: isReturning
+        let file = workspace.runner.files.open(
+            waitingPath, for: self, on: workspace.runner, isAsked: isReturning
         )
         self.file = file
         if file.hasText {

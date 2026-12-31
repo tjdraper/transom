@@ -512,13 +512,20 @@ Version 1 has no kinds of its own. D1 adds the first two.
 
 ## 15. Opening from the command line
 
-`transom path/to/file.php:42` sends **`open/request`** over the Unix socket, with a `path`, and a `line` and `column` if given, both from 1, as people write them.
+`transom path/to/file.php:42` sends **`open/request`** over the Unix socket, with a whole `path`, and a `line` and `column` if given, both from 1, as people write them.
 
-1. The runner sends **`open/requested`,** with a `requestId` and the same details, to each app connected over the Unix socket.
+1. The runner sends **`open/requested`,** with a `requestId` and the same details, to each interactive app connected over the Unix socket.
 2. An app takes it with **`open/take`,** with `requestId`, and shows the file. The first one gets it, and the others get `alreadyAnswered`.
 3. The command gets its answer, `{}`.
 
-**With no app connected,** the command gets `noApp`. It then starts the app and asks again with `"waitForApp": true`, and the runner holds the request for up to 30 seconds, until an app connects. A folder opens as a project.
+**Waiting until it's closed,** as `transom --wait` does, for a program that goes on with the file afterward, such as Git:
+
+- **`"untilClosed": true`** in `open/request` asks for that, and `open/requested` passes it on. The command's answer then has the `requestId`.
+- **The app sends `open/close`,** with `requestId`, once nothing in it shows the file any more. When the file has unsaved edits, the app asks the person first whether to save them.
+- **The command hears `open/closed`,** with `requestId`. It also has `"lost": true` when the app's connection ended first, and then nobody has said that they're done with the file.
+- **A request the command no longer waits for,** or that another app took, gets `notFound` from `open/close`.
+
+**With no app connected,** the command gets `noApp`. It then starts the app and asks again with `"waitForApp": true`, and the runner holds the request until an app connects. Either way, it gets `noApp` when no app has taken it in 30 seconds. A folder opens as a project.
 
 ## 16. Errors
 
@@ -622,7 +629,7 @@ Names, keys, and paths in fixtures are made up.
 | `git/committed` | |
 | `editorConfig/read` | |
 | `question/answer` | P |
-| `open/request`, `open/take` | L |
+| `open/request`, `open/take`, `open/close` | L |
 
 | Notifications | From |
 | --- | --- |
@@ -637,7 +644,7 @@ Names, keys, and paths in fixtures are made up.
 | `git/changed` | Runner |
 | `editorConfig/changed` | Runner |
 | `question/asked`, `question/closed` | Runner |
-| `open/requested` | Runner |
+| `open/requested`, `open/closed` | Runner |
 
 ## 19. Named, and not written yet
 

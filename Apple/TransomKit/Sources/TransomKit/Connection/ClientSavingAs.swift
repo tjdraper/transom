@@ -7,7 +7,7 @@ extension RunnerClient {
     }
 
     // The first try, and again three times after it had changed, as for a save (§10 of the spec).
-    private static let triesAtMost = 1 + 3
+    static let triesAtMost = 1 + 3
 
     /// Writes an open document to another path, once what's typed in it has been answered. The document is
     /// that file's from then on, which its link hears of. `replacing` is the revision of the file there, when
@@ -15,14 +15,7 @@ extension RunnerClient {
     public func save(_ save: DocumentToSave, as path: String, replacing revision: String? = nil) async throws {
         var tries = 0
         while true {
-            let document = try await settled(save.link)
-            if let encoding = save.encoding, encoding != document.state.encoding {
-                try document.setEncoding(encoding, reread: false)
-                continue
-            }
-            guard document.state.conflicts.isEmpty else {
-                throw RunnerError(code: .hasConflicts, message: "A conflict has to be settled first.")
-            }
+            let document = try await readyToSave(save)
             let request = DocumentSaveAs(
                 documentID: document.current.documentID, version: document.current.version, path: path,
                 replace: revision
@@ -38,6 +31,21 @@ extension RunnerClient {
                     throw error
                 }
             }
+        }
+    }
+
+    /// The document, once everything typed in it has been answered, and it's in the encoding to save it in.
+    func readyToSave(_ save: DocumentToSave) async throws -> OpenDocument {
+        while true {
+            let document = try await settled(save.link)
+            if let encoding = save.encoding, encoding != document.state.encoding {
+                try document.setEncoding(encoding, reread: false)
+                continue
+            }
+            guard document.state.conflicts.isEmpty else {
+                throw RunnerError(code: .hasConflicts, message: "A conflict has to be settled first.")
+            }
+            return document
         }
     }
 

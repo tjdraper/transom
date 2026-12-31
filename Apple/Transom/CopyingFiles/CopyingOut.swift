@@ -99,7 +99,8 @@ extension TreeItem {
 
     func pasteboardData(on runner: Runner) -> Data {
         // Two strings always encode.
-        (try? JSONEncoder().encode(IncomingFiles.FromTree(runnerID: runner.id, path: path))) ?? Data()
+        let fromTree = IncomingFiles.FromTree(runnerID: runner.id, path: path, isFolder: isFolder)
+        return (try? JSONEncoder().encode(fromTree)) ?? Data()
     }
 
     /// The file itself, for a project on this Mac, or only what Transom reads.

@@ -50,7 +50,7 @@ final class EditorNotice: NSView {
         case .loading, .shown, .pdf:
             show("", canTryAgain: false)
         case .notShowable:
-            let elsewhere = OpeningElsewhere(of: tab.path, in: tab.project)
+            let elsewhere = OpeningElsewhere(of: tab.path, in: tab.workspace)
             show(elsewhere.explanation, canTryAgain: false, opening: elsewhere.title)
         case let .failed(text):
             show(text, canTryAgain: true)

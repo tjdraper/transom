@@ -13,6 +13,7 @@ struct IncomingFiles {
         var app = thisApp
         let runnerID: String
         let path: String
+        let isFolder: Bool
     }
 
     static let types: [NSPasteboard.PasteboardType] = [.fileURL, .transomTreeItem]
@@ -20,6 +21,8 @@ struct IncomingFiles {
 
     let place: CopyPlace
     let paths: [String]
+    /// Those of a tree's that are folders. Nobody has looked yet at what came from anywhere else.
+    var folders: Set<String> = []
     var promises: [NSFilePromiseReceiver] = []
 
     static func areOn(_ pasteboard: NSPasteboard) -> Bool {
@@ -36,6 +39,7 @@ struct IncomingFiles {
             // One inside another comes with it.
             let all = fromTree.map(\.path)
             paths = all.filter { path in !all.contains { path.isInside($0) } }
+            folders = Set(fromTree.filter(\.isFolder).map(\.path))
             return
         }
         place = .thisMac

@@ -7,6 +7,7 @@ References like §3 point to [00-Info.md](00-Info.md).
 - **C1, C2, and C4 to C9 on Linux:** the tree, file tabs, split editors, file windows, status bar, editing, very large files, dragging files in and out, find, folding, display, the breadcrumbs' path, the settings file, Git marks in the gutter and the tree, the border of a file that's new to Git, images, PDFs, and previews of SVGs. C3's languages come with the core.
 - **File tabs** have the thin lines between them and their shortcuts, as in C2. The setting to turn the shortcuts off comes with G3's.
 - **Files changed by other programs and devices,** as in C11: the bar over the editor, Compare, and the marks on tabs. The core's `ConflictComparison` does the comparing.
+- **Opening files from outside,** as in C15: the `transom` command, with `--wait` for Git, starting the app when it isn't open and bringing it forward, which Wayland allows only with a token from whoever asks. Also files and folders from a file manager, dropped on an editor or its tabs, and with Ctrl+O, and windows for files in no project.
 - **The text view** from A2, over the same core, so editing behaves the same as on the Mac.
 - **PDFs** need Qt's PDF view looked at first: whether it selects and searches text, asks before following a link, and is packaged for Omarchy, and what else there is if not.
 - **Previews of SVGs** are drawn by Qt, on a thread of their own, with a limit on the time. Check that nothing in one runs or is loaded, as C8's tests do.

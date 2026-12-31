@@ -23,7 +23,10 @@ final class FilePalette {
             self?.close()
             controller?.area.open(path, goingTo: place)
         }
-        let finder = FileFinder(kind, in: controller.project, over: controller.area.front?.path, open: open)
+        guard let project = controller.workspace.openProject else {
+            return
+        }
+        let finder = FileFinder(kind, in: project, over: controller.area.front?.path, open: open)
         self.finder = finder
         let view = FilePaletteView(finder: finder) { [weak self] in
             self?.close()

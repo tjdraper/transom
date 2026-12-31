@@ -30,6 +30,11 @@ final class OpenFile {
     /// What it is instead, when it isn't text.
     var picture: Picture?
 
+    /// The requests of commands that go on once it's closed, such as Git's for a commit's message.
+    var commands: [String] = []
+    /// Whether someone has said what to do with its unsaved edits, for those commands, since it was last typed in.
+    var isDecided = false
+
     /// Whether a choice about its conflicts is on its way to the runner.
     var isSettling = false
 
@@ -245,6 +250,7 @@ final class OpenFile {
     private func close() {
         runner.files.closed(self)
         picture?.stop()
+        tellCommands()
         following?.cancel()
         if let link {
             Task { [client = runner.client] in await client.close(link) }
@@ -268,6 +274,7 @@ final class OpenFile {
         document.clearPendingChanges()
         if !changes.isEmpty {
             hasTyped = true
+            isDecided = false
             lastReplacement = nil
             ProjectWindows.shared.changed(self, changes)
         }

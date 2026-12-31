@@ -44,11 +44,13 @@ extension FileTab {
 
 extension EditorArea {
     /// Shows a file, at a place in it when there's one.
-    func open(_ path: String, goingTo place: EditorPosition.Place?) {
+    @discardableResult
+    func open(_ path: String, goingTo place: EditorPosition.Place?) -> FileTab {
         let tab = open(path)
         if let place {
             tab.go(toStartOf: place)
         }
+        return tab
     }
 }
 #endif

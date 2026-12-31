@@ -5,6 +5,7 @@ import TransomKit
 /// A project's one window: its tree, its editors, and the status bar. macOS shows it as a tab beside
 /// other projects' when they're together, and handles that bar, reordering, and dragging out.
 final class ProjectWindowController: EditorWindowController {
+    let project: OpenProject
     let split: ProjectSplitViewController
     /// Whether this was its window's front tab before a relaunch, until it is again.
     var wasInFront = false
@@ -16,6 +17,7 @@ final class ProjectWindowController: EditorWindowController {
     private var searchShare: CGFloat = 0.45
 
     init(project: OpenProject, tree: TreeState = TreeState()) {
+        self.project = project
         split = ProjectSplitViewController(tree: FileTreePane(project: project, state: tree))
         let window = ProjectWindow(contentViewController: split)
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
@@ -25,7 +27,7 @@ final class ProjectWindowController: EditorWindowController {
         window.tabbingIdentifier = "project"
         window.contentMinSize = NSSize(width: 480, height: 240)
         window.identifier = WindowRestoration.project
-        super.init(project: project, window: window)
+        super.init(workspace: project, window: window)
         editorsAndSearch.setViews([area.view], shares: [1])
         split.add(makeContent())
         split.pane.window = self
@@ -117,10 +119,14 @@ final class ProjectWindowController: EditorWindowController {
         }
     }
 
+    private var title: String {
+        project.title ?? ""
+    }
+
     override func showTitle() {
-        window?.title = projectTitle
+        window?.title = title
         window?.tab.toolTip = project.project.path
-        projectItem?.title = projectTitle
+        projectItem?.title = title
     }
 
     override func showUnsaved() {
@@ -162,7 +168,15 @@ final class ProjectWindowController: EditorWindowController {
         }
     }
 
-    func windowShouldClose(_ window: NSWindow) -> Bool {
+    /// Those in its file windows too, which go with it.
+    override var closingTabs: [FileTab] {
+        ProjectWindows.shared.windows(of: project).flatMap(\.area.tabs)
+    }
+
+    override func windowShouldClose(_ window: NSWindow) -> Bool {
+        guard super.windowShouldClose(window) else {
+            return false
+        }
         guard project.copies.isCopying else {
             return true
         }
@@ -215,7 +229,7 @@ extension ProjectWindowController: NSToolbarDelegate {
             return nil
         }
         let item = NSMenuToolbarItem(itemIdentifier: identifier)
-        item.title = projectTitle
+        item.title = title
         item.label = String(localized: "Project")
         item.toolTip = String(localized: "Show another project")
         item.menu = projectMenu.menu

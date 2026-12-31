@@ -6,7 +6,8 @@
       ],
       [
         {"id": "showSettings", "title": "Settings…", "apple": ["cmd+,"]},
-        {"id": "showSettingsFolder", "title": "Show Settings Folder in Finder"}
+        {"id": "showSettingsFolder", "title": "Show Settings Folder in Finder"},
+        {"id": "installCommandLineTool", "title": "Install the transom Command…"}
       ],
       [
         {"submenu": "services", "title": "Services"}
@@ -31,6 +32,7 @@
         {"id": "showProjects", "title": "Recent Projects", "apple": ["alt+shift+cmd+o"]},
         {"id": "openProjectInTab", "title": "Open Project in New Tab…"},
         {"id": "openProjectInWindow", "title": "Open Project in New Window…"},
+        {"id": "openProjectOfFile", "title": "Open This File’s Project", "in": ["fileTab"]},
         {"id": "openChosen", "title": "Open Selected Files", "where": "tree", "apple": ["cmd+down"], "in": ["fileTree"]}
       ],
       [

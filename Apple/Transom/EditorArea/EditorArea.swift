@@ -20,15 +20,15 @@ protocol EditorAreaOwner: AnyObject {
 /// A window's editors, split into as many parts as there's room for. There's always at least one part,
 /// and one of them is the one being used.
 final class EditorArea: NSViewController {
-    let project: OpenProject
+    let workspace: Workspace
     weak var owner: (any EditorAreaOwner)?
     private(set) var active: EditorPart
     private var root: NSView
     private var isRestoring = false
 
-    init(project: OpenProject) {
-        self.project = project
-        let part = EditorPart(project: project)
+    init(workspace: Workspace) {
+        self.workspace = workspace
+        let part = EditorPart(workspace: workspace)
         active = part
         root = part
         super.init(nibName: nil, bundle: nil)
@@ -84,7 +84,7 @@ final class EditorArea: NSViewController {
     @discardableResult
     func open(_ path: String, at position: EditorPosition? = nil, isPinned: Bool = false) -> FileTab {
         let tab = active.tab(showing: path) ?? {
-            let tab = FileTab(path, in: project, at: position, isPinned: isPinned)
+            let tab = FileTab(path, in: workspace, at: position, isPinned: isPinned)
             active.insert(tab)
             return tab
         }()
@@ -94,7 +94,7 @@ final class EditorArea: NSViewController {
     }
 
     func close(_ tab: FileTab) {
-        guard let part = tab.part else {
+        guard let part = tab.part, !asksAboutUnsaved(in: tab) else {
             return
         }
         ProjectWindows.shared.remember(tab)
@@ -191,11 +191,11 @@ final class EditorArea: NSViewController {
     }
 
     private func copy(of tab: FileTab) -> FileTab {
-        FileTab(tab.path, in: project, at: tab.position, showing: tab.previewMode)
+        FileTab(tab.path, in: workspace, at: tab.position, showing: tab.previewMode)
     }
 
     private func makePart() -> EditorPart {
-        let part = EditorPart(project: project)
+        let part = EditorPart(workspace: workspace)
         part.area = self
         return part
     }
@@ -235,11 +235,11 @@ extension EditorArea {
         var part = part
         var files = files[...]
         if let edge, let first = files.popFirst() {
-            part = split(part, to: edge, showing: FileTab(first, in: project))
+            part = split(part, to: edge, showing: FileTab(first, in: workspace))
         }
         for (offset, path) in files.enumerated() {
             let tab = part.tab(showing: path) ?? {
-                let tab = FileTab(path, in: project)
+                let tab = FileTab(path, in: workspace)
                 part.insert(tab, at: index.map { $0 + offset })
                 return tab
             }()
@@ -379,7 +379,7 @@ extension EditorArea {
             for tab in record.tabs {
                 part.insert(
                     FileTab(
-                        tab.path, in: project, at: tab.position, isPinned: tab.isPinned,
+                        tab.path, in: workspace, at: tab.position, isPinned: tab.isPinned,
                         showing: tab.preview ?? .code, isReturning: true
                     ), at: part.tabs.count
                 )

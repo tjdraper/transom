@@ -13,14 +13,14 @@ final class BreadcrumbMenu: NSObject {
     private var menus: [ObjectIdentifier: NSMenu] = [:]
     private var opened: [ObjectIdentifier: TreeItem] = [:]
 
-    init(of folder: String, in project: OpenProject, onPath path: Set<String>, choose: @escaping (String) -> Void) {
-        if let known = project.folders.known(at: folder) {
+    init(of folder: String, in workspace: Workspace, onPath path: Set<String>, choose: @escaping (String) -> Void) {
+        if let project = workspace.openProject, let known = project.folders.known(at: folder) {
             folders = project.folders
             root = known
         } else {
             // Not listed yet, or outside the project.
             root = TreeItem(rootPath: folder, name: folder.lastPathComponent)
-            folders = ProjectFolders(root: root, runner: project.runner)
+            folders = ProjectFolders(root: root, runner: workspace.runner)
         }
         self.path = path
         self.choose = choose

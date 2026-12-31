@@ -25,6 +25,7 @@ import (
 	"github.com/tjdraper/transom/Runner/internal/ignoring"
 	"github.com/tjdraper/transom/Runner/internal/lastcommit"
 	"github.com/tjdraper/transom/Runner/internal/listening"
+	"github.com/tjdraper/transom/Runner/internal/opening"
 	"github.com/tjdraper/transom/Runner/internal/projects"
 	"github.com/tjdraper/transom/Runner/internal/protocol"
 	"github.com/tjdraper/transom/Runner/internal/questions"
@@ -121,6 +122,7 @@ func startKeeping(t *testing.T, folder string, small int64, change func(*Server)
 		Names: finding.New(reached, rules, log), Texts: &textsearch.Searcher{Access: reached, Rules: rules, Documents: open},
 		EditorConfig: &editorconfig.Reader{Access: reached},
 		Questions:    questions.NewBoard(log),
+		Opening:      opening.NewDesk(log, opening.TakenWithin),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -300,14 +302,14 @@ func TestWhatIsNotAProperRequestIsRefused(t *testing.T) {
 		message string
 		code    protocol.Code
 	}{
-		"an unknown method":      {`{"jsonrpc":"2.0","id":2,"method":"made/up","params":{}}`, protocol.CodeMethodNotFound},
-		"one not built yet":      {`{"jsonrpc":"2.0","id":2,"method":"open/request","params":{}}`, protocol.CodeMethodNotFound},
-		"a second hello":         {strings.Replace(hello, `"id":1`, `"id":2`, 1), protocol.CodeMethodNotFound},
-		"no method":              {`{"jsonrpc":"2.0","id":2}`, protocol.CodeInvalidRequest},
-		"another kind of RPC":    {`{"jsonrpc":"1.0","id":2,"method":"ping"}`, protocol.CodeInvalidRequest},
-		"an ID below zero":       {`{"jsonrpc":"2.0","id":-2,"method":"ping"}`, protocol.CodeInvalidRequest},
-		"parameters in a list":   {`{"jsonrpc":"2.0","id":2,"method":"ping","params":[]}`, protocol.CodeInvalidRequest},
-		"parameters of any kind": {`{"jsonrpc":"2.0","id":2,"method":"folders/list","params":{"folders":7}}`, protocol.CodeInvalidParams},
+		"an unknown method":       {`{"jsonrpc":"2.0","id":2,"method":"made/up","params":{}}`, protocol.CodeMethodNotFound},
+		"one only a runner sends": {`{"jsonrpc":"2.0","id":2,"method":"open/requested","params":{}}`, protocol.CodeMethodNotFound},
+		"a second hello":          {strings.Replace(hello, `"id":1`, `"id":2`, 1), protocol.CodeMethodNotFound},
+		"no method":               {`{"jsonrpc":"2.0","id":2}`, protocol.CodeInvalidRequest},
+		"another kind of RPC":     {`{"jsonrpc":"1.0","id":2,"method":"ping"}`, protocol.CodeInvalidRequest},
+		"an ID below zero":        {`{"jsonrpc":"2.0","id":-2,"method":"ping"}`, protocol.CodeInvalidRequest},
+		"parameters in a list":    {`{"jsonrpc":"2.0","id":2,"method":"ping","params":[]}`, protocol.CodeInvalidRequest},
+		"parameters of any kind":  {`{"jsonrpc":"2.0","id":2,"method":"folders/list","params":{"folders":7}}`, protocol.CodeInvalidParams},
 		"a relative path": {
 			`{"jsonrpc":"2.0","id":2,"method":"folders/list","params":{"folders":[{"path":"shop"}]}}`, protocol.CodeInvalidParams,
 		},

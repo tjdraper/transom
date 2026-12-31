@@ -9,14 +9,14 @@ extension EditorWindowController {
         guard let file = tab(for: sender)?.file, file.isReady, let window, canSave() else {
             return
         }
-        guard project.runner.isThisMac else {
+        guard workspace.runner.isThisMac else {
             let purpose = RemoteFolderPicker.Purpose.saving(
                 name: file.path.lastPathComponent, folder: file.path.parentPath
             )
-            let picker = RemoteFolderPicker(runner: project.runner, purpose: purpose) { [weak self] path in
+            let picker = RemoteFolderPicker(runner: workspace.runner, purpose: purpose) { [weak self] chosen in
                 window.attachedSheet.map(window.endSheet)
-                if let path {
-                    self?.save(file, as: path, mayReplace: false)
+                if let chosen {
+                    self?.save(file, as: chosen.path, mayReplace: false)
                 }
             }
             window.beginSheet(NSWindow(contentViewController: NSHostingController(rootView: picker)))
@@ -38,7 +38,7 @@ extension EditorWindowController {
 
     private func save(_ file: OpenFile, as path: String, mayReplace: Bool) {
         guard path != file.path else {
-            Task { [client = project.runner.client] in
+            Task { [client = workspace.runner.client] in
                 await client.save([file.prepareToSave()].compactMap(\.self))
             }
             return
@@ -52,7 +52,7 @@ extension EditorWindowController {
             } catch {
                 FailureAlert.show(
                     String(localized: "“\(path.lastPathComponent)” couldn’t be saved"), error,
-                    on: project.runner, over: window
+                    on: workspace.runner, over: window
                 )
             }
         }
@@ -60,7 +60,7 @@ extension EditorWindowController {
 
     /// Replaces only what was there when a person said to.
     private func save(_ save: DocumentToSave, as path: String, mayReplace: Bool) async throws {
-        let client = project.runner.client
+        let client = workspace.runner.client
         do {
             try await client.save(save, as: path)
         } catch let error as RunnerError where error.code == .alreadyExists {

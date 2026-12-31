@@ -7,12 +7,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var projects = ProjectsWindow(runners: runners)
     private lazy var runnersWindow = RunnersWindow(runners: runners)
     private lazy var recentProjects = RecentProjectsMenu(runners: runners)
+    private(set) lazy var outside = OutsideOpening(runners: runners)
     private lazy var palette = CommandPalette()
     private lazy var settingsWindow = SettingsWindow(runners: runners)
     private var fontWatching: Task<Void, Never>?
 
     func applicationWillFinishLaunching(_: Notification) {
         MainMenu.install(recentProjects: recentProjects)
+        outside.listen()
         Settings.shared.onDisplayChange = {
             ProjectWindows.shared.displayChanged()
         }
@@ -35,10 +37,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_: Notification) {
         // Restored windows are here by now.
-        if ProjectWindows.shared.isEmpty {
+        if ProjectWindows.shared.isEmpty, !outside.isExpected {
             projects.show()
         }
-        Task { ProjectWindows.shared.finishRestoring() }
+        Task {
+            ProjectWindows.shared.finishRestoring()
+            outside.start()
+        }
     }
 
     func applicationDidBecomeActive(_: Notification) {
@@ -48,10 +53,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        if !hasVisibleWindows {
+        if !hasVisibleWindows, !outside.isOpening {
             projects.show()
         }
         return true
+    }
+
+    /// What's opened in Finder, or dropped on the icon in the Dock.
+    func application(_: NSApplication, open urls: [URL]) {
+        outside.open(urls)
     }
 
     func applicationSupportsSecureRestorableState(_: NSApplication) -> Bool {
@@ -66,10 +76,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 return .terminateCancel
             }
         }
-        for file in runners.all.flatMap(\.files.all) {
+        let files = runners.all.flatMap(\.files.all)
+        for file in files {
             file.commitComposing()
         }
         Task {
+            // A command that waits for one goes on with it as it's saved.
+            for file in files where file.needsDecision(closing: file.tabs) {
+                guard await file.decideUnsaved(over: file.tabs.first?.window) else {
+                    application.reply(toApplicationShouldTerminate: false)
+                    return
+                }
+            }
+            for file in files {
+                await file.tellCommandsBeforeQuitting()
+            }
             for copying in copies {
                 await copying.stopped()
             }
@@ -85,7 +106,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc func openFolder(_: Any?) {
         let window = NSApp.mainWindow?.windowController as? EditorWindowController
-        projects.chooseFolder(on: window?.project.runner ?? runners.thisMac)
+        outside.choose(on: window?.workspace.runner ?? runners.thisMac, over: window?.window)
     }
 
     @objc func openProjectInTab(_: Any?) {
@@ -107,6 +128,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func showSettings(at pane: SettingsWindow.Pane) {
         settingsWindow.show(pane)
+    }
+
+    @objc func installCommandLineTool(_: Any?) {
+        CommandLineTool.shared.install()
     }
 
     @objc func showRunners(_: Any?) {
@@ -146,6 +171,8 @@ extension AppDelegate: NSMenuItemValidation {
         case #selector(makeTextLarger(_:)), #selector(makeTextSmaller(_:)), #selector(addLineSpacing(_:)),
              #selector(removeLineSpacing(_:)), #selector(toggleLigatures(_:)):
             return validateFontCommand(item)
+        case #selector(installCommandLineTool(_:)):
+            return !CommandLineTool.shared.isInstalled
         case #selector(closeWindow(_:)):
             return NSApp.keyWindow != nil
         case #selector(closeTab(_:)):

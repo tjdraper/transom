@@ -89,6 +89,11 @@ func AlreadyAnswered() *Error {
 	return &Error{Code: CodeAlreadyAnswered, Message: "Another device answered first."}
 }
 
+// NoApp is for a file that no app has said it will show.
+func NoApp() *Error {
+	return &Error{Code: CodeNoApp, Message: "No app is connected."}
+}
+
 // Unreadable is for a file or a folder that can't be used, for a reason the spec lists.
 func Unreadable(reason, message string) *Error {
 	return withData(CodeUnreadable, message, map[string]string{"reason": reason})

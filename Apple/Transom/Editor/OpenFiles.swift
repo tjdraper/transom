@@ -34,6 +34,8 @@ final class OpenFiles {
         guard let other = all.first(where: { $0.link === link && $0 !== file }) else {
             return
         }
+        other.commands += file.commands
+        file.commands = []
         for tab in file.tabs {
             tab.move(to: other)
         }

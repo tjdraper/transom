@@ -6,7 +6,7 @@ import TransomKit
 class EditorPart: NSView {
     private static let smallestSize = NSSize(width: 160, height: 110)
 
-    let project: OpenProject
+    let workspace: Workspace
     weak var area: EditorArea?
     private(set) var tabs: [FileTab] = []
     private(set) var front: FileTab?
@@ -16,8 +16,8 @@ class EditorPart: NSView {
     private let notice = EditorNotice()
     private let dropMark = EditorDropMark()
 
-    init(project: OpenProject) {
-        self.project = project
+    init(workspace: Workspace) {
+        self.workspace = workspace
         super.init(frame: .zero)
         tabBar.part = self
         breadcrumbs.part = self
@@ -26,7 +26,7 @@ class EditorPart: NSView {
         addSubview(changeBar)
         addSubview(breadcrumbs)
         addSubview(tabBar)
-        registerForDraggedTypes([.transomFileTab, .transomTreeFile])
+        registerForDraggedTypes([.transomFileTab, .transomTreeFile, .transomTreeItem, .fileURL])
         notice.onTryAgain = { [weak self] in
             self?.front?.file?.tryAgain()
         }
@@ -260,7 +260,7 @@ class EditorPart: NSView {
 
 }
 
-// MARK: - Dropping a tab, or files from the tree
+// MARK: - Dropping a tab, or files from the tree or elsewhere
 
 extension EditorPart {
     override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
@@ -268,11 +268,16 @@ extension EditorPart {
     }
 
     override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
-        if !FileTreePane.files(in: sender, from: project).isEmpty {
+        if !FileTreePane.files(in: sender, from: workspace).isEmpty {
             showDropMark(edge(at: convert(sender.draggingLocation, from: nil)), isShown: true)
             return .generic
         }
-        guard let tab = FileTabDrag.tab(from: sender), tab.project === project else {
+        if let outside = OutsideDrop(sender, on: workspace) {
+            let edge = outside.belongsHere ? edge(at: convert(sender.draggingLocation, from: nil)) : nil
+            showDropMark(edge, isShown: true)
+            return outside.operation
+        }
+        guard let tab = FileTabDrag.tab(from: sender), tab.workspace === workspace else {
             return []
         }
         let edge = edge(at: convert(sender.draggingLocation, from: nil))
@@ -292,12 +297,16 @@ extension EditorPart {
 
     override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
         showDropMark(nil, isShown: false)
-        let files = FileTreePane.files(in: sender, from: project)
+        let files = FileTreePane.files(in: sender, from: workspace)
         if !files.isEmpty {
             area?.drop(files, on: self, at: edge(at: convert(sender.draggingLocation, from: nil)))
             return true
         }
-        guard let tab = FileTabDrag.tab(from: sender), tab.project === project, let area else {
+        if let outside = OutsideDrop(sender, on: workspace) {
+            outside.open(in: self, at: edge(at: convert(sender.draggingLocation, from: nil)))
+            return true
+        }
+        guard let tab = FileTabDrag.tab(from: sender), tab.workspace === workspace, let area else {
             return false
         }
         let edge = edge(at: convert(sender.draggingLocation, from: nil))

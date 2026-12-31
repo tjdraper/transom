@@ -29,17 +29,27 @@ final class WindowRestoration: NSObject, NSWindowRestoration {
     }
 
     private static func restoreFileWindow(from state: NSCoder) -> NSWindow? {
-        guard let record = FileWindowRecord(from: state), let project = restoredProject(record.project) else {
+        guard let record = FileWindowRecord(from: state), let workspace = restoredWorkspace(of: record) else {
             return nil
         }
-        let controller = ProjectWindows.shared.addFileWindow(to: project)
+        let controller = ProjectWindows.shared.addFileWindow(to: workspace)
         controller.area.restore(record.area)
         return controller.window
     }
 
+    private static func restoredWorkspace(of record: FileWindowRecord) -> Workspace? {
+        if let project = record.project {
+            return restoredProject(project)
+        }
+        return record.runnerID.flatMap(runner(withID:)).map(ProjectWindows.shared.looseFiles(on:))
+    }
+
+    private static func runner(withID id: String) -> Runner? {
+        (NSApp.delegate as? AppDelegate)?.runners.runner(withID: id)
+    }
+
     private static func restoredProject(_ record: ProjectRecord) -> OpenProject? {
-        guard let delegate = NSApp.delegate as? AppDelegate,
-              let runner = delegate.runners.runner(withID: record.runnerID) else {
+        guard let runner = runner(withID: record.runnerID) else {
             return nil
         }
         let project = ProjectWindows.shared.openProject(
@@ -100,7 +110,9 @@ struct ProjectWindowRecord: WindowRecord, Equatable {
 struct FileWindowRecord: WindowRecord, Equatable {
     static let key = "TransomFileWindow"
 
-    var project: ProjectRecord
+    /// Nil for files in no project.
+    var project: ProjectRecord?
+    var runnerID: String?
     var area: EditorAreaRecord
 }
 #endif

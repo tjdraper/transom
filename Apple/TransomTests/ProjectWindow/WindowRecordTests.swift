@@ -53,6 +53,19 @@ struct WindowRecordTests {
         #expect(FileWindowRecord(from: unarchiver) == record)
     }
 
+    @Test func aWindowOfFilesInNoProjectComesBackToo() throws {
+        // Arrange
+        let record = FileWindowRecord(project: nil, runnerID: "this-mac", area: Self.area)
+        let archiver = NSKeyedArchiver(requiringSecureCoding: true)
+
+        // Act
+        record.encode(into: archiver)
+        let unarchiver = try NSKeyedUnarchiver(forReadingFrom: archiver.encodedData)
+
+        // Assert
+        #expect(FileWindowRecord(from: unarchiver) == record)
+    }
+
     @Test func damagedStateIsRefused() throws {
         let archiver = NSKeyedArchiver(requiringSecureCoding: true)
         archiver.encode(Data("{".utf8) as NSData, forKey: ProjectWindowRecord.key)

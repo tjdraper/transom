@@ -39,6 +39,9 @@ var handlers = map[string]handler{
 	"search/files":        handled(searchFiles),
 	"search/text":         handled(searchText),
 	"question/answer":     handled(answerQuestion),
+	"open/request":        handled(requestOpening),
+	"open/take":           handled(takeOpening),
+	"open/close":          handled(closeOpening),
 }
 
 // handled gives a request's handler its own type of parameters, which protocol.Messages decides.

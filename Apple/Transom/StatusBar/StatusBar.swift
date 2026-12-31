@@ -27,14 +27,14 @@ final class StatusBar: NSView {
         tab?.file
     }
 
-    private let project: OpenProject
+    private let workspace: Workspace
     private var buttons: [Item: StatusBarButton] = [:]
     private let loading = LoadingProgress()
     private let copying = CopyingProgress()
     private var isUpdateDue = false
 
-    init(project: OpenProject) {
-        self.project = project
+    init(workspace: Workspace) {
+        self.workspace = workspace
         super.init(frame: .zero)
         var left: [NSView] = []
         var right: [NSView] = []
@@ -52,8 +52,8 @@ final class StatusBar: NSView {
         loading.onStop = { [weak self] in
             self?.file?.stopOpening()
         }
-        copying.onStop = { [project] in
-            project.copies.stop()
+        copying.onStop = { [workspace] in
+            workspace.copies.stop()
         }
         left += [loading, copying]
         let stack = NSStackView()
@@ -112,7 +112,7 @@ final class StatusBar: NSView {
     // MARK: What each item says
 
     private func showProject() {
-        let runner = project.runner
+        let runner = workspace.runner
         let connection: String? = switch runner.state {
         case .connected: nil
         case .connecting: String(localized: "Connecting to \(runner.name)…")
@@ -123,13 +123,13 @@ final class StatusBar: NSView {
         set(.connection, connection, symbol: "bolt.horizontal.circle")
         set(.runner, runner.isThisMac ? nil : runner.name, symbol: "desktopcomputer")
 
-        copying.show(project.copies.progress)
+        copying.show(workspace.copies.progress)
         let count = unsaved.count
         set(.unsaved, count == 0 ? nil : String(localized: "\(count) unsaved"), symbol: StatusBarButton.unsavedSymbol)
     }
 
     private var unsaved: [String] {
-        project.unsavedPaths.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        workspace.unsavedPaths.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }
 
     private func showFile() {
@@ -177,7 +177,7 @@ final class StatusBar: NSView {
     }
 
     private var trouble: String? {
-        if !project.runner.isKeepingEdits {
+        if !workspace.runner.isKeepingEdits {
             return String(localized: "Some edits can’t be kept on this Mac")
         }
         guard let file else {
@@ -228,9 +228,9 @@ final class StatusBar: NSView {
 
     private func unsavedMenu() -> NSMenu {
         let menu = NSMenu()
-        let conflicted = Set(project.conflictedPaths)
+        let conflicted = Set(workspace.conflictedPaths)
         for path in unsaved {
-            let title = path.relative(to: project.project.path)
+            let title = workspace.shownPath(of: path)
             let item = NSMenuItem(title: title, action: #selector(openUnsaved(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = path

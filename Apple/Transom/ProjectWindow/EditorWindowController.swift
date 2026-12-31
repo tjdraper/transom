@@ -2,16 +2,16 @@
 import AppKit
 import TransomKit
 
-/// A window with a project's files in it: the project's own, or one a tab was moved out to.
+/// A window with files in it: a project's own, or one without a tree.
 class EditorWindowController: NSWindowController, EditorAreaOwner, NSWindowDelegate {
-    let project: OpenProject
+    let workspace: Workspace
     let area: EditorArea
     let statusBar: StatusBar
 
-    init(project: OpenProject, window: NSWindow) {
-        self.project = project
-        area = EditorArea(project: project)
-        statusBar = StatusBar(project: project)
+    init(workspace: Workspace, window: NSWindow) {
+        self.workspace = workspace
+        area = EditorArea(workspace: workspace)
+        statusBar = StatusBar(workspace: workspace)
         super.init(window: window)
         window.isReleasedWhenClosed = false
         window.isRestorable = true
@@ -68,12 +68,6 @@ class EditorWindowController: NSWindowController, EditorAreaOwner, NSWindowDeleg
         return content
     }
 
-    /// The project's name, with its runner's when that isn't this Mac.
-    var projectTitle: String {
-        let name = project.project.name
-        return project.runner.isThisMac ? name : "\(name) — \(project.runner.name)"
-    }
-
     func showTitle() {
         // Each kind of window has its own.
     }
@@ -108,7 +102,7 @@ class EditorWindowController: NSWindowController, EditorAreaOwner, NSWindowDeleg
     func frontChanged() {
         showStatus()
         statusBar.update()
-        area.front.map { project.recentFiles.add($0.path) }
+        area.front.map { workspace.recentFiles.add($0.path) }
         showTitle()
     }
 
@@ -137,7 +131,7 @@ class EditorWindowController: NSWindowController, EditorAreaOwner, NSWindowDeleg
 
     func windowDidBecomeKey(_: Notification) {
         MainMenu.showShortcuts(in: .active)
-        area.front.map { project.recentFiles.add($0.path) }
+        area.front.map { workspace.recentFiles.add($0.path) }
         refreshEditors()
         statusBar.update()
     }
@@ -154,12 +148,31 @@ class EditorWindowController: NSWindowController, EditorAreaOwner, NSWindowDeleg
         }
     }
 
+    /// Every tab that closes with the window.
+    var closingTabs: [FileTab] {
+        area.tabs
+    }
+
+    /// A command that waits for a file mustn't go on without what's unsaved in it, so that's asked about first.
+    func windowShouldClose(_ window: NSWindow) -> Bool {
+        let closing = closingTabs
+        guard let file = closing.lazy.compactMap(\.file).first(where: { $0.needsDecision(closing: closing) }) else {
+            return true
+        }
+        Task {
+            if await file.decideUnsaved(over: window) {
+                window.performClose(nil)
+            }
+        }
+        return false
+    }
+
     func windowWillClose(_: Notification) {
         area.closeAll()
     }
 
     func windowWillReturnUndoManager(_: NSWindow) -> UndoManager? {
-        project.undoManager
+        workspace.undoManager
     }
 
     func window(_: NSWindow, willEncodeRestorableState state: NSCoder) {

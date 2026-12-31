@@ -14,7 +14,7 @@ extension EditorWindowController {
     /// Opens a file in the app that macOS has for it, or shows it in Finder when there's none that's safe.
     @objc func openElsewhere(_ sender: Any?) {
         if let tab = ((sender as? NSMenuItem)?.menu as? FileTabMenu)?.tab ?? front {
-            OpeningElsewhere(of: tab.path, in: project).open(over: window)
+            OpeningElsewhere(of: tab.path, in: workspace).open(over: window)
         }
     }
 }
