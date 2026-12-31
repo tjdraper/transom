@@ -50,8 +50,11 @@ enum class Tag : std::uint8_t {
 // Whether it's a block, and not part of a line of text.
 bool isBlock(Tag tag);
 
+enum class Origin : std::uint8_t { Markdown, HtmlInText, HtmlBlock };
+
 struct Element {
     Tag tag = Tag::Root;
+    Origin origin = Origin::Markdown;
     std::int32_t parent = -1;
     std::int32_t firstChild = -1;
     std::int32_t lastChild = -1;

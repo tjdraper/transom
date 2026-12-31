@@ -31,13 +31,16 @@ nonisolated struct MarkdownLook: @unchecked Sendable {
     let mark: NSColor
     let match: NSColor
     let selection: NSColor
+    let cursor: NSColor
+    let isEditing: Bool
     let code: EditorFont
     /// Nil for the system's.
     private let family: FontFamily?
     private let styles: [CodeStyle]
 
     @MainActor
-    init(for view: NSView, tabColumns: Int) {
+    init(for view: NSView, tabColumns: Int, isEditing: Bool = false) {
+        self.isEditing = isEditing
         let theme = EditorTheme.current(for: view), settings = Settings.shared.display.preview
         textSize = settings.size
         lineSpacing = settings.lineSpacing
@@ -54,6 +57,7 @@ nonisolated struct MarkdownLook: @unchecked Sendable {
         mark = color(theme.match)
         match = color(theme.match)
         selection = color(theme.selection)
+        cursor = color(theme.cursor)
         code = .current(tabColumns: tabColumns, size: settings.size * Self.codeScale)
         styles = (0 ... transom.StyleId.Code.rawValue).compactMap(transom.StyleId.init).map { id in
             let style = theme.style(id)

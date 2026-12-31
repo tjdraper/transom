@@ -106,7 +106,8 @@ A file with a preview opens as text. `FilePreview` shows what it looks like, bes
   3. **`MarkdownPreview`** is what every app draws: blocks, and runs of text in them. It never changes, so any thread can use it. Each block that isn't in another is a part, with a fingerprint that tells whether it changed.
   4. **`MarkdownReading`,** in the Mac app, does all of that on another thread, and has `MarkdownBuilder` make the text of the parts that changed. Only those are replaced on screen.
   5. **`MarkdownParts`** knows where in the file everything on screen is from. `MarkdownFollowing` goes by it to scroll the code and the preview together.
-  6. **`MarkdownLink`** says where a link may lead, and `MarkdownImages` which images are read. Every address in a file goes through the first. `PreviewSettings` has how it looks, and `ImageDomains` the servers that images need no click from.
+  6. **`MarkdownEditing`** has typing in the preview change the file, through the code's own `DocumentView`. It's read with `readForEditing` then, which leaves out no mark or space. `MarkdownParts.take` shows what's typed before the file is read again, and `MarkdownHiding` lays out the marks that don't show.
+  7. **`MarkdownLink`** says where a link may lead, and `MarkdownImages` which images are read. Every address in a file goes through the first. `PreviewSettings` has how it looks, and `ImageDomains` the servers that images need no click from.
 
 ## Opening from outside
 

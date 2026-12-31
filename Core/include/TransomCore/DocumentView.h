@@ -175,6 +175,10 @@ public:
     void startNewLine(bool isAbove);
     // Also a new indentation for selected lines.
     void insertIndent();
+    // In a Markdown file's preview: a new paragraph, or the list's next item, and a new line in the same paragraph.
+    // Only at the main cursor.
+    void insertParagraph();
+    void insertLineBreak();
 
     // The selected text, or the cursors' lines when nothing is selected.
     [[nodiscard]] bool copiesWholeLines() const;
@@ -299,6 +303,8 @@ private:
     };
 
     explicit DocumentView(Document* document);
+
+    [[nodiscard]] std::string markdownPrefix(ByteOffset place) const;
     ~DocumentView();
 
     [[nodiscard]] const Rope& rope() const { return document_->text(); }

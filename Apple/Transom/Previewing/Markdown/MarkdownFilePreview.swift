@@ -10,21 +10,29 @@ import TransomKit
 final class MarkdownFilePreview: FilePreview {
     private static let logger = Logger(subsystem: "transom.app", category: "markdown")
 
-    private let markdown = MarkdownPane()
+    let markdown: MarkdownPane
+    /// When it takes typing.
+    private let editing: MarkdownEditing?
     private weak var tab: FileTab?
     private let images: MarkdownImages
     private let following: MarkdownFollowing
-    private var parts = MarkdownParts()
+    private(set) var parts = MarkdownParts()
     private var shown: MarkdownReading.Shown?
     // The text that's on screen, or is being read for it.
     private var readText: transom.Rope?
+    // The text that's on screen, with what was typed since it was read.
+    private var shownText: transom.Rope?
     private var isReading = false
     private var needsNewLook = false
     // Where to go once there's something to go to.
     private var waitingName: String?
+    private var waitingTop: Int?
 
-    init(of file: OpenFile, in tab: FileTab) {
+    init(of file: OpenFile, in tab: FileTab, editingWith editor: EditorView? = nil) {
         self.tab = tab
+        let editingView = editor.map { _ in MarkdownEditingView() }
+        markdown = MarkdownPane(editingView ?? MarkdownTextView())
+        editing = editor.flatMap { editor in editingView.map { MarkdownEditing(in: $0, with: editor.canvas) } }
         images = MarkdownImages(in: tab.workspace) { [weak file] in file?.path ?? "" }
         following = MarkdownFollowing(in: markdown)
         super.init(of: file, showing: markdown)
@@ -39,6 +47,7 @@ final class MarkdownFilePreview: FilePreview {
         markdown.textView.onClick = { [weak self] place in self?.goToCode(at: place) }
         images.onChange = { [weak self] in self?.changed($0) }
         images.isDark = isDark
+        editing?.preview = self
         showBackground()
         update()
     }
@@ -62,6 +71,7 @@ final class MarkdownFilePreview: FilePreview {
     }
 
     override func codeMoved() {
+        editing?.showSelection()
         following.codeMoved()
     }
 
@@ -74,7 +84,7 @@ final class MarkdownFilePreview: FilePreview {
     /// One reading goes on at a time, and what changes meanwhile is in the next.
     override func update() {
         // Half a file can mean something else.
-        guard file.isReady, !isReading else {
+        guard file.isReady, !isReading, editing?.isChanging != true else {
             return
         }
         let text = file.document.currentText()
@@ -82,17 +92,15 @@ final class MarkdownFilePreview: FilePreview {
             return
         }
         readText = text
-        guard text.byteCount() <= Int64(MarkdownReading.mostBytes) else {
+        editing?.canType = isShort(text)
+        guard isShort(text) else {
             clear()
             say(String(localized: "This file is too large to preview."))
             return
         }
         say(nil)
         isReading = true
-        let request = MarkdownReading.Request(
-            text: DocumentText(text), look: look, toggled: parts.toggled, shown: shown, isAllNew: needsNewLook
-        )
-        needsNewLook = false
+        let request = request(for: text)
         let started = ContinuousClock.now
         Task { [weak self] in
             let update = await MarkdownReading.read(request)
@@ -100,6 +108,11 @@ final class MarkdownFilePreview: FilePreview {
                 return
             }
             isReading = false
+            if editing != nil, !isStillWanted(text) {
+                needsNewLook = needsNewLook || request.isAllNew
+                self.update()
+                return
+            }
             show(update, of: text)
             let count = update.parts.count, milliseconds = Int((ContinuousClock.now - started) / .milliseconds(1))
             Self.logger.debug("showed \(count, privacy: .public) parts in \(milliseconds, privacy: .public) ms")
@@ -107,8 +120,89 @@ final class MarkdownFilePreview: FilePreview {
         }
     }
 
+    private func isShort(_ text: transom.Rope) -> Bool {
+        text.byteCount() <= Int64(MarkdownReading.mostBytes)
+    }
+
+    private func request(for text: transom.Rope) -> MarkdownReading.Request {
+        defer { needsNewLook = false }
+        return MarkdownReading.Request(
+            text: DocumentText(text), look: look, toggled: parts.toggled, shown: shown, isAllNew: needsNewLook
+        )
+    }
+
+    /// Whether a reading that has just ended is of the text there is now, and of nothing that's on screen already.
+    private func isStillWanted(_ text: transom.Rope) -> Bool {
+        let isShown = shownText.map { $0.isSameTree(text) } == true && isUpToDate
+        return !isShown && file.document.currentText().isSameTree(text)
+    }
+
+    private var isUpToDate = false
+
+    var isCurrent: Bool {
+        shownText.map { $0.isSameTree(file.document.currentText()) } == true
+    }
+
+    /// Reads the file here and now, for something that can't wait for another thread.
+    func readNow() {
+        let text = file.document.currentText()
+        guard file.isReady, isShort(text), !(isCurrent && isUpToDate) else {
+            return
+        }
+        readText = text
+        show(MarkdownReading.readNow(request(for: text)), of: text)
+    }
+
+    /// Shows a change to plain text before the file is read again. False when it has to be read first.
+    func take(_ change: Range<Int>, with added: String) -> Bool {
+        guard let storage = markdown.textView.textStorage,
+              let (part, place) = parts.take(change, with: added, in: storage.string as NSString) else {
+            return false
+        }
+        // Whatever the next reading finds there, it isn't what's on screen.
+        shown?.fingerprints[part] = 0
+        isUpToDate = false
+        let before = max(place.location - 1, 0)
+        let isAfterText = place.location > 0 && !CharacterSet.newlines.contains(
+            Unicode.Scalar((storage.string as NSString).character(at: before)) ?? " "
+        ) && storage.attribute(.markdownHidden, at: before, effectiveRange: nil) == nil
+        var attributes = storage.attributes(at: isAfterText ? before : place.location, effectiveRange: nil)
+        attributes[.attachment] = nil
+        attributes[.markdownHidden] = nil
+        attributes[.markdownHeadingMark] = nil
+        storage.replaceCharacters(in: place, with: NSAttributedString(string: added, attributes: attributes))
+        return true
+    }
+
+    /// The change is on screen, all of it.
+    func tookChanges() {
+        shownText = file.document.currentText()
+        markdown.textView.settle()
+    }
+
     private var look: MarkdownLook {
-        MarkdownLook(for: self, tabColumns: Int(file.document.indentation().tabColumns))
+        MarkdownLook(
+            for: self, tabColumns: Int(file.document.indentation().tabColumns), isEditing: editing != nil
+        )
+    }
+
+    /// Where in the file the text at the top is from.
+    var topSource: Int? {
+        markdown.topText.flatMap { parts.source(at: $0.place, in: markdown.textView.string as NSString) }
+    }
+
+    /// Scrolls to a place in the file, once there's something to scroll to.
+    func start(at source: Int) {
+        guard shown != nil else {
+            waitingTop = source
+            return
+        }
+        guard source > 0 else {
+            return
+        }
+        layoutSubtreeIfNeeded()
+        let place = parts.place(ofSource: source, in: markdown.textView.string as NSString)
+        markdown.reveal(NSRange(location: place, length: 1), isAtTop: true)
     }
 
     private var isDark: Bool {
@@ -128,21 +222,33 @@ final class MarkdownFilePreview: FilePreview {
         markdown.textView.backgroundColor = look.background
         markdown.scrollView.backgroundColor = look.background
         markdown.textView.selectedTextAttributes = [.backgroundColor: look.selection]
+        markdown.textView.insertionPointColor = look.cursor
         markdown.finding.color = look.match
         markdown.widestText = Settings.shared.display.preview.width.points
     }
 
     private func clear() {
         shown = nil
+        shownText = nil
         replace(0 ..< parts.parts.count, with: [], sources: [])
     }
 
     private func show(_ update: MarkdownReading.Update, of text: transom.Rope) {
         shown = update.shown
-        replace(update.replaced, with: update.parts, sources: update.sources)
+        shownText = text
+        isUpToDate = true
+        let change = { self.replace(update.replaced, with: update.parts, sources: update.sources) }
+        if let editing {
+            editing.show(change)
+        } else {
+            change()
+        }
         following.take(parts.blocksInOrder, of: text)
         if let name = waitingName.take() {
             go(to: name)
+        }
+        if let top = waitingTop.take() {
+            start(at: top)
         }
     }
 
@@ -172,10 +278,12 @@ final class MarkdownFilePreview: FilePreview {
         }
         markdown.finding.textChanged()
     }
+}
 
-    // MARK: Images
+// MARK: - Images and clicks
 
-    private func changed(_ attachment: MarkdownImageAttachment) {
+extension MarkdownFilePreview {
+    fileprivate func changed(_ attachment: MarkdownImageAttachment) {
         if markdown.textView.show(attachment, loading: images.unloadedAddress(of: attachment)) {
             following.refollow()
         }
@@ -187,16 +295,18 @@ final class MarkdownFilePreview: FilePreview {
 
     // MARK: Clicks
 
-    private func goToCode(at place: Int) {
+    fileprivate func goToCode(at place: Int) {
         if let source = parts.source(at: place, in: markdown.textView.string as NSString) {
             following.goToCode(at: source)
         }
     }
 
-    private func click(_ target: MarkdownTarget, at place: Int) {
+    fileprivate func click(_ target: MarkdownTarget, at place: Int) {
         switch target.kind {
         case let .loadImage(address): images.load(address)
         case let .details(index): toggle(index, at: place)
+        case .address where editing != nil && !NSEvent.modifierFlags.contains(.command):
+            markdown.textView.setSelectedRange(NSRange(location: place, length: 0))
         case let .address(address): open(address)
         }
     }

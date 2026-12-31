@@ -6,7 +6,7 @@ final class MarkdownPane: NSView, ZoomableView {
     private static let scales: ClosedRange<CGFloat> = 0.5 ... 4
     private static let step: CGFloat = 1.15
 
-    let textView = MarkdownTextView()
+    let textView: MarkdownTextView
     let scrollView = NSScrollView()
     private(set) lazy var finding = MarkdownFinding(in: self)
     /// Called when it's zoomed.
@@ -21,7 +21,8 @@ final class MarkdownPane: NSView, ZoomableView {
     private static let longText = 40000
     private var waitingToFit: Task<Void, Never>?
 
-    init() {
+    init(_ textView: MarkdownTextView = MarkdownTextView()) {
+        self.textView = textView
         super.init(frame: .zero)
         scrollView.hasVerticalScroller = true
         scrollView.automaticallyAdjustsContentInsets = false

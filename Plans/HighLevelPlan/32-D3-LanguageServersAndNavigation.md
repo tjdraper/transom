@@ -11,7 +11,7 @@ Starts with PHP and TypeScript.
 - **Check TypeScript 7's language server** the same way, on a Next.js project. Transom's own copy serves every project, older ones included, since earlier versions don't speak the Language Server Protocol. Record where its errors differ from the project's own version. If that's too often, use a wrapper around the project's version there.
 - **Starting and stopping** servers on demand, one for each sub-project that needs its own (§7), and restarting one that crashes.
 - **The memory limit:** on Linux, systemd enforces it. On the Mac, the runner checks memory only while a language server is running, and stops the one unused longest.
-- **⌘-click** goes to the definition, or lists callers when you're already on it. So does ⌘B. Several results show in a list with a preview.
+- **⌘-click** goes to the definition, or lists callers when you're already on it. So does ⌘B, which is Bold in Markdown files (C16). Several results show in a list with a preview.
 - **The gutter** marks interfaces, implementations, and overridden methods, and jumps both ways.
 - **Going back and forward** through the places you've been.
 - **Outline and go to symbol,** for the file.

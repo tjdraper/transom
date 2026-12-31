@@ -70,7 +70,22 @@ nonisolated final class MarkdownTable: NSTextTable {
         ))
     }
 
-    private static func widths(of text: NSAttributedString) -> Widths {
+    /// The short marks count even while they're hidden, so that a column stays as it is when they show.
+    private static func withoutLongMarks(_ text: NSAttributedString) -> NSAttributedString {
+        let result = NSMutableAttributedString(attributedString: text)
+        let longest = 4
+        text.enumerateAttribute(
+            .markdownHidden, in: NSRange(location: 0, length: text.length), options: .reverse
+        ) { isHidden, range, _ in
+            if isHidden != nil, range.length > longest {
+                result.deleteCharacters(in: range)
+            }
+        }
+        return result
+    }
+
+    private static func widths(of whole: NSAttributedString) -> Widths {
+        let text = withoutLongMarks(whole)
         var widths = Widths(least: 0, most: 0)
         let string = text.string as NSString
         let all = NSRange(location: 0, length: string.length)

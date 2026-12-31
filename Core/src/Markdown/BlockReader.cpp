@@ -584,7 +584,7 @@ NodeId BlockReader::addRow(NodeId table, const MappedText& line, bool isHeader) 
     tree_[row].isOpen = false;
     tree_[row].isHeader = isHeader;
     tree_[row].source = line.source(0, line.size());
-    std::vector<MappedText> cells = tableCells(line);
+    std::vector<CellText> cells = tableCells(line);
     const std::vector<CellAlignment> columns = tree_[table].columns;
     for (std::size_t index = 0; index < columns.size(); ++index) {
         const NodeId id = tree_.add(NodeKind::TableCell);
@@ -596,10 +596,9 @@ NodeId BlockReader::addRow(NodeId table, const MappedText& line, bool isHeader) 
         const ByteOffset end = tree_[row].source.end;
         cell.source = {.start = end, .end = end};
         if (index < cells.size()) {
-            cell.content = std::move(cells[index]);
-            if (!cell.content.isEmpty()) {
-                cell.source = cell.content.source(0, cell.content.size());
-            }
+            cell.content = std::move(cells[index].text);
+            cell.source = cell.content.isEmpty() ? ByteRange{.start = cells[index].place, .end = cells[index].place}
+                                                 : cell.content.source(0, cell.content.size());
         }
     }
     return row;

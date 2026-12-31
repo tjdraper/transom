@@ -16,6 +16,8 @@ class PreviewBuilder {
 public:
     // With one reference to it, which is the caller's.
     static MarkdownPreview* make(std::vector<markdown::Element> elements, const MarkdownPreview* earlier);
+    static MarkdownPreview* makeForEditing(std::vector<markdown::Element> elements, const MarkdownPreview* earlier,
+                                           std::string_view file);
 
 private:
     PreviewBuilder(std::vector<markdown::Element> elements, const MarkdownPreview* earlier, MarkdownPreview& preview)
@@ -61,6 +63,18 @@ private:
     void addRun(PreviewRunKind kind, std::string_view text, ByteRange source, bool isVerbatim, const Context& context);
     void flushSpace();
 
+    // For editing, in PreviewCovering.cpp.
+    void noteForEditing(const Element& element);
+    void addEmptyRun(ByteOffset place, const Context& context);
+    void addEmptyCode(const Element& element, const Context& context);
+    void coverLeaf(std::int32_t index);
+    [[nodiscard]] ByteRange coveredRange(const PreviewBlock& leaf, std::vector<PreviewRun>& runs);
+    void coverGap(ByteRange gap, std::vector<PreviewRun>& runs);
+    [[nodiscard]] PreviewRun markRun(ByteRange source, ByteRange span);
+    [[nodiscard]] ByteRange spanAround(ByteRange mark);
+    void addEmptyLines();
+    [[nodiscard]] std::vector<ByteRange> emptyLines(ByteRange between, bool isAtStart, bool isAtEnd) const;
+
     void takeNames(const Element& element);
     void placeNames(std::int32_t index);
     void nameHeading(std::int32_t index);
@@ -84,6 +98,19 @@ private:
     Space space_;
     bool isAtPreStart_ = false;
     std::vector<std::string> waitingNames_;
+    // The whole file, when it's for editing.
+    std::string_view file_;
+    bool isForEditing_ = false;
+    // What marks in the text being read belong to, and the heading it is.
+    std::vector<ByteRange> spans_;
+    // Where they start and end, in order. And while going through the text, those it's in, and how many have started.
+    std::vector<ByteOffset> spanEdges_;
+    std::vector<ByteRange> openSpans_;
+    std::size_t startedSpans_ = 0;
+    ByteRange heading_;
+    bool isInCell_ = false;
+    // Whether the text is in HTML, whose tags have no place in it.
+    bool isInHtml_ = false;
     // How many headings have each name so far.
     std::map<std::string, int, std::less<>> headingNames_;
 };

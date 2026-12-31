@@ -13,7 +13,7 @@ nonisolated enum MarkdownReading {
     /// It's safe to send, since the core never changes a preview once it's made.
     struct Shown: @unchecked Sendable {
         let preview: transom.MarkdownPreview
-        let fingerprints: [UInt64]
+        var fingerprints: [UInt64]
     }
 
     struct Update: Sendable {
@@ -37,7 +37,13 @@ nonisolated enum MarkdownReading {
 
     @concurrent
     static func read(_ request: Request) async -> Update {
-        let preview: transom.MarkdownPreview = if let earlier = request.shown?.preview {
+        readNow(request)
+    }
+
+    static func readNow(_ request: Request) -> Update {
+        let preview: transom.MarkdownPreview = if request.look.isEditing {
+            transom.MarkdownPreview.readForEditing(request.shown?.preview, request.text.rope)
+        } else if let earlier = request.shown?.preview {
             transom.MarkdownPreview.readAfter(earlier, request.text.rope)
         } else {
             transom.MarkdownPreview.read(request.text.rope)

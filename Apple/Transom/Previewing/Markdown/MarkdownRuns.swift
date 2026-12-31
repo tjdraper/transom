@@ -34,6 +34,12 @@ nonisolated struct MarkdownRuns {
     ) -> Attributes {
         var attributes = base
         let isBold = isBold || run.has(.Bold), isItalic = run.has(.Italic)
+        if run.kind == .Mark {
+            attributes[.font] = look.prose(size: size ?? look.textSize, isBold: false, isItalic: false)
+            attributes[.foregroundColor] = look.secondary
+            attributes[.markdownHidden] = true
+            return attributes
+        }
         guard let size else {
             // A block of code.
             let style = look.style(run.code)
@@ -78,7 +84,8 @@ nonisolated struct MarkdownRuns {
         }
         let link = preview.link(run.link)
         let address = String(link.address), title = String(link.title)
-        attributes[.link] = MarkdownTarget(.address(address))
+        // A click in text that's being edited only puts the cursor there.
+        attributes[look.isEditing ? .markdownLink : .link] = MarkdownTarget(.address(address))
         attributes[.foregroundColor] = look.link
         attributes[.toolTip] = title.isEmpty ? address : "\(title)\n\(address)"
     }
@@ -88,7 +95,7 @@ nonisolated struct MarkdownRuns {
         let image = NSMutableAttributedString(attachment: attachment)
         var attributes = base
         addLink(run, to: &attributes)
-        attributes[.markdownLink] = attributes[.link]
+        attributes[.markdownLink] = attributes[.markdownLink] ?? attributes[.link]
         attributes[.font] = look.prose(size: look.textSize, isBold: false, isItalic: false)
         if attributes[.toolTip] == nil, !attachment.title.isEmpty {
             attributes[.toolTip] = attachment.title

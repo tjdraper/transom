@@ -51,7 +51,13 @@ References like §3 point to [00-Info.md](00-Info.md).
 - [x] Tried in an installed build, and it all works well
 - [x] After trying it: settings for the font, its size, line spacing, and the widest text, and domains that images are always loaded from
 - [ ] Trying those
-- [ ] Editing in the preview
+- [ ] Editing in the preview, in this order:
+  - [x] A trial of what was least certain: hidden marks, tables, accents, and typing in a long file
+  - [x] Trying the trial: it's good, and fast. A heading's marks shouldn't be outside of the text's edge
+  - [ ] Paragraphs, headings, lists, and quotes: Backspace at the start of an item or a quote, Tab in every list, and task boxes that can be clicked
+  - [ ] The Format menu, with its commands in the code too
+  - [ ] Tables, blocks of code, and images: a new row from the last cell, the lines around a block of code, and an image's code below it
+  - [ ] HTML as its code, footnotes where they're written, what doesn't show at all, several cursors, and Find and Replace in the file's text
 
 ## Measured
 
@@ -64,6 +70,14 @@ On an M4 Mac:
 | Laying out one changed character | under 1 ms | 2 ms |
 
 The core's part of the first is 13 ms for 200 KB, and 8 ms once its code has been highlighted.
+
+Editing, in a Debug build:
+
+| | 20 KB | 200 KB | 980 KB |
+| --- | --- | --- | --- |
+| Showing a character that's typed | 0.2 ms | 1.5 ms | 7 ms |
+| Reading the file again, on another thread | 1 ms | 13 ms | 66 ms |
+| Showing what that changed | 0.2 ms | 2 ms | 9 ms |
 
 ## Decisions
 
@@ -81,6 +95,19 @@ The core's part of the first is 13 ms for 200 KB, and 8 ms once its code has bee
 - **A link can't leave the project.** One that would, or that's for an app other than a browser or mail, only says so. In a file with no project, its own folder is as far as links go.
 - **A link such as `file.php#L20`** goes to the line.
 - **Near the end,** the two sides are brought together over the last screenful, so that both reach their ends at once.
+
+**Editing in the preview:**
+
+- **It has the code's own cursor.** Every change goes through the tab's `DocumentView`, so undo, saving, and merging are the code's, and changing to the code keeps the place.
+- **AppKit draws it, and never changes its text.** `MarkdownEditingView` takes what's typed, and refuses what AppKit would change by itself.
+- **Every byte of a paragraph is on screen,** its marks without any width until the cursor is in what they belong to or right beside it. They're still laid out: AppKit takes a table's cell out of its box when its first character isn't.
+- **A heading's `#` is in its line,** at the edge of the text, and the heading moves over while it shows. Out in the margin, it looked out of bounds.
+- **What's typed shows right away,** looking like the text around it, and the file is read again after.
+- **Return starts a paragraph,** or the next item, and ⇧Return a line in the same one. That's written as `\`, since a project can have spaces at the end of a line removed. In a table's cell it's `<br>`.
+- **One empty line between two blocks doesn't show,** and any more do.
+- **Copying gives the Markdown,** and a link opens with ⌘-click.
+- **A whole block of HTML will be edited as its code,** with any Markdown inside it.
+- **⌘B will be Bold in Markdown files,** and Go to Definition (D3) in others.
 
 ## Limits
 

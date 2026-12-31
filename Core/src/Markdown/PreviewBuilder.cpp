@@ -105,11 +105,24 @@ MarkdownPreview* PreviewBuilder::make(std::vector<Element> elements, const Markd
     return preview;
 }
 
+MarkdownPreview* PreviewBuilder::makeForEditing(std::vector<Element> elements, const MarkdownPreview* earlier,
+                                                std::string_view file) {
+    auto* const preview = new MarkdownPreview();
+    PreviewBuilder builder(std::move(elements), earlier, *preview);
+    builder.file_ = file;
+    builder.isForEditing_ = true;
+    builder.build();
+    return preview;
+}
+
 void PreviewBuilder::build() {
     addInside(element(0), {});
     closeLeaf();
     if (!preview_.blocks_.empty()) {
         placeNames(static_cast<std::int32_t>(preview_.blocks_.size()) - 1);
+    }
+    if (isForEditing_) {
+        addEmptyLines();
     }
     addParts();
 }
@@ -128,6 +141,9 @@ void PreviewBuilder::add(const Element& element, Context context) {
         context.alignment = alignmentOf(element.html).value_or(context.alignment);
     }
     takeNames(element);
+    if (isForEditing_) {
+        noteForEditing(element);
+    }
     if (context.isCode) {
         // All of it is code already.
         context.styles &= static_cast<std::uint16_t>(~static_cast<unsigned>(PreviewStyle::Code));
@@ -178,12 +194,14 @@ void PreviewBuilder::add(const Element& element, Context context) {
         closeLeaf();
         context.headingLevel = element.level;
         context.hasSpacing = true;
+        heading_ = element.origin == markdown::Origin::Markdown ? element.source : ByteRange{};
         const std::size_t before = preview_.blocks_.size();
         addInside(element, context);
         if (preview_.blocks_.size() == before) {
             addEmptyLeaf(element.source.end, context);
         }
         closeLeaf();
+        heading_ = {};
         return;
     }
     case Tag::Rule:
@@ -365,12 +383,15 @@ void PreviewBuilder::addTable(const Element& table, const Context& context) {
             block(cellIndex).rows = height;
             block(cellIndex).columns = columns;
             block(cellIndex).isHeader = cell.isHeader;
+            isInCell_ = true;
+            isInHtml_ = cell.origin != markdown::Origin::Markdown;
             addInside(cell, inCell);
             closeLeaf();
             if (block(cellIndex).end == cellIndex && std::ssize(preview_.blocks_) == cellIndex + 1) {
                 addEmptyLeaf(cell.source.end, inCell);
                 closeLeaf();
             }
+            isInCell_ = false;
             closeBlock(cellIndex);
             column += columns;
         }
@@ -407,6 +428,9 @@ void PreviewBuilder::addCode(const Element& element, const Context& context) {
     isAtPreStart_ = false;
     leaf_ = -1;
     cutLastNewline(index);
+    if (isForEditing_ && block(index).runCount == 0) {
+        addEmptyCode(element, inside);
+    }
     std::string language = valueOf(element.html, "lang");
     if (language.empty() && element.firstChild >= 0) {
         // As other renderers write it.
@@ -613,6 +637,7 @@ void PreviewBuilder::addEmptyLeaf(ByteOffset place, const Context& context) {
 
 void PreviewBuilder::closeLeaf() {
     if (leaf_ < 0) {
+        spans_.clear();
         return;
     }
     const std::int32_t index = std::exchange(leaf_, -1);
@@ -627,6 +652,10 @@ void PreviewBuilder::closeLeaf() {
     if (closed.kind == PreviewBlockKind::Heading) {
         nameHeading(index);
     }
+    if (isForEditing_ && !isInHtml_) {
+        coverLeaf(index);
+    }
+    spans_.clear();
 }
 
 void PreviewBuilder::addRun(PreviewRunKind kind, std::string_view text, ByteRange source, bool isVerbatim,
@@ -812,6 +841,9 @@ std::uint64_t PreviewBuilder::fingerprint(const PreviewBlock& first, std::int32_
             const PreviewRun& run = preview_.runs_[static_cast<std::size_t>(number)];
             addNumbers({static_cast<int>(run.kind), run.styles, static_cast<int>(run.code), run.isVerbatim});
             addSource(run.source);
+            if (run.kind == PreviewRunKind::Mark) {
+                addSource(run.span);
+            }
             print.add(std::string_view(preview_.text_)
                           .substr(static_cast<std::size_t>(run.textStart), static_cast<std::size_t>(run.textLength)));
             if (run.link >= 0) {

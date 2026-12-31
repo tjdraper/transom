@@ -299,6 +299,137 @@ void testPlaces() {
     }
 }
 
+Preview editingOf(const std::string& markdown) {
+    return {MarkdownPreview::readForEditing(nullptr, Rope::fromText(markdown)), transomReleaseMarkdownPreview};
+}
+
+// Its paragraphs and headings, a line for each, with its marks in brackets.
+std::string marked(const MarkdownPreview& preview) {
+    std::string result;
+    for (std::int32_t index = 0; index < preview.blockCount(); ++index) {
+        const PreviewBlock& block = preview.blocks()[index];
+        if (block.end != index + 1 || block.kind == PreviewBlockKind::Rule) {
+            continue;
+        }
+        for (std::int32_t number = block.firstRun; number < block.firstRun + block.runCount; ++number) {
+            const PreviewRun& run = preview.runs()[number];
+            const std::string text(preview.text() + run.textStart, static_cast<std::size_t>(run.textLength));
+            result += run.kind == PreviewRunKind::Mark ? "{" + text + "}" : text;
+        }
+        result += '/';
+    }
+    return result;
+}
+
+void testWhatEditingShows() {
+    struct Case {
+        std::string markdown;
+        std::string shown;
+    };
+    const std::vector<Case> cases = {
+        {"# One\n\na **b** `c`", "{# }One/a {**}b{**} {`}c{`}/"},
+        {"***a** b*", "{*}{**}a{**} b{*}/"},
+        {"## a ##  \n", "{## }a{ ##  }/"},
+        {"a  b \nc", "a  b c/"},
+        {"a \n", "a /"},
+        {"> a\n> *b*", "a {*}b{*}/"},
+        {"[a](b) \\* &amp;", "{[}a{](b)} {\\}* &/"},
+        {"# ", "{# }/"},
+        {"- ", "/"},
+        {"", "/"},
+        {"a\n", "a/"},
+        {"a\n\n", "a//"},
+        {"a\n\n\n\nb", "a//b/"},
+        {"a\n\nb", "a/b/"},
+        {"\n\na", "/a/"},
+        {"a\n\n  \n", "a/  //"},
+        {"a\\\n\n\nb", "a\n/b/"},
+        {"a\\\nb", "a\nb/"},
+        {"```\n```\n", "/"},
+        {"| **a** | |\n|---|---|\n| b   |x|\n", "{**}a{**}//b  /x/"},
+        {"a <kbd>b</kbd>", "a {<kbd>}b{</kbd>}/"},
+        {"<p><b>a</b></p>", "a/"},
+    };
+    for (const Case& each : cases) {
+        const std::string found = marked(*editingOf(each.markdown));
+        check(found == each.shown, "editing shows " + each.markdown + " as " + found);
+        std::string windows = each.markdown;
+        for (std::size_t at = windows.find('\n'); at != std::string::npos; at = windows.find('\n', at + 2)) {
+            windows.replace(at, 1, "\r\n");
+        }
+        const std::string same = marked(*editingOf(windows));
+        check(same == each.shown, "with other line endings, editing shows " + each.markdown + " as " + same);
+    }
+    const Preview table = editingOf("| a |  |\n|---|---|\n");
+    check(table->runs()[1].source.start == ByteOffset{6}, "where text goes in an empty cell");
+    const Preview code = editingOf("```\n```\n");
+    check(code->runs()[0].source.start == ByteOffset{4}, "where text goes in an empty block of code");
+}
+
+void testMarksShowByTheCursor() {
+    const Preview preview = editingOf("a **b *c*** d");
+    const auto shownAt = [&](std::int64_t place) {
+        std::string shown;
+        for (std::int32_t index = 0; index < preview->runCount(); ++index) {
+            const PreviewRun& run = preview->runs()[index];
+            if (run.kind == PreviewRunKind::Mark && MarkdownPreview::showsMark(run.span, {place}, {place})) {
+                shown.append(preview->text() + run.textStart, static_cast<std::size_t>(run.textLength));
+                shown += ' ';
+            }
+        }
+        return shown;
+    };
+    check(shownAt(0).empty() && shownAt(12).empty(), "no marks show away from the cursor");
+    check(shownAt(2) == "** ** " && shownAt(5) == "** ** ", "those of what it's in or beside");
+    check(shownAt(8) == "** * * ** ", "those of all that it's in");
+}
+
+// Every byte of a paragraph has a place on screen, and what's typed there goes in that place.
+void testEditingLeavesNothingOut() {
+    std::vector<std::string> pieces;
+    for (const std::string file : {"commonmark.txt", "github.txt"}) {
+        for (const Example& example : examples(file)) {
+            pieces.push_back(example.markdown);
+        }
+    }
+    const auto checkCovered = [](const std::string& text) {
+        const Preview preview = editingOf(text);
+        checkPlaces(text, *preview, "editing " + text);
+        // Tags can put blocks in the middle of a paragraph, and footnotes show below where they are.
+        if (text.find('<') != std::string::npos || text.find("[^") != std::string::npos) {
+            return;
+        }
+        ByteOffset end{0};
+        for (std::int32_t index = 0; index < preview->blockCount(); ++index) {
+            const PreviewBlock& block = preview->blocks()[index];
+            if (block.runCount == 0) {
+                continue;
+            }
+            check(preview->runs()[block.firstRun].source.start >= end, "blocks in order in " + text);
+            const bool isText = block.kind == PreviewBlockKind::Paragraph || block.kind == PreviewBlockKind::Heading;
+            for (std::int32_t run = block.firstRun; run < block.firstRun + block.runCount; ++run) {
+                check(!isText || run == block.firstRun || preview->runs()[run].source.start == end,
+                      "nothing between two runs in " + text);
+                end = preview->runs()[run].source.end;
+            }
+        }
+    };
+    for (const std::string& piece : pieces) {
+        checkCovered(piece);
+    }
+    std::mt19937 random(26); // NOLINT(bugprone-random-generator-seed)
+    constexpr std::array<std::string_view, 7> kStarts = {"", "", "> ", "- ", "   ", "\t", "# "};
+    for (int round = 0; round < 3000; ++round) {
+        std::string text;
+        for (int count = 0; count < 3; ++count) {
+            const std::string& piece = pieces[random() % pieces.size()];
+            text += kStarts.at(random() % kStarts.size());
+            text += piece.substr(0, characterStart(piece, random() % (piece.size() + 1)));
+        }
+        checkCovered(text);
+    }
+}
+
 void testDeepNesting() {
     const auto repeated = [](std::string_view piece, int count) {
         std::string text;
@@ -313,6 +444,7 @@ void testDeepNesting() {
           "[a](b \"", "<a b='", "\\", "&",  "[^a]",    "_a_ ~", "](",    "a@b.c",           "www."}) {
         const std::string text = repeated(piece, 20000);
         checkPlaces(text, *previewOf(text), "many of " + std::string(piece));
+        checkPlaces(text, *editingOf(text), "editing many of " + std::string(piece));
     }
     std::string ticks;
     for (int length = 1; length < 600; ++length) {
@@ -334,6 +466,9 @@ void testMarkdown() {
     testWhatChanged();
     testLineEndings();
     testPlaces();
+    testWhatEditingShows();
+    testMarksShowByTheCursor();
+    testEditingLeavesNothingOut();
     testDeepNesting();
     testExamplesLookLikeTheirHtml();
 }

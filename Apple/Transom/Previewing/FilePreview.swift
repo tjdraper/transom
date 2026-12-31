@@ -120,7 +120,17 @@ extension FilePreview {
     }
 
     static func make(for tab: FileTab, _ file: OpenFile) -> FilePreview {
-        isDrawing(file.path) ? SVGPreview(of: file) : MarkdownFilePreview(of: file, in: tab)
+        guard !isDrawing(file.path) else {
+            return SVGPreview(of: file)
+        }
+        return MarkdownFilePreview(of: file, in: tab, editingWith: tab.previewMode == .editing ? tab.editor : nil)
+    }
+
+    static func modes(for path: String) -> [PreviewMode] {
+        guard isPossible(path) else {
+            return []
+        }
+        return isDrawing(path) ? [.code, .both, .preview] : PreviewMode.allCases
     }
 
     private static func isDrawing(_ path: String) -> Bool {

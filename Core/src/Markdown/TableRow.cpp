@@ -32,9 +32,9 @@ MappedText trimmedCell(const MappedText& cell) {
 
 } // namespace
 
-std::vector<MappedText> tableCells(const MappedText& line) {
+std::vector<CellText> tableCells(const MappedText& line) {
     const std::string_view text = trimmed(line.text());
-    std::vector<MappedText> cells;
+    std::vector<CellText> cells;
     if (text.empty()) {
         return cells;
     }
@@ -44,10 +44,18 @@ std::vector<MappedText> tableCells(const MappedText& line) {
 
     MappedText cell;
     std::size_t start = offset;
+    std::size_t cellStart = offset;
     const auto take = [&](std::size_t until) {
         for (const MappedText::Piece& piece : line.pieces(start, until)) {
             cell.append(piece);
         }
+    };
+    const auto finish = [&](std::size_t until) {
+        take(until);
+        // After the space that's usually there.
+        const std::size_t place = std::min(cellStart + 1, until);
+        cells.push_back({.text = trimmedCell(cell), .place = line.source(place, place).start});
+        cell = {};
     };
     bool isEnded = offset >= end;
     for (; offset < end; ++offset) {
@@ -59,16 +67,14 @@ std::vector<MappedText> tableCells(const MappedText& line) {
             }
             ++offset;
         } else if (character == '|') {
-            take(offset);
-            cells.push_back(trimmedCell(cell));
-            cell = {};
+            finish(offset);
             start = offset + 1;
+            cellStart = start;
             isEnded = start >= end;
         }
     }
     if (!isEnded) {
-        take(end);
-        cells.push_back(trimmedCell(cell));
+        finish(end);
     }
     return cells;
 }
@@ -80,8 +86,8 @@ std::vector<CellAlignment> tableColumns(std::string_view line) {
     MappedText text;
     text.append(line, 0);
     std::vector<CellAlignment> columns;
-    for (const MappedText& cell : tableCells(text)) {
-        const std::string_view mark = cell.text();
+    for (const CellText& cell : tableCells(text)) {
+        const std::string_view mark = cell.text.text();
         if (!isColumn(mark)) {
             return {};
         }

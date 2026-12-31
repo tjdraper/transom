@@ -9,34 +9,47 @@ nonisolated struct MarkdownPart: @unchecked Sendable {
     /// Some text on screen that's from one place in the file. Both count from where the part starts, one in UTF-16
     /// units and the other in bytes.
     struct Piece {
-        let place: NSRange
-        let source: Range<Int>
+        var place: NSRange
+        var source: Range<Int>
         let isVerbatim: Bool
+        /// For a mark, what it belongs to.
+        var span: Range<Int>?
     }
 
     /// A paragraph, or anything else that's a block of its own.
     struct Leaf {
         /// How many blocks come before it in the part.
         let block: Int
-        let place: NSRange
-        let source: Range<Int>
+        var place: NSRange
+        var source: Range<Int>
     }
 
+    let id = UUID()
     let fingerprint: UInt64
+    /// As it was made. What's typed since is only on screen.
     let text: NSAttributedString
-    let pieces: [Piece]
-    let leaves: [Leaf]
+    var length: Int
+    var pieces: [Piece]
+    var leaves: [Leaf]
+
+    init(fingerprint: UInt64, text: NSAttributedString, pieces: [Piece], leaves: [Leaf]) {
+        self.fingerprint = fingerprint
+        self.text = text
+        length = text.length
+        self.pieces = pieces
+        self.leaves = leaves
+    }
 }
 
 /// A whole file's parts, which know where they are.
 struct MarkdownParts {
-    private(set) var parts: [MarkdownPart] = []
+    var parts: [MarkdownPart] = []
     /// For each, the `<details>` that someone opened or closed.
     private(set) var toggled: [Set<Int>] = []
     /// Where each part is in the text on screen, and the end of the last.
-    private(set) var places: [Int] = [0]
+    var places: [Int] = [0]
     /// Where each part starts in the file, in bytes.
-    private(set) var sources: [Int] = []
+    var sources: [Int] = []
 
     /// Takes in a new reading, and returns what it replaces on screen.
     mutating func replace(_ range: Range<Int>, with new: [MarkdownPart], sources: [Int]) -> NSRange {
@@ -48,7 +61,7 @@ struct MarkdownParts {
         self.sources = sources
         places = [0]
         for part in parts {
-            places.append((places.last ?? 0) + part.text.length)
+            places.append((places.last ?? 0) + part.length)
         }
         return replaced
     }

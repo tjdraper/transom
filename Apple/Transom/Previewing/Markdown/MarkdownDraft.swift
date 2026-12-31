@@ -29,13 +29,14 @@ nonisolated final class MarkdownDraft {
 
     /// Adds the text of a block. `size` is nil for a block of code.
     func addRuns(of block: transom.PreviewBlock, size: CGFloat?, base: MarkdownRuns.Attributes, isBold: Bool = false) {
+        var lastShown = length
         for number in block.firstRun ..< block.firstRun + block.runCount {
             let run = runs.preview.runs()[Int(number)]
             let from = length
             let hasBox = size != nil && MarkdownRuns.hasBox(run)
             // Room for the edges of the box.
             if hasBox, number > block.firstRun, from > 0 {
-                text.addAttribute(.kern, value: 3, range: NSRange(location: from - 1, length: 1))
+                text.addAttribute(.kern, value: 3, range: NSRange(location: max(lastShown, 1) - 1, length: 1))
             }
             text.append(runs.text(of: run, size: size, base: base, isBold: isBold))
             if hasBox, length > from {
@@ -43,8 +44,11 @@ nonisolated final class MarkdownDraft {
             }
             pieces.append(MarkdownPart.Piece(
                 place: NSRange(location: from, length: length - from), source: source(run.source),
-                isVerbatim: run.isVerbatim
+                isVerbatim: run.isVerbatim, span: run.kind == .Mark ? source(run.span) : nil
             ))
+            if run.kind != .Mark {
+                lastShown = length
+            }
         }
     }
 
@@ -63,6 +67,13 @@ nonisolated final class MarkdownDraft {
 
     func style(_ style: NSParagraphStyle, from: Int) {
         text.addAttribute(.paragraphStyle, value: style, range: NSRange(location: from, length: length - from))
+    }
+
+    /// Gives the cursor a place on something without text.
+    func addPlace(for block: transom.PreviewBlock, at place: Int) {
+        pieces.append(MarkdownPart.Piece(
+            place: NSRange(location: place, length: 0), source: source(block.source), isVerbatim: false
+        ))
     }
 
     /// Takes note that a block's text is what was added since `from`.
@@ -90,8 +101,12 @@ nonisolated final class MarkdownDraft {
         func moved(_ range: NSRange) -> NSRange {
             range.location >= place ? NSRange(location: range.location + new.length, length: range.length) : range
         }
-        pieces = pieces.map { .init(place: moved($0.place), source: $0.source, isVerbatim: $0.isVerbatim) }
-        leaves = leaves.map { .init(block: $0.block, place: moved($0.place), source: $0.source) }
+        for index in pieces.indices {
+            pieces[index].place = moved(pieces[index].place)
+        }
+        for index in leaves.indices {
+            leaves[index].place = moved(leaves[index].place)
+        }
     }
 
     /// Changes the room after what was last added, when it's inside as many boxes as `depth`.

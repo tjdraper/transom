@@ -1,0 +1,141 @@
+#if os(macOS)
+import Foundation
+
+/// Finds places on screen from those in the file, and takes in what's typed.
+extension MarkdownParts {
+    /// Where on screen a place in the file is. What has none is taken to the nearest text before it.
+    func place(ofSource source: Int, in text: NSString) -> Int {
+        let index = max(sources.partitionPoint { $0 <= source } - 1, 0)
+        guard parts.indices.contains(index) else {
+            return 0
+        }
+        let inside = source - sources[index], pieces = parts[index].pieces
+        guard let piece = pieces.first(where: { $0.source.lowerBound <= inside && inside <= $0.source.upperBound })
+            ?? pieces.last(where: { $0.source.upperBound < inside }) ?? pieces.first else {
+            return places[index]
+        }
+        let start = places[index] + piece.place.location
+        guard piece.isVerbatim, inside < piece.source.upperBound else {
+            return start + (inside > piece.source.lowerBound ? piece.place.length : 0)
+        }
+        let shown = text.substring(with: NSRange(location: start, length: piece.place.length))
+        return start + Self.units(in: shown, bytes: inside - piece.source.lowerBound)
+    }
+
+    private static func units(in text: String, bytes: Int) -> Int {
+        let end = text.utf8.index(text.startIndex, offsetBy: max(bytes, 0), limitedBy: text.endIndex) ?? text.endIndex
+        return end.utf16Offset(in: text)
+    }
+
+    /// Where the cursor goes instead of a place that has none in the file, such as a bullet or the room below a table.
+    func cursorPlace(near place: Int, isForward: Bool) -> Int? {
+        guard let index = part(at: place) ?? parts.indices.last else {
+            return nil
+        }
+        let inside = place - places[index]
+        let isIn = parts[index].pieces.contains { $0.place.location <= inside && inside <= NSMaxRange($0.place) }
+        guard !isIn else {
+            return place
+        }
+        let forward = (index ..< parts.count).lazy.compactMap { [self] number in
+            parts[number].pieces.first { $0.place.location + places[number] > place }
+                .map { $0.place.location + places[number] }
+        }.first
+        let backward = (0 ... index).reversed().lazy.compactMap { [self] number in
+            parts[number].pieces.last { NSMaxRange($0.place) + places[number] < place }
+                .map { NSMaxRange($0.place) + places[number] }
+        }.first
+        return isForward ? forward ?? backward : backward ?? forward
+    }
+
+    struct Found {
+        let place: NSRange
+        let source: Range<Int>
+        let isVerbatim: Bool
+        let isMark: Bool
+    }
+
+    /// What's right before a place on screen, or right after it.
+    func piece(beside place: Int, isBefore: Bool) -> Found? {
+        guard let index = part(at: isBefore ? place - 1 : place) else {
+            return nil
+        }
+        let inside = place - places[index]
+        let found = parts[index].pieces.first {
+            $0.place.length > 0 && (isBefore ? NSMaxRange($0.place) : $0.place.location) == inside
+        }
+        return found.map {
+            Found(
+                place: NSRange(location: $0.place.location + places[index], length: $0.place.length),
+                source: $0.source.lowerBound + sources[index] ..< $0.source.upperBound + sources[index],
+                isVerbatim: $0.isVerbatim, isMark: $0.span != nil
+            )
+        }
+    }
+
+    /// Takes in a change to plain text before the file has been read again, so that it's on screen right away.
+    /// Returns the text it replaces there, or nil when it takes a reading to know what the change does.
+    mutating func take(_ change: Range<Int>, with added: String, in text: NSString) -> (part: Int, place: NSRange)? {
+        let index = sources.partitionPoint { $0 <= change.lowerBound } - 1
+        guard parts.indices.contains(index), !added.contains(where: \.isNewline) else {
+            return nil
+        }
+        let start = change.lowerBound - sources[index], end = change.upperBound - sources[index]
+        guard let number = parts[index].pieces.firstIndex(where: {
+            $0.isVerbatim && $0.span == nil && $0.source.lowerBound <= start && end <= $0.source.upperBound
+        }) else {
+            return nil
+        }
+        let piece = parts[index].pieces[number]
+        let shown = text.substring(with: NSRange(
+            location: places[index] + piece.place.location, length: piece.place.length
+        ))
+        let from = Self.units(in: shown, bytes: start - piece.source.lowerBound)
+        let until = Self.units(in: shown, bytes: end - piece.source.lowerBound)
+        let place = NSRange(location: piece.place.location + from, length: until - from)
+        parts[index].grow(piece: number, at: start, bytes: added.utf8.count - (end - start),
+                          units: added.utf16.count - place.length)
+        for after in index + 1 ..< places.count {
+            places[after] += added.utf16.count - place.length
+        }
+        for after in parts.indices where after > index {
+            sources[after] += added.utf8.count - (end - start)
+        }
+        return (index, NSRange(location: place.location + places[index], length: place.length))
+    }
+}
+
+private extension MarkdownPart {
+    mutating func grow(piece number: Int, at byte: Int, bytes: Int, units: Int) {
+        length += units
+        let grown = pieces[number]
+        for index in pieces.indices {
+            if index == number {
+                pieces[index].source = grown.source.lowerBound ..< grown.source.upperBound + bytes
+                pieces[index].place.length += units
+            } else if index > number {
+                pieces[index].source = grown.source.upperBound <= pieces[index].source.lowerBound
+                    ? pieces[index].source.lowerBound + bytes ..< pieces[index].source.upperBound + bytes
+                    : pieces[index].source
+                pieces[index].place.location += units
+            }
+            if let span = pieces[index].span {
+                let start = span.lowerBound >= grown.source.upperBound ? span.lowerBound + bytes : span.lowerBound
+                let end = span.upperBound > byte ? span.upperBound + bytes : span.upperBound
+                pieces[index].span = start ..< max(end, start)
+            }
+        }
+        for index in leaves.indices {
+            let leaf = leaves[index]
+            if leaf.place.location > grown.place.location {
+                leaves[index].place.location += units
+                leaves[index].source = leaf.source.lowerBound + bytes ..< leaf.source.upperBound + bytes
+            } else if NSMaxRange(leaf.place) > grown.place.location {
+                leaves[index].place.length += units
+                let end = max(leaf.source.upperBound + bytes, leaf.source.lowerBound)
+                leaves[index].source = leaf.source.lowerBound ..< end
+            }
+        }
+    }
+}
+#endif

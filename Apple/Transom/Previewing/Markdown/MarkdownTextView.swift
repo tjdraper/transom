@@ -2,7 +2,7 @@
 import AppKit
 
 /// The text of a Markdown preview, which can be selected and copied, and not changed.
-final class MarkdownTextView: NSTextView {
+class MarkdownTextView: NSTextView {
     /// Nil for all the room there is.
     var widestText: CGFloat?
     private static let margin = NSSize(width: 28, height: 22)
@@ -17,6 +17,9 @@ final class MarkdownTextView: NSTextView {
         set { links.onTarget = newValue }
     }
 
+    // The layout manager doesn't keep it.
+    private let marks = MarkdownHiding()
+
     init() {
         let storage = NSTextStorage()
         let manager = MarkdownLayoutManager()
@@ -27,6 +30,7 @@ final class MarkdownTextView: NSTextView {
         manager.addTextContainer(container)
         manager.allowsNonContiguousLayout = false
         super.init(frame: .zero, textContainer: container)
+        manager.delegate = marks
         isEditable = false
         isSelectable = true
         isRichText = true

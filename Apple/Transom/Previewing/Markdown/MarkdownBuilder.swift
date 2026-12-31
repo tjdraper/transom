@@ -229,6 +229,7 @@ nonisolated final class MarkdownBuilder {
         style.maximumLineHeight = 4
         let from = draft.length
         draft.addNewline([.font: NSFont.systemFont(ofSize: 2), .paragraphStyle: style])
+        draft.addPlace(for: block(index), at: from)
         draft.addLeaf(index, block(index), from: from)
     }
 
@@ -286,7 +287,18 @@ nonisolated extension MarkdownBuilder {
         )
         draft.addNewline([.font: look.prose(size: size, isBold: isHeading, isItalic: false)])
         draft.style(style, from: from)
+        if isHeading {
+            noteMarks(from: from)
+        }
         draft.addLeaf(index, block, from: from)
+    }
+
+    /// Tells a heading's `#` from the other marks, since Backspace takes all of it.
+    private func noteMarks(from: Int) {
+        if let mark = draft.pieces.last(where: { $0.place.location == from }), mark.span != nil,
+           draft.text.attributedSubstring(from: mark.place).string.hasPrefix("#") {
+            draft.text.addAttribute(.markdownHeadingMark, value: true, range: mark.place)
+        }
     }
 
     private func paragraphStyle(in context: Context, spacing: CGFloat, size: CGFloat) -> NSMutableParagraphStyle {

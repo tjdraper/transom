@@ -63,9 +63,9 @@ final class BreadcrumbBar: NSView {
         guard let part, let tab = part.front else {
             return
         }
-        let wasHidden = previewSwitch.isHidden
+        let wasHidden = previewSwitch.isHidden, count = previewSwitch.segmentCount
         previewSwitch.show(tab)
-        if previewSwitch.isHidden != wasHidden {
+        if previewSwitch.isHidden != wasHidden || previewSwitch.segmentCount != count {
             layOutParts()
         }
         let project = part.workspace.openProject?.project

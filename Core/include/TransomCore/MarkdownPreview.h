@@ -79,7 +79,8 @@ struct PreviewBlock {
     bool isOpen = false;
 };
 
-enum class PreviewRunKind : std::uint8_t { Text, Break, Image };
+// A mark is something like `**`, which only shows while the cursor is in what it belongs to.
+enum class PreviewRunKind : std::uint8_t { Text, Break, Image, Mark };
 
 // What a run's `styles` are made of.
 enum class PreviewStyle : std::uint16_t {
@@ -103,6 +104,8 @@ struct PreviewRun {
     // Whether its text is just as in the file, so that a place in one is a place in the other.
     bool isVerbatim = true;
     ByteRange source;
+    // What a mark belongs to, both of its marks included.
+    ByteRange span;
     // In the bytes of `text`.
     std::int64_t textStart = 0;
     std::int64_t textLength = 0;
@@ -156,6 +159,12 @@ public:
     static MarkdownPreview* read(const Rope& text) TRANSOM_RETURNS_RETAINED;
     // The same, without highlighting any code again that was in an earlier one.
     static MarkdownPreview* readAfter(const MarkdownPreview* earlier, const Rope& text) TRANSOM_RETURNS_RETAINED;
+    // For editing in the preview, where the cursor has to have a place for all that can be typed. The runs of a
+    // paragraph or a heading leave out nothing of its text, marks and spaces included, and empty lines that aren't
+    // only between two blocks are paragraphs. HTML that's a block of its own is as in any other preview.
+    static MarkdownPreview* readForEditing(const MarkdownPreview* earlier, const Rope& text) TRANSOM_RETURNS_RETAINED;
+    // Whether a mark shows with a selection's ends at these places.
+    [[nodiscard]] static bool showsMark(ByteRange span, ByteOffset anchor, ByteOffset head);
 
     // Each block comes before those inside it. The pointers are good for as long as this is.
     [[nodiscard]] std::int32_t blockCount() const { return static_cast<std::int32_t>(blocks_.size()); }

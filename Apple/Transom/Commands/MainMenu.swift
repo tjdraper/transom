@@ -157,7 +157,7 @@ extension Command.Place? {
         guard let window = NSApp.keyWindow else {
             return nil
         }
-        if window.firstResponder is EditorCanvas {
+        if window.firstResponder is EditorCanvas || window.firstResponder is MarkdownEditingView {
             return .editor
         }
         if window.firstResponder is FileTreeOutline {

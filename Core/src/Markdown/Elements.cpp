@@ -185,12 +185,16 @@ private:
             openNamed("br", node.source, {});
             break;
         case NodeKind::Html:
+            origin_ = Origin::HtmlInText;
             addHtml(node.content);
+            origin_ = Origin::Markdown;
             break;
         case NodeKind::HtmlBlock:
+            origin_ = Origin::HtmlBlock;
             addHtml(node.content);
             // It keeps what follows off its last line, inside a `<pre>`.
             addText("\n", {.start = node.source.end, .end = node.source.end}, false);
+            origin_ = Origin::Markdown;
             break;
         case NodeKind::FootnoteReference:
             addReference(node);
@@ -388,6 +392,7 @@ private:
         const std::int32_t parent = open_.back();
         const auto index = static_cast<std::int32_t>(elements_.size());
         element.parent = parent;
+        element.origin = origin_;
         elements_.push_back(std::move(element));
         Element& above = elements_[static_cast<std::size_t>(parent)];
         if (above.lastChild < 0) {
@@ -556,6 +561,7 @@ private:
     // From the root to the innermost.
     std::vector<std::int32_t> open_;
     int imageDepth_ = 0;
+    Origin origin_ = Origin::Markdown;
 };
 
 } // namespace

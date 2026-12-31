@@ -66,7 +66,7 @@ final class FileTab {
         if let comparison {
             return comparison
         }
-        if previewMode == .preview, let preview {
+        if !previewMode.hasCode, let preview {
             return preview.keyView
         }
         return editor?.canvas ?? (viewer as? PDFTabView)?.pages ?? viewer
@@ -82,7 +82,7 @@ final class FileTab {
         if comparison != nil {
             return nil
         }
-        if let preview, previewMode == .preview || preview.isInUse {
+        if let preview, !previewMode.hasCode || preview.isInUse {
             return preview.finding
         }
         return editor?.finding ?? (viewer as? PDFTabView)?.finding

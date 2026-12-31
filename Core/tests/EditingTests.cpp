@@ -271,6 +271,28 @@ void testNewlines() {
         "<?php\n    foo(¦\n        \n    );\n");
 }
 
+void testMarkdownPreviewKeys() {
+    struct Case {
+        std::string before;
+        std::string paragraph;
+        std::string line;
+    };
+    const std::vector<Case> cases = {
+        {"one¦two", "one\n\n¦two", "one\\\n¦two"},
+        {"# one¦", "# one\n\n¦", "# one\n\n¦"},
+        {"one\n\n¦\n\ntwo", "one\n\n\n¦\n\ntwo", "one\n\n\n¦\n\ntwo"},
+        {"> one¦", "> one\n>\n> ¦", "> one\\\n> ¦"},
+        {"- one¦", "- one\n- ¦", "- one\\\n¦"},
+        {"9. one\n10. ¦", "9. one\n\n¦", "9. one\n10. \\\n¦"},
+        {"- one\n\n  two¦", "- one\n\n  two\n\n  ¦", "- one\n\n  two\\\n  ¦"},
+        {"o«ne»", "o\n\n¦", "o\\\n¦"},
+    };
+    for (const Case& each : cases) {
+        expect("markdown", each.before, [](const Editor& editor) { editor.view->insertParagraph(); }, each.paragraph);
+        expect("markdown", each.before, [](const Editor& editor) { editor.view->insertLineBreak(); }, each.line);
+    }
+}
+
 void testRemovingBackward() {
     types("php", "<?php\nif ($a) {\n    ¦\n}\n", "\b", "<?php\nif ($a) {¦\n}\n");
     types("php", "<?php\nif ($a) {\n            ¦b();\n}\n", "\b", "<?php\nif ($a) {\n    ¦b();\n}\n");
@@ -655,6 +677,7 @@ void testEditing() {
     testTypingAtSeveralCursors();
     testSurrounding();
     testNewlines();
+    testMarkdownPreviewKeys();
     testRemovingBackward();
     testLines();
     testIndenting();

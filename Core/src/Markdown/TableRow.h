@@ -9,6 +9,12 @@ namespace transom::markdown {
 
 // The columns of a table, from the line below its header. Empty for any other line.
 std::vector<CellAlignment> tableColumns(std::string_view line);
-std::vector<MappedText> tableCells(const MappedText& line);
+
+struct CellText {
+    MappedText text;
+    // Where the text goes in one that has none.
+    ByteOffset place;
+};
+std::vector<CellText> tableCells(const MappedText& line);
 
 } // namespace transom::markdown

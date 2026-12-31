@@ -1,14 +1,20 @@
 #if os(macOS)
 import AppKit
+import TransomCore
 
 extension FileTab {
     var canPreview: Bool {
         file?.hasText == true && FilePreview.isPossible(path)
     }
 
+    /// What the file can be shown as.
+    var previewModes: [PreviewMode] {
+        canPreview ? FilePreview.modes(for: path) : []
+    }
+
     /// Shows the code, what it draws, or both.
     func show(_ mode: PreviewMode) {
-        guard mode != previewMode, mode == .code || canPreview else {
+        guard mode != previewMode, mode == .code || previewModes.contains(mode) else {
             return
         }
         stopComparing()
@@ -30,10 +36,23 @@ extension FileTab {
 
     func switchPreview(to mode: PreviewMode) {
         content?.removeFromSuperview()
+        let wasEditing = previewMode == .editing
+        let top = previewMode == .code ? editor.map(\.topSource) : (preview as? MarkdownFilePreview)?.topSource
         previewMode = mode
+        if wasEditing != (mode == .editing) {
+            preview = nil
+        }
         arrangePreview()
         if part?.front === self {
             part?.show(self)
+        }
+        if mode == .editing, let top {
+            (preview as? MarkdownFilePreview)?.start(at: top)
+        } else if wasEditing, mode.hasCode, let editor {
+            editor.layoutSubtreeIfNeeded()
+            // It followed the cursor sideways while it had no room of its own.
+            editor.scroll(by: CGSize(width: -editor.scrollView.contentView.bounds.minX, height: 0))
+            editor.canvas.didMoveSelection(isFarAway: true)
         }
     }
 
@@ -53,6 +72,13 @@ extension FileTab {
         }
         editor.removeFromSuperview()
         preview.arrange(beside: previewMode == .both ? editor : nil)
+    }
+}
+
+private extension EditorView {
+    /// Where in the file the top line starts, in bytes.
+    var topSource: Int {
+        Int(canvas.document.startOf(canvas.textView.topLine()).value)
     }
 }
 

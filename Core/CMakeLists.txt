@@ -28,6 +28,7 @@ add_library(TransomCore STATIC
     src/DocumentViewFolding.cpp
     src/DocumentViewLayout.cpp
     src/DocumentViewLines.cpp
+    src/DocumentViewMarkdown.cpp
     src/DocumentViewOccurrences.cpp
     src/DocumentViewSelections.cpp
     src/DocumentViewTyping.cpp
@@ -57,6 +58,7 @@ add_library(TransomCore STATIC
     src/Markdown/MappedText.cpp
     src/Markdown/MarkdownPreview.cpp
     src/Markdown/PreviewBuilder.cpp
+    src/Markdown/PreviewCovering.cpp
     src/Markdown/TableRow.cpp
     src/Markdown/Tree.cpp
     src/Rope.cpp
