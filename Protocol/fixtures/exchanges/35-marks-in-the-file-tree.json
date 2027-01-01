@@ -1,0 +1,30 @@
+{
+  "description": "The tree's marks follow a commit made by another program.",
+  "connections": {
+    "mac": {"transport": "local", "client": {"kind": "app", "version": "1.0", "platform": "macOS"}, "interactive": true}
+  },
+  "steps": [
+    {"on": "mac", "client": {"id": 1, "method": "hello", "params": {"protocol": {"version": 1, "oldest": 1}, "features": [], "client": {"kind": "app", "version": "1.0", "platform": "macOS"}, "interactive": true}}},
+    {"on": "mac", "runner": {"id": 1, "result": {"protocol": {"version": 1, "oldest": 1}, "features": [], "signedIn": true, "runner": {"name": "Desk", "version": "1.0", "platform": "linux"}}}},
+    {"on": "mac", "client": {"id": 2, "method": "folders/list", "params": {"folders": [{"path": "/home/sam/shop"}, {"path": "/home/sam/shop/src"}], "follow": true}}},
+    {"on": "mac", "runner": {"id": 2, "result": {"folders": [
+      {"path": "/home/sam/shop", "revision": "r_81", "entries": [
+        {"name": "src", "kind": "folder", "ignored": false},
+        {"name": "vendor", "kind": "folder", "ignored": true},
+        {"name": "notes.txt", "kind": "file", "ignored": false}
+      ]},
+      {"path": "/home/sam/shop/src", "revision": "r_82", "entries": [
+        {"name": "Cart.php", "kind": "file", "ignored": false},
+        {"name": "Item.php", "kind": "file", "ignored": false}
+      ]}
+    ]}}},
+    {"on": "mac", "runner": {"method": "git/marked", "params": {"folders": [
+      {"path": "/home/sam/shop", "changed": ["src"], "new": ["notes.txt"]},
+      {"path": "/home/sam/shop/src", "changed": ["Cart.php"], "new": ["Item.php"]}
+    ]}}},
+    {"on": "mac", "runner": {"method": "git/marked", "params": {"folders": [
+      {"path": "/home/sam/shop", "changed": [], "new": ["notes.txt"]},
+      {"path": "/home/sam/shop/src", "changed": [], "new": []}
+    ]}}}
+  ]
+}

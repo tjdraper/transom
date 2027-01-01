@@ -88,6 +88,8 @@ func (t *tree) work() {
 	if !t.grow(nil, "") {
 		return
 	}
+	// Whoever read the project meanwhile may have missed something.
+	t.tell(TreeChange{Event: Below, Folder: t.root})
 	for {
 		t.mu.Lock()
 		for len(t.waiting) == 0 && !t.missed && !t.moved && !t.stopped {

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -189,6 +190,23 @@ func (f *Follower) Unfollow(paths []string) {
 	for _, path := range paths {
 		f.drop(path)
 	}
+}
+
+// Followed is a folder the client follows. Real is its path with no links.
+type Followed struct {
+	Path, Real string
+}
+
+// Followed are the ones it follows now, in order.
+func (f *Follower) Followed() []Followed {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	folders := make([]Followed, 0, len(f.followed))
+	for _, following := range f.followed {
+		folders = append(folders, Followed{Path: following.path, Real: following.real})
+	}
+	slices.SortFunc(folders, func(a, b Followed) int { return strings.Compare(a.Path, b.Path) })
+	return folders
 }
 
 // RulesChanged looks again at the followed folders in one where other things may be ignored now.

@@ -410,6 +410,54 @@ func TestTheClientHearsOfANewCommit(t *testing.T) {
 	client.hearsNothing("git/changed")
 }
 
+func TestTheClientHearsWhichFilesDifferFromTheLastCommit(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	folder := folderOf(t)
+	src := filepath.Join(folder, "src")
+	git(t, folder, "init", "-q", "-b", "main")
+	write(t, filepath.Join(src, "a.txt"), "one\n")
+	git(t, folder, "add", ".")
+	git(t, folder, "commit", "-qm", "One")
+	server := start(t, nil)
+	client := server.asking(t)
+	marked := func(want ...protocol.MarkedFolder) {
+		t.Helper()
+		got := map[string]protocol.MarkedFolder{}
+		hear(client, "git/marked", func(marked protocol.MarkedFolders) bool {
+			for _, folder := range marked.Folders {
+				got[folder.Path] = folder
+			}
+			for _, folder := range want {
+				if !got[folder.Path].IsSame(folder) {
+					return false
+				}
+			}
+			return true
+		})
+	}
+
+	// Act and assert
+	client.follow(folder)
+	client.hearsNothing("git/marked")
+	project := client.opened(folder)
+	marked(protocol.MarkedFolder{Path: folder})
+	write(t, filepath.Join(src, "a.txt"), "two\n")
+	marked(protocol.MarkedFolder{Path: folder, Changed: []string{"src"}})
+	client.follow(src)
+	marked(protocol.MarkedFolder{Path: src, Changed: []string{"a.txt"}})
+	git(t, folder, "commit", "-qam", "Two")
+	marked(protocol.MarkedFolder{Path: folder}, protocol.MarkedFolder{Path: src})
+	asked[protocol.Empty](client, "folders/unfollow", protocol.Paths{Paths: []string{folder, src}})
+	write(t, filepath.Join(src, "a.txt"), "three\n")
+	client.hearsNothing("git/marked")
+	client.follow(folder)
+	marked(protocol.MarkedFolder{Path: folder, Changed: []string{"src"}})
+	asked[protocol.Empty](client, "projects/close", protocol.ProjectID{ProjectID: project.ProjectID})
+	git(t, folder, "commit", "-qam", "Three")
+	client.hearsNothing("git/marked")
+}
+
 func TestTheClientHearsOfAChangedEditorConfig(t *testing.T) {
 	t.Parallel()
 	// Arrange

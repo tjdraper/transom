@@ -319,6 +319,8 @@ extension RunnerClient {
             report.yield(.foldersChanged(try params.decode(as: PathList.self).paths))
         case "editorConfig/changed", "git/changed":
             try passOnProjectChange(envelope.method, params)
+        case "git/marked":
+            report.yield(.marked(try params.decode(as: MarkedFolders.self).folders))
         case "search/found":
             try passOnFound(params)
         case "documents/unsaved":

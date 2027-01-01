@@ -124,13 +124,13 @@ final class Runner: Identifiable {
         case let .projects(projects):
             self.projects = projects
         case let .foldersChanged(paths):
-            for project in openProjects {
-                project.folders.changed(paths)
-            }
+            openProjects.forEach { $0.folders.changed(paths) }
         case let .editorConfigChanged(projectID):
             files(inProject: projectID).forEach { $0.readEditorConfig() }
         case let .lastCommitChanged(projectID):
             files(inProject: projectID).forEach { $0.readLastCommit() }
+        case let .marked(folders):
+            openProjects.forEach { $0.folders.marked(folders) }
         case let .unsaved(unsaved):
             show(unsaved)
         case let .paired(pairing):

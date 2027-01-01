@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"syscall"
 )
 
@@ -17,6 +18,14 @@ var errNotSmall = errors.New("it isn't a small, ordinary file")
 // a pipe that would never end.
 func ReadSmall(path string) ([]byte, error) {
 	return readUpTo(path, 0, largestSmall)
+}
+
+// largestIndex is more than the index of any repository that fits in memory as a project.
+const largestIndex = 1 << 30
+
+// ReadIndex reads Git's list of the files it knows.
+func (r Repository) ReadIndex() ([]byte, error) {
+	return readUpTo(filepath.Join(r.Own, "index"), 0, largestIndex)
 }
 
 // ReadSmallUnlinked refuses a symlink too, as Git does for the .gitignore and .gitattributes files

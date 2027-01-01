@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/tjdraper/transom/Runner/internal/access"
+	"github.com/tjdraper/transom/Runner/internal/comparing"
 	"github.com/tjdraper/transom/Runner/internal/connections"
 	"github.com/tjdraper/transom/Runner/internal/devices"
 	"github.com/tjdraper/transom/Runner/internal/documents"
@@ -125,6 +126,7 @@ func Run(ctx context.Context, options Options) error {
 		Folders:  folders.NewLister(reached, rules),
 		Files:    written,
 		Commits:  &lastcommit.Reader{Access: reached, User: user, Rules: rules},
+		Comparer: &comparing.Comparer{Access: reached, User: user, Rules: rules, Watcher: watcher, Log: options.Log},
 		Watcher:  watcher,
 		Log:      options.Log,
 

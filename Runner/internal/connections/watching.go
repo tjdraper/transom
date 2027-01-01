@@ -18,6 +18,7 @@ import (
 type watchingFor struct {
 	client  *connection
 	folders *folders.Follower
+	marks   *marking
 
 	mu   sync.Mutex
 	open map[string]*opened
@@ -46,6 +47,7 @@ func newWatchingFor(client *connection) *watchingFor {
 	w.folders = folders.NewFollower(client.server.Folders, client.server.Watcher, func(paths []string) {
 		client.notify("folders/changed", protocol.Paths{Paths: paths})
 	})
+	w.marks = newMarking(w)
 	return w
 }
 
@@ -92,6 +94,7 @@ func (w *watchingFor) openProject(ctx context.Context, id string) (protocol.Proj
 	if before != nil {
 		before.close()
 	}
+	w.marks.wakeUp()
 	return listener.Project, nil
 }
 
@@ -102,11 +105,13 @@ func (w *watchingFor) closeProject(id string) {
 	w.mu.Unlock()
 	if project != nil {
 		project.close()
+		w.marks.wakeUp()
 	}
 }
 
 // hear acts on a change somewhere in an open project.
 func (w *watchingFor) hear(id string, change watching.TreeChange) {
+	w.marks.hear(id, change)
 	if change.Event != watching.RulesChanged {
 		return
 	}

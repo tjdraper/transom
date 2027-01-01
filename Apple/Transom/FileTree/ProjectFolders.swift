@@ -7,6 +7,14 @@ protocol FolderDisplay: AnyObject {
     /// Called once `folder.children` has changed from `before`.
     func folderChanged(_ folder: TreeItem, from before: [TreeItem])
     func isExpanded(_ folder: TreeItem) -> Bool
+    /// Called once the marks of some of `folder.children` have changed.
+    func marksChanged(of items: [TreeItem])
+}
+
+extension FolderDisplay {
+    func marksChanged(of _: [TreeItem]) {
+        // Only the tree shows them.
+    }
 }
 
 /// A project's folders as its runner last listed them. The runner says when one that's open in a tree
@@ -61,6 +69,18 @@ final class ProjectFolders {
 
     func changed(_ paths: [String]) {
         list(paths.compactMap { followed[$0] })
+    }
+
+    /// Takes what a runner said differs from the last commit.
+    func marked(_ folders: [MarkedFolder]) {
+        for marks in folders {
+            guard let folder = followed[marks.path], case let items = folder.take(marks), !items.isEmpty else {
+                continue
+            }
+            for display in displays.allObjects {
+                (display as? any FolderDisplay)?.marksChanged(of: items)
+            }
+        }
     }
 
     /// Lists the folder that something was in, once a runner has said it's gone.

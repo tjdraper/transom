@@ -247,6 +247,19 @@ extension FileTreePane: FolderDisplay {
         folder === root || (isViewLoaded && outline.isItemExpanded(folder))
     }
 
+    /// Changes the rows where they are, since reloading one would end a rename.
+    func marksChanged(of items: [TreeItem]) {
+        guard isViewLoaded else {
+            return
+        }
+        for item in items {
+            let row = outline.row(forItem: item)
+            if row >= 0 {
+                (outline.view(atColumn: 0, row: row, makeIfNecessary: false) as? FileTreeCell)?.showMark(of: item)
+            }
+        }
+    }
+
     func folderChanged(_ folder: TreeItem, from before: [TreeItem]) {
         updateNotice()
         guard isViewLoaded else {

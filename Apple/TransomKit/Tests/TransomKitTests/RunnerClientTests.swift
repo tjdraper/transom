@@ -339,6 +339,28 @@ struct RunnerClientTests {
         await client.stop()
     }
 
+    @Test func marksInTheFileTreeArePassedOn() async throws {
+        // Arrange
+        let marks = try SharedFixtures.exchange("35-marks-in-the-file-tree").steps.compactMap(\.runner)
+            .map { try Envelope(body: JSONEncoder().encode($0)) }.filter { $0.method == "git/marked" }
+        let runner = FakeRunner(text: "#")
+        let client = await client(of: runner)
+        _ = try await openScreen(client)
+
+        // Act
+        try runner.tell("git/marked", try #require(marks.first?.params))
+
+        // Assert
+        for await event in client.events {
+            if case let .marked(folders) = event {
+                #expect(folders.first == MarkedFolder(path: "/home/sam/shop", changed: ["src"], new: ["notes.txt"]))
+                #expect(folders.count == 2)
+                break
+            }
+        }
+        await client.stop()
+    }
+
     @Test func theLastCommitsTextIsRead() throws {
         // Arrange
         let answers = try SharedFixtures.exchange("20-the-last-commits-text").steps.compactMap(\.runner)

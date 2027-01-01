@@ -47,6 +47,16 @@ func (s Settings) IsTrue(section, key string) bool {
 	}
 }
 
+// IsFalse is for a setting that's true when it isn't set.
+func (s Settings) IsFalse(section, key string) bool {
+	switch strings.ToLower(s.Value(section, key)) {
+	case "false", "no", "off", "0":
+		return true
+	default:
+		return false
+	}
+}
+
 type reader func(path string) ([]byte, error)
 
 // with leaves s as it is, since the user's settings are shared.

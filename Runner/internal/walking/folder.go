@@ -31,7 +31,7 @@ type Item struct {
 // Read lists a folder, given the rules for what's in it. What has a name that isn't text is left out,
 // since no client could open it, and so is what's still being written.
 func Read(ctx context.Context, reached *access.Access, path string, rules *ignoring.Rules) (Folder, error) {
-	entries, err := readEntries(ctx, reached, path)
+	entries, err := Entries(ctx, reached, path)
 	if err != nil {
 		return Folder{}, err
 	}
@@ -52,7 +52,8 @@ func Read(ctx context.Context, reached *access.Access, path string, rules *ignor
 	return found, nil
 }
 
-func readEntries(ctx context.Context, reached *access.Access, path string) ([]fs.DirEntry, error) {
+// Entries is everything in a folder, which macOS may be guarding.
+func Entries(ctx context.Context, reached *access.Access, path string) ([]fs.DirEntry, error) {
 	if !reached.IsGuard(path) {
 		return os.ReadDir(path) //nolint:wrapcheck // The caller only leaves the folder out.
 	}

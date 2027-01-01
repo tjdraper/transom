@@ -65,6 +65,25 @@ struct ProjectFoldersTests {
         #expect(folders.root.children?.map(\.name) == ["a.php"])
     }
 
+    @Test func marksGoToWhatsListedNowAndLater() async {
+        // Arrange
+        await folders.follow(folders.root)
+
+        // Act
+        folders.marked([
+            MarkedFolder(path: "/shop", changed: ["src"], new: ["a.php", "later.php"]),
+            MarkedFolder(path: "/elsewhere", changed: ["a.php"]),
+        ])
+        disk.folders["/shop"]?.append(FolderEntry(name: "later.php", kind: "file"))
+        await folders.follow(folders.root)
+
+        // Assert
+        #expect(folders.known(at: "/shop/src")?.mark == .changed)
+        #expect(folders.known(at: "/shop/a.php")?.mark == .new)
+        #expect(folders.known(at: "/shop/later.php")?.mark == .new)
+        #expect(folders.known(at: "/shop/src/lib")?.mark == nil)
+    }
+
     @Test func aProjectThatsGoneIsAskedAboutOnce() async {
         // Arrange
         disk.folders = [:]

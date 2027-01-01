@@ -96,6 +96,7 @@ var Messages = []Message{
 	notification[UnsavedDocuments]("documents/unsaved"),
 	notification[SearchFound]("search/found"),
 	notification[ProjectID]("git/changed"),
+	notification[MarkedFolders]("git/marked"),
 	notification[ProjectID]("editorConfig/changed"),
 	notification[Question]("question/asked"),
 	notification[QuestionID]("question/closed"),

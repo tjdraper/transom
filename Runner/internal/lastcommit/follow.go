@@ -15,17 +15,19 @@ const settles = 50 * time.Millisecond
 // Follow calls tell whenever the repository's last commit is a different one, until ctx is cancelled.
 // It has started listening by the time it returns.
 func (r *Reader) Follow(ctx context.Context, watcher *watching.Watcher, repository repositories.Repository, log *slog.Logger, tell func()) {
-	following := &following{
-		reader: r, watcher: watcher, repository: repository, log: log,
-		changed: make(chan struct{}, 1), stops: map[string]func(){},
-	}
-	following.watch()
-	last := following.head()
+	changed := make(chan struct{}, 1)
+	watch := NewWatch(watcher, repository, log, func() {
+		select {
+		case changed <- struct{}{}:
+		default:
+		}
+	})
+	last := r.head(repository)
 	go func() {
-		defer following.stop()
+		defer watch.Stop()
 		for {
 			select {
-			case <-following.changed:
+			case <-changed:
 			case <-ctx.Done():
 				return
 			}
@@ -36,8 +38,8 @@ func (r *Reader) Follow(ctx context.Context, watcher *watching.Watcher, reposito
 			}
 			// A new branch can be in other folders. They're watched before the commit is read, so one
 			// made meanwhile isn't missed.
-			following.watch()
-			if head := following.head(); head != last {
+			watch.Renew()
+			if head := r.head(repository); head != last {
 				last = head
 				tell()
 			}
@@ -45,47 +47,51 @@ func (r *Reader) Follow(ctx context.Context, watcher *watching.Watcher, reposito
 	}()
 }
 
-type following struct {
-	reader     *Reader
-	watcher    *watching.Watcher
-	repository repositories.Repository
-	log        *slog.Logger
-	changed    chan struct{}
-	stops      map[string]func()
-}
-
-func (f *following) head() string {
-	head, err := f.repository.Head(f.reader.User.Of(f.repository))
+func (r *Reader) head(repository repositories.Repository) string {
+	head, err := repository.Head(r.User.Of(repository))
 	if err != nil {
 		return err.Error()
 	}
 	return head
 }
 
-// watch looks at every folder afresh, since one that was replaced has the same path.
-func (f *following) watch() {
-	folders := f.repository.HeadFolders()
-	next := map[string]func(){}
-	for _, folder := range folders {
-		stop, err := f.watcher.Folder(folder, func(watching.FolderEvent) {
-			select {
-			case f.changed <- struct{}{}:
-			default:
-			}
-		})
-		if err != nil {
-			f.log.Warn("a repository can't be watched for new commits", "limited", watching.IsLimit(err))
-			continue
-		}
-		next[folder] = stop
-	}
-	f.stop()
-	f.stops = next
+// Watch hears of every change to a repository's last commit, its index, and its settings, and of some
+// that are nothing.
+type Watch struct {
+	watcher    *watching.Watcher
+	repository repositories.Repository
+	log        *slog.Logger
+	hear       func()
+	stops      []func()
 }
 
-func (f *following) stop() {
-	for _, stop := range f.stops {
+// NewWatch starts listening. hear mustn't wait, or stop the watch.
+func NewWatch(watcher *watching.Watcher, repository repositories.Repository, log *slog.Logger, hear func()) *Watch {
+	w := &Watch{watcher: watcher, repository: repository, log: log, hear: hear}
+	w.Renew()
+	return w
+}
+
+// Renew looks at every folder afresh, since a new branch can be in others, and one that was replaced
+// has the same path.
+func (w *Watch) Renew() {
+	var next []func()
+	for _, folder := range w.repository.HeadFolders() {
+		stop, err := w.watcher.Folder(folder, func(watching.FolderEvent) { w.hear() })
+		if err != nil {
+			w.log.Warn("a repository can't be watched for new commits", "limited", watching.IsLimit(err))
+			continue
+		}
+		next = append(next, stop)
+	}
+	w.Stop()
+	w.stops = next
+}
+
+// Stop stops listening.
+func (w *Watch) Stop() {
+	for _, stop := range w.stops {
 		stop()
 	}
-	f.stops = nil
+	w.stops = nil
 }

@@ -85,6 +85,7 @@ func (c *connection) serve() {
 		}
 	}()
 
+	c.running.Go(c.watching.marks.run)
 	for c.takeOne() {
 	}
 

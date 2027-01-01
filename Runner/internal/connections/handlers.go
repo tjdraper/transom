@@ -135,11 +135,16 @@ func closeProject(_ context.Context, client *connection, asked *protocol.Project
 }
 
 func listFolders(ctx context.Context, client *connection, asked *protocol.ListFolders) (protocol.ListFoldersResult, *protocol.Error) {
-	return client.watching.folders.List(ctx, *asked)
+	listed, refusal := client.watching.folders.List(ctx, *asked)
+	if refusal == nil && asked.Follow {
+		client.watching.marks.listed(asked.Folders)
+	}
+	return listed, refusal
 }
 
 func unfollowFolders(_ context.Context, client *connection, asked *protocol.Paths) (protocol.Empty, *protocol.Error) {
 	client.watching.folders.Unfollow(asked.Paths)
+	client.watching.marks.wakeUp()
 	return protocol.Empty{}, nil
 }
 

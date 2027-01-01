@@ -6,6 +6,8 @@ public enum RunnerEvent: Equatable, Sendable {
     case editorConfigChanged(projectID: String)
     /// The last commit of a repository in the project may be a different one.
     case lastCommitChanged(projectID: String)
+    /// What differs from the last commit in followed folders, in place of what was said of each before.
+    case marked([MarkedFolder])
     case unsaved(UnsavedDocuments)
     /// A device paired in the window that this connection opened.
     case paired(PairingCompleted)

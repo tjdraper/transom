@@ -12,6 +12,10 @@ final class TreeItem: NSObject {
     let isUsable: Bool
     let isLink: Bool
     fileprivate(set) var isIgnored: Bool
+    /// How it differs from the last commit, and for a folder, how what's in it does.
+    fileprivate(set) var mark: GitMark?
+    /// What its children's marks are from, for those that are listed later.
+    private var marks: [String: GitMark] = [:]
     /// Nil until the folder has been listed.
     fileprivate(set) var children: [TreeItem]?
     fileprivate(set) var revision: String?
@@ -42,7 +46,26 @@ final class TreeItem: NSObject {
     }
 }
 
+/// How a file differs from the last commit.
+enum GitMark {
+    /// It isn't there. A folder has nothing else that differs.
+    case new
+    case changed
+}
+
 extension TreeItem {
+    /// Takes the marks of what's in the folder, and gives the items whose own is another one now.
+    func take(_ marked: MarkedFolder) -> [TreeItem] {
+        marks = Dictionary(
+            marked.new.map { ($0, .new) } + marked.changed.map { ($0, .changed) }, uniquingKeysWith: { _, last in last }
+        )
+        return (children ?? []).filter { item in
+            let before = item.mark
+            item.mark = marks[item.name]
+            return item.mark != before
+        }
+    }
+
     func child(named name: Substring) -> TreeItem? {
         children?.first { $0.name.utf8.elementsEqual(name.utf8) }
     }
@@ -64,7 +87,9 @@ extension TreeItem {
         children = entries.filter { !Self.hiddenNames.contains($0.name) }
             .map { entry in
                 guard let item = before[entry.name], item.isSameThing(as: entry) else {
-                    return TreeItem(entry, in: path)
+                    let item = TreeItem(entry, in: path)
+                    item.mark = marks[entry.name]
+                    return item
                 }
                 item.isIgnored = entry.ignored
                 return item

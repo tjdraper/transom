@@ -1,4 +1,6 @@
-package lastcommit
+// Package conversions does what Git does to a file's text as it checks the file out or takes it in. It
+// never runs a filter that a repository names, and says when there is one.
+package conversions
 
 import (
 	"bytes"
@@ -17,18 +19,21 @@ const (
 	unspecified = ""
 )
 
-// attributes are what the .gitattributes files say of one file.
-type attributes struct {
-	values map[string]string
-	macros map[string][]string
+// Attributes are what the .gitattributes files say of one file.
+type Attributes struct {
+	values   map[string]string
+	macros   map[string][]string
+	settings repositories.Settings
 }
 
-// attributesOf reads them for the file at path in a repository, given relative to its top, by its
-// own .gitattributes files and the user's.
-func (r *Reader) attributesOf(repository repositories.Repository, settings repositories.Settings, path string) attributes {
-	found := attributes{values: map[string]string{}, macros: map[string][]string{"binary": {"-diff", "-merge", "-text"}}}
+// Of reads them for the file at path in a repository, given relative to its top, by its own
+// .gitattributes files and the user's.
+func Of(user *repositories.User, repository repositories.Repository, settings repositories.Settings, path string) Attributes {
+	found := Attributes{
+		values: map[string]string{}, macros: map[string][]string{"binary": {"-diff", "-merge", "-text"}}, settings: settings,
+	}
 	fold := settings.IsTrue("core", "ignorecase")
-	if text, err := r.User.Read(r.User.File(settings, "attributesFile", "attributes")); err == nil {
+	if text, err := user.Read(user.File(settings, "attributesFile", "attributes")); err == nil {
 		found.read(text, path, fold, true)
 	}
 	folder, rest := repository.Top, path
@@ -49,7 +54,7 @@ func (r *Reader) attributesOf(repository repositories.Repository, settings repos
 }
 
 // read goes by one file, whose lines win over what was read before. Only some files can define macros.
-func (a attributes) read(text []byte, path string, fold, canDefine bool) {
+func (a Attributes) read(text []byte, path string, fold, canDefine bool) {
 	for line := range bytes.Lines(bytes.TrimPrefix(text, []byte("\xEF\xBB\xBF"))) {
 		pattern, rest := cutPattern(strings.Trim(string(line), " \t\r\n"))
 		if name, isMacro := strings.CutPrefix(pattern, "[attr]"); isMacro {
@@ -84,7 +89,7 @@ func cutPattern(line string) (pattern, rest string) {
 	return line[:end], line[end:]
 }
 
-func (a attributes) apply(state string, depth int) {
+func (a Attributes) apply(state string, depth int) {
 	name, value := state, set
 	switch state[0] {
 	case '-':
@@ -105,7 +110,27 @@ func (a attributes) apply(state string, depth int) {
 	}
 }
 
-func (a attributes) hasFilter() bool {
-	filter := a.values["filter"]
-	return filter != unspecified && filter != set && filter != unset
+// Filter is the name of the filter that the file goes through, or empty.
+func (a Attributes) Filter() string {
+	switch filter := a.values["filter"]; filter {
+	case set, unset:
+		return ""
+	default:
+		return filter
+	}
+}
+
+// HasID reports whether Git fills in $Id$ as it checks the file out.
+func (a Attributes) HasID() bool {
+	return a.values["ident"] == set
+}
+
+// HasEncoding reports whether Git has the file in another encoding than it's checked out with.
+func (a Attributes) HasEncoding() bool {
+	switch a.values["working-tree-encoding"] {
+	case unspecified, set, unset:
+		return false
+	default:
+		return true
+	}
 }

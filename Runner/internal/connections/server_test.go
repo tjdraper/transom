@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/tjdraper/transom/Runner/internal/access"
+	"github.com/tjdraper/transom/Runner/internal/comparing"
 	"github.com/tjdraper/transom/Runner/internal/devices"
 	"github.com/tjdraper/transom/Runner/internal/documents"
 	"github.com/tjdraper/transom/Runner/internal/editorconfig"
@@ -119,7 +120,8 @@ func startKeeping(t *testing.T, folder string, small int64, change func(*Server)
 		Presence: madeUpPresence{}, Network: network, Devices: paired, Projects: kept, Folders: folders.NewLister(reached, rules),
 		Files:   files.New(files.Options{Access: reached, Log: log, DataFolder: folder, WithoutEdits: open.WithoutEdits}),
 		Commits: &lastcommit.Reader{Access: reached, User: user, Rules: rules}, Watcher: watcher, Log: log, Documents: open,
-		Names: finding.New(reached, rules, log), Texts: &textsearch.Searcher{Access: reached, Rules: rules, Documents: open},
+		Comparer: &comparing.Comparer{Access: reached, User: user, Rules: rules, Watcher: watcher, Log: log},
+		Names:    finding.New(reached, rules, log), Texts: &textsearch.Searcher{Access: reached, Rules: rules, Documents: open},
 		EditorConfig: &editorconfig.Reader{Access: reached},
 		Questions:    questions.NewBoard(log),
 		Opening:      opening.NewDesk(log, opening.TakenWithin),

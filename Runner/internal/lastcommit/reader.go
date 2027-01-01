@@ -7,32 +7,22 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"io"
 	"path/filepath"
 	"strings"
 
-	"github.com/go-git/go-billy/v6/osfs"
-	"github.com/go-git/go-git/v6/plumbing"
-	"github.com/go-git/go-git/v6/plumbing/cache"
 	"github.com/go-git/go-git/v6/plumbing/filemode"
-	"github.com/go-git/go-git/v6/plumbing/format/config"
 	"github.com/go-git/go-git/v6/plumbing/object"
-	"github.com/go-git/go-git/v6/storage/filesystem"
 
 	"github.com/tjdraper/transom/Runner/internal/access"
+	"github.com/tjdraper/transom/Runner/internal/conversions"
 	"github.com/tjdraper/transom/Runner/internal/ignoring"
 	"github.com/tjdraper/transom/Runner/internal/protocol"
 	"github.com/tjdraper/transom/Runner/internal/repositories"
 	"github.com/tjdraper/transom/Runner/internal/textencoding"
 )
 
-const (
-	// largestText is what the gutter has marks for.
-	largestText = 2 << 20
-
-	// largestOther is more than a commit, or a list of one folder's files, ever needs.
-	largestOther = 64 << 20
-)
+// largestText is what the gutter has marks for.
+const largestText = 2 << 20
 
 // The states of §13 of the spec.
 const (
@@ -44,8 +34,6 @@ const (
 	tooLarge     = "tooLarge"
 	unavailable  = "unavailable"
 )
-
-var errTooLarge = errors.New("it's too large to read")
 
 // Reader reads the last commit of any repository.
 type Reader struct {
@@ -101,12 +89,11 @@ func (r *Reader) read(repository repositories.Repository, path string) protocol.
 	if state != committed {
 		return protocol.CommittedText{State: state}
 	}
-	attributes := r.attributesOf(repository, settings, relative)
-	// Git also fills in $Id$ as it checks a file out.
-	if attributes.hasFilter() || (attributes.values["ident"] == set && bytes.Contains(data, []byte("$Id"))) {
+	attributes := conversions.Of(r.User, repository, settings, relative)
+	if attributes.Filter() != "" || (attributes.HasID() && bytes.Contains(data, []byte("$Id"))) {
 		return protocol.CommittedText{State: filtered}
 	}
-	text, _, isText := textencoding.DecodeBytes(withEndings(data, attributes, settings))
+	text, _, isText := textencoding.DecodeBytes(attributes.CheckedOut(data))
 	if !isText {
 		return protocol.CommittedText{State: filtered}
 	}
@@ -126,42 +113,22 @@ func resolved(path string) string {
 
 // committedFile finds a file's own bytes in a commit, or the state that says why there are none.
 func committedFile(repository repositories.Repository, settings repositories.Settings, head, path string) (data []byte, state string) {
-	format := config.SHA1
-	switch strings.ToLower(settings.Value("extensions", "objectFormat")) {
-	case "", "sha1":
-	case "sha256":
-		format = config.SHA256
-	default:
-		return nil, unavailable
-	}
-	// Its own files are read here and nothing is ever fetched, even for a partial clone.
-	storage := filesystem.NewStorageWithOptions(osfs.New(repository.Common), cache.NewObjectLRU(16*cache.MiByte), filesystem.Options{
-		AlternatesFS: osfs.New("/"), ObjectFormat: format,
-	})
-	defer func() { _ = storage.Close() }()
-
-	id, ok := plumbing.FromHex(head)
-	if !ok {
-		return nil, unavailable
-	}
-	if isTooLarge(storage, id) {
-		return nil, unavailable
-	}
-	commit, err := object.GetCommit(storage, id)
+	objects, err := OpenObjects(repository, settings)
 	if err != nil {
 		return nil, unavailable
 	}
-	next := commit.TreeHash
+	defer objects.Close()
+	next, err := objects.TopOf(head)
+	if err != nil {
+		return nil, unavailable
+	}
 	parts := strings.Split(path, "/")
 	for i, name := range parts {
-		if isTooLarge(storage, next) {
-			return nil, unavailable
-		}
-		tree, err := object.GetTree(storage, next)
+		entries, err := objects.Folder(next)
 		if err != nil {
 			return nil, unavailable
 		}
-		entry := entryNamed(tree, name)
+		entry := entryNamed(entries, name)
 		isLast := i == len(parts)-1
 		switch {
 		case entry == nil, isLast == (entry.Mode == filemode.Dir), entry.Mode == filemode.Submodule:
@@ -174,7 +141,7 @@ func committedFile(repository repositories.Repository, settings repositories.Set
 		}
 		next = entry.Hash
 	}
-	data, err = blob(storage, next)
+	data, err = objects.File(next, largestText)
 	switch {
 	case errors.Is(err, errTooLarge):
 		return nil, tooLarge
@@ -184,40 +151,11 @@ func committedFile(repository repositories.Repository, settings repositories.Set
 	return data, committed
 }
 
-func entryNamed(tree *object.Tree, name string) *object.TreeEntry {
-	for i := range tree.Entries {
-		if tree.Entries[i].Name == name {
-			return &tree.Entries[i]
+func entryNamed(entries []object.TreeEntry, name string) *object.TreeEntry {
+	for i := range entries {
+		if entries[i].Name == name {
+			return &entries[i]
 		}
 	}
 	return nil
-}
-
-func isTooLarge(storage *filesystem.Storage, id plumbing.Hash) bool {
-	size, err := storage.EncodedObjectSize(id)
-	return err == nil && size > largestOther
-}
-
-func blob(storage *filesystem.Storage, id plumbing.Hash) (data []byte, err error) {
-	size, err := storage.EncodedObjectSize(id)
-	if err != nil {
-		return nil, err //nolint:wrapcheck // Only whether it failed matters.
-	}
-	if size > largestText {
-		return nil, errTooLarge
-	}
-	found, err := storage.EncodedObject(plumbing.BlobObject, id)
-	if err != nil {
-		return nil, err //nolint:wrapcheck // The same.
-	}
-	reader, err := found.Reader()
-	if err != nil {
-		return nil, err //nolint:wrapcheck // The same.
-	}
-	defer func() { _ = reader.Close() }()
-	data, err = io.ReadAll(io.LimitReader(reader, largestText+1))
-	if err == nil && len(data) > largestText {
-		return nil, errTooLarge
-	}
-	return data, err //nolint:wrapcheck // The same.
 }

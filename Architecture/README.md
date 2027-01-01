@@ -83,6 +83,13 @@ What's typed passes through these, and what other programs and devices change co
 3. **`LineChanges`** has the lines that differ, and keeps them right as the text is edited. A `CompareJob` compares whole texts on another thread.
 4. **`ChangeMarks`** draws them in the gutter, and `OldLinesPopover` shows what was there.
 
+## Marks in the file tree
+
+1. **The runner's `comparing` package** compares a project with Git's index and the last commit, as `git status` does, while someone follows a folder in it. `folder.go` has what's found in one folder, `repository.go` what Git has, and `project.go` what has to be read again after a change.
+2. **`contents.go`** reads a file only when its size or time isn't the index's. `conversions` has what Git does to line endings, which the gutter's text needs too.
+3. **`marking`,** in `connections`, sends each client the marks of the folders it follows.
+4. **`ProjectFolders`,** in the app, gives them to its `TreeItem`s, and `FileTreeCell` draws the dot.
+
 ## Changes from other programs and devices
 
 1. **The runner** merges them, and says which lines conflict. It only ever asks for a choice, and never makes one.

@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/tjdraper/transom/Runner/internal/comparing"
 	"github.com/tjdraper/transom/Runner/internal/devices"
 	"github.com/tjdraper/transom/Runner/internal/documents"
 	"github.com/tjdraper/transom/Runner/internal/editorconfig"
@@ -51,6 +52,7 @@ type Options struct {
 	Folders  *folders.Lister
 	Files    *files.Files
 	Commits  *lastcommit.Reader
+	Comparer *comparing.Comparer
 
 	EditorConfig *editorconfig.Reader
 

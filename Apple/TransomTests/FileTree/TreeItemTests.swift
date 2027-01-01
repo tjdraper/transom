@@ -46,6 +46,22 @@ struct TreeItemTests {
         #expect(after[1] !== before[1])
     }
 
+    @Test func newMarksReplaceTheOnesBefore() throws {
+        // Arrange
+        let root = try Self.root(with: [
+            FolderEntry(name: "a", kind: "file"), FolderEntry(name: "b", kind: "file"),
+            FolderEntry(name: "c", kind: "file"),
+        ])
+        #expect(root.take(MarkedFolder(path: "/shop", changed: ["a"], new: ["b"])).map(\.name) == ["a", "b"])
+
+        // Act
+        let changed = root.take(MarkedFolder(path: "/shop", new: ["b", "c"]))
+
+        // Assert
+        #expect(changed.map(\.name) == ["a", "c"])
+        #expect(root.children?.map(\.mark) == [nil, .new, .new])
+    }
+
     @Test func aFolderThatHasntChangedKeepsWhatItHad() throws {
         let root = try Self.root(with: [FolderEntry(name: "a", kind: "file")])
         #expect(try !root.take(Self.listed(nil, unchanged: true)))

@@ -1,6 +1,9 @@
 package protocol
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 // Project is a folder on the runner's computer. NotWatched is there while it's open and the runner
 // can't notice what changes in it.
@@ -204,6 +207,34 @@ type ReadFileResult struct {
 type CommittedText struct {
 	State string  `json:"state"`
 	Text  *string `json:"text,omitempty"`
+}
+
+// MarkedFolder is a folder the client follows, with the names in it that differ from the last commit.
+type MarkedFolder struct {
+	Path string `json:"path"`
+	// Changed are files that are others there, and folders with one in them.
+	Changed []string `json:"changed"`
+	// New are files that aren't there, and folders whose only differences are such files.
+	New []string `json:"new"`
+}
+
+// IsSame reports whether both say the same.
+func (f MarkedFolder) IsSame(other MarkedFolder) bool {
+	return f.Path == other.Path && slices.Equal(f.Changed, other.Changed) && slices.Equal(f.New, other.New)
+}
+
+// Size is about how many bytes it takes in a message.
+func (f MarkedFolder) Size() int {
+	size := len(f.Path)
+	for _, name := range slices.Concat(f.Changed, f.New) {
+		size += len(name)
+	}
+	return size
+}
+
+// MarkedFolders are the ones whose marks may be news to the client.
+type MarkedFolders struct {
+	Folders []MarkedFolder `json:"folders"`
 }
 
 // EditorConfigFile is one .editorconfig, which the client parses.

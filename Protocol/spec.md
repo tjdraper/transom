@@ -14,7 +14,7 @@ Version 1. The runner, TransomKit, the Linux app, and the `transom` command all 
 - **Paths are absolute,** and spelled as the file system spells them. Times are RFC 3339 in UTC. Keys, signatures, hashes, and a file's bytes are standard base64 with padding.
 - **IDs and revisions the runner makes are opaque.** A client only compares them. A document's `version` is the exception: it's an integer, and a later one is higher.
 - **A `result` is `{}`** unless this file says otherwise. In `params`, `true` or `false` that's left out means `false`. An `error` inside a result has the same shape as any other (§16).
-- **Order:** requests about one document are handled in the order they were sent, and everything about it arrives in the order it happened, answers included. Requests with one `uploadId` are handled in order too (§8). An answer comes before the notifications its request causes on the same connection, except for search results (§12) and a refused save (§10). Nothing else is promised, so the runner can send a small answer ahead of a large one.
+- **Order:** requests about one document are handled in the order they were sent, and everything about it arrives in the order it happened, answers included. Requests with one `uploadId` are handled in order too (§8). An answer comes before the notifications its request causes on the same connection, except for search results (§12), marks (§13), and a refused save (§10). Nothing else is promised, so the runner can send a small answer ahead of a large one.
 
 ## 2. Framing
 
@@ -218,6 +218,19 @@ The bytes come from `files/read`, with the `revision` that `files/look` gave. On
 - **Some are left out,** without a refusal: ones that are missing, can't be read, aren't ordinary files, aren't text, or are over 256 KiB. When together they're over 2 MiB, the ones that don't fit are left out too.
 - **On a Mac,** one is also left out when reading it could make macOS ask about a folder that the file itself isn't in, such as a link into Documents.
 - **`editorConfig/changed`,** with `projectId`, comes when the text of one appears, changes, or goes, in a folder between an asked file's folder and the project's root, both included. The client asks again. It comes only for files asked about in a project the connection has open. Folders above the project's root aren't watched. After reconnecting, the client asks again too.
+
+**Marks in the file tree.** For each followed folder (§8) in a project the connection has open, the runner compares the project's files with the last commit, and sends **`git/marked`**:
+
+```json
+{"folders": [{"path": "/home/sam/shop", "changed": ["src"], "new": ["notes.txt"]}]}
+```
+
+- **`changed` and `new` are names directly in the folder.** They're the files that `git status` lists: `changed` for one that's in the last commit, and `new` for one that isn't. Before the first commit, every file is new. A name that isn't valid UTF-8 is as it is in the listing.
+- **A folder is in one of them** when anything in it is, at any depth. It's `changed` when any of that is, and when a committed file is gone from it. So is a submodule at another commit than the one that's committed.
+- **It replaces what was sent for the folder before.** It comes after each listing with `follow`, even when nothing is marked, and then whenever the marks change. Before the first comparison has finished, it comes once that has.
+- **Each repository in a project is compared with its own last commit.** What's ignored, in no repository, or in a repository that can't be read has no marks.
+- **The runner never runs anything a repository names** here either. What Git would convert as it checks a file out, such as line endings or Git LFS, isn't a change. It can't undo any other filter, so a file that has one is `changed` once its size or time isn't the one in Git's index.
+- **Nothing is compared** in a project none of whose folders are followed.
 
 ## 9. Open documents
 
@@ -654,7 +667,7 @@ Names, keys, and paths in fixtures are made up.
 | `document/changed` | Runner |
 | `documents/unsaved` | Runner |
 | `search/found` | Runner |
-| `git/changed` | Runner |
+| `git/changed`, `git/marked` | Runner |
 | `editorConfig/changed` | Runner |
 | `question/asked`, `question/closed` | Runner |
 | `open/requested`, `open/closed` | Runner |
