@@ -6,6 +6,12 @@ import TransomCore
 /// Has what's done in a preview change the file's own text, with the cursor and undo that its code has. The preview
 /// never changes any text by itself, and only shows what came of it.
 final class MarkdownEditing {
+    struct RowCursors {
+        let before: [transom.SelectionSpan]
+        let after: [transom.SelectionSpan]
+        let isAbove: Bool
+    }
+
     /// Reading a file this long takes a small part of a frame, so there's no need to do it on another thread.
     private static let quickToRead: Int64 = 40000
 
@@ -22,6 +28,8 @@ final class MarkdownEditing {
     private var lastPlace = 0
     // The parts with marks that show.
     var withMarks: Set<UUID> = []
+    // What adding a cursor above or below did, so that going back the way it came takes it away again.
+    var rowCursors: [RowCursors] = []
 
     init(in view: MarkdownEditingView, with canvas: EditorCanvas) {
         self.view = view
@@ -54,8 +62,9 @@ final class MarkdownEditing {
 
     // MARK: Changing the text
 
-    /// Changes the file's text. `isUrgent` is for what the system asks about right after.
-    func change(isUrgent: Bool = false, _ change: (transom.DocumentView) -> Void) {
+    /// Changes the file's text. `isUrgent` is for what the system asks about right after, and `isStayingPut` leaves the
+    /// cursor wherever it is, on screen or not.
+    func change(isUrgent: Bool = false, isStayingPut: Bool = false, _ change: (transom.DocumentView) -> Void) {
         guard canType, let preview else {
             NSSound.beep()
             return
@@ -75,7 +84,9 @@ final class MarkdownEditing {
         }
         isChanging = false
         hasTyped = hasTyped || !changes.isEmpty
-        let isTaken = wasCurrent && !isUrgent && !changes.isEmpty && isShowingWhile {
+        // Past this many, reading the file again is quicker.
+        let canTake = wasCurrent && !isUrgent && !changes.isEmpty && changes.count <= 50
+        let isTaken = canTake && isShowingWhile {
             changes.allSatisfy { change in
                 let range = Int(change.range.start.value) ..< Int(change.range.end.value)
                 return preview.take(range, with: String(change.text))
@@ -85,10 +96,13 @@ final class MarkdownEditing {
             preview.tookChanges()
             showSelection(withMarks: false)
             preview.update()
+            preview.findAgain()
         } else {
             follow(isUrgent: isUrgent)
         }
-        view.scrollRangeToVisible(view.selectedRange())
+        if !isStayingPut {
+            view.scrollRangeToVisible(view.selectedRange())
+        }
     }
 
     /// Does one of the code's own commands.
@@ -112,6 +126,7 @@ final class MarkdownEditing {
             preview?.update()
         }
         showSelection()
+        preview?.findAgain()
     }
 
     func isShowingWhile<Result>(_ change: () -> Result) -> Result {
@@ -145,23 +160,29 @@ final class MarkdownEditing {
             showWritten()
         }
         moveOntoScreen()
-        let selection = canvas.textView.primarySelection()
-        let anchor = Int(selection.anchor.value), head = Int(selection.head.value)
-        let places = [anchor, head].map { preview.parts.place(ofSource: $0, in: text) }.sorted()
-        let range = NSRange(location: places[0], length: places[1] - places[0])
+        let range = place(of: canvas.textView.primarySelection())
         lastPlace = range.location
         if range != view.selectedRange() {
             isShowingWhile { view.setSelectedRange(range) }
         }
+        showOthers()
         if withMarks {
-            showMarks(anchor, head)
+            showMarks()
         }
+    }
+
+    /// Shows every selection but the main one, which is AppKit's own.
+    private func showOthers() {
+        let main = canvas.textView.primarySelection()
+        let others = hasSeveral ? spans.filter { $0.anchor != main.anchor || $0.head != main.head } : []
+        view.others.show(others.map(place))
     }
 
     /// Moves the file's cursor to where it's seen, when it's in something that isn't on screen, such as the brackets of
     /// a task that has just become a box. What's typed next would go there too.
     private func moveOntoScreen() {
-        guard let parts = preview?.parts, preview?.isEmptyPlaceShown == true, !canvas.textView.hasMarkedText(),
+        guard !hasSeveral, let parts = preview?.parts, preview?.isEmptyPlaceShown == true,
+              !canvas.textView.hasMarkedText(),
               canvas.textView.primarySelection().anchor == canvas.textView.primarySelection().head else {
             return
         }
@@ -181,6 +202,13 @@ final class MarkdownEditing {
             showSelection()
             return
         }
+        let ranges = view.selectedRanges.map(\.rangeValue)
+        guard ranges.count < 2 else {
+            select(ranges.compactMap(source), isMain: nil)
+            showSelection()
+            preview.cursorMoved()
+            return
+        }
         var range = view.selectedRange()
         if range.length == 0 {
             let isClick = NSApp.currentEvent.map { [.leftMouseDown, .leftMouseUp].contains($0.type) } == true
@@ -189,22 +217,51 @@ final class MarkdownEditing {
                 : preview.parts.arrowPlace(near: range.location, from: lastPlace, isForward: isForward, in: text)
             range.location = place ?? range.location
         }
-        guard let start = preview.parts.source(at: range.location, in: text),
-              let end = preview.parts.source(at: NSMaxRange(range), in: text) else {
+        guard let source = source(of: range) else {
             return
         }
-        select(start ..< max(start, end))
+        select(source)
         lastPlace = range.location
-        if range.length == 0 {
-            showSelection(withMarks: false)
+        let isWritten = preview.isInWritten(source)
+        if range.length == 0 || isWritten || place(of: canvas.textView.primarySelection()) != range {
+            showSelection(withMarks: isWritten)
         }
-        showMarks(start, max(start, end))
+        showOthers()
+        showMarks()
         preview.cursorMoved()
     }
 
-    private func select(_ range: Range<Int>) {
+    func select(_ range: Range<Int>) {
+        select([range], isMain: nil)
+    }
+
+    /// Selects several parts of the file at once. The last is the main one, unless it's another that's said to be.
+    func select(_ ranges: [Range<Int>], isMain: Int?) {
+        var spans = ranges.map { range in
+            transom.SelectionSpan(
+                anchor: .init(value: Int64(range.lowerBound)), head: .init(value: Int64(range.upperBound))
+            )
+        }
+        if let isMain {
+            spans.append(spans.remove(at: isMain))
+        }
+        select(spans)
+    }
+
+    func select(_ spans: [transom.SelectionSpan]) {
+        guard !spans.isEmpty else {
+            return
+        }
+        select(with: { textView in
+            var all = transom.SelectionSpans()
+            spans.forEach { all.push_back($0) }
+            textView.selectSpans(all)
+        })
+    }
+
+    func select(with change: (transom.DocumentView) -> Void) {
         isChanging = true
-        canvas.select { $0.setSelection(.init(value: Int64(range.lowerBound)), .init(value: Int64(range.upperBound))) }
+        canvas.select(change)
         isChanging = false
         preview?.onZoom?()
     }

@@ -64,7 +64,8 @@ References like §3 point to [00-Info.md](00-Info.md).
   - [x] Trying the Format menu
   - [x] Tables, blocks of code, and images: a new row from the last cell, the lines around a block of code, and an image's code below it
   - [x] Trying those
-  - [ ] HTML as its code, footnotes where they're written, what doesn't show at all, several cursors, and Find and Replace in the file's text
+  - [x] HTML as its code, footnotes where they're written, what doesn't show at all, several cursors, and Find and Replace in the file's text
+  - [ ] Trying those
 
 ## Measured
 
@@ -84,9 +85,15 @@ Editing, in a Debug build:
 
 | | 20 KB | 200 KB | 980 KB |
 | --- | --- | --- | --- |
-| Showing a character that's typed | 0.2 ms | 1.5 ms | 7 ms |
+| Showing a character that's typed | 0.3 ms | 1.4 ms | 6 ms |
+| The same in a table's cell | 2 ms | 2 ms | 9 ms |
+| The same in HTML as its code | 0.3 ms | 1.8 ms | 8 ms |
 | Reading the file again, on another thread | 1 ms | 13 ms | 66 ms |
 | Showing what that changed | 0.2 ms | 2 ms | 9 ms |
+
+A letter in a cell makes AppKit lay out everything below the table again, which took 60 ms for each letter at 650 KB. Now only what shows is laid out then, and the rest once typing pauses, in pieces that never hold up the app for more than 40 ms.
+
+Reading a file again that has HTML everywhere takes 17 ms at 200 KB, and 107 ms at 1 MB. With three cursors, one each in text, a cell, and HTML, a letter takes 0.1 ms in the core, a `|` 3 and 25 ms, and Return 10 and 77 ms.
 
 What a key does in the core, before that, for a file of 200 KB and one of 1 MB: a letter in a cell or in code takes less than 0.3 ms, and Return, Tab, or a `|` in one about 5 to 9 ms and 27 to 37 ms.
 
@@ -128,7 +135,36 @@ What a key does in the core, before that, for a file of 200 KB and one of 1 MB: 
 - **Backspace where a line's text starts** takes off one thing at a time: a task's box, a level of the list, the bullet, or a level of the quote. Where the text would join the paragraph above, an empty line goes between.
 - **Return in an empty item** goes out a level, and at the end, out of the list. In an empty line of a quote, it goes out of the quote. In a list with empty lines between its items, the next item has one too.
 - **Copying gives the Markdown,** and a link opens with ⌘-click.
-- **A whole block of HTML will be edited as its code,** with any Markdown inside it.
+
+**HTML, and what doesn't show:**
+
+- **A whole block of HTML is edited as its code,** from its first tag to the end of the last, with any Markdown inside it. It looks like itself again once the cursor leaves. Keys do there what they do in the code.
+- **Return at the end of it** starts a paragraph below, and at its start, one above, as with a block of code.
+- **HTML with a tag that nothing ends is only itself,** up to the first empty line. Otherwise, typing `<div>` would turn the rest of the file into code. The same goes for a comment without an end.
+- **Typing `<!--` adds the `-->`,** and typing that anyway goes over it.
+- **What there's nothing to see of has a small gray line** that says what it is, such as "2 link addresses". A click or an arrow key opens it as its code. That's for `[name]: address` lines, comments, footnotes that nothing refers to, and HTML that draws nothing. Several right after each other have one line.
+- **A comment within a paragraph** is a mark, which shows while the cursor is beside it.
+- **Front matter's `---` lines show with the cursor in it,** as fences do. No key can change one of them, but selecting all of it and deleting that takes it away.
+- **Edit Block as Code** shows any block that way, such as a table to add a column to, until the cursor leaves it or it's chosen again. It's the whole list or quote, when it's in one. In the code, it can't be chosen.
+- **In a `<details>`, only the arrow opens and closes it.** A click on its summary puts the cursor there.
+
+**Footnotes:**
+
+- **They're edited at the end, where they show,** and the change goes to where they're written.
+- **Return makes another paragraph of the footnote,** and its number never becomes its `[^1]:`, which has no room there. Edit Block as Code shows that.
+- **Backspace in one that's empty removes it,** and the cursor goes after what referred to it.
+- **A selection ends at the edge of a footnote,** unless it's everything, since what's above it on screen is somewhere else in the file.
+
+**Several cursors:**
+
+- **They're added as in the code:** with ⌥⇧-click, ⇧⌥⌘↑ and ⇧⌥⌘↓ for the line above and below on screen, ⌃G and ⌃⌘G for the next and all of the same text, and ⌥⇧G for the ends of the lines. Escape leaves one.
+- **Each key does what it does where each cursor is,** so a `|` is a `|` in text and `\|` in a cell. Where it would break a table or a block of code, nothing changes at that cursor. All of it is one undo step.
+- **Pasting as many lines as there are cursors** gives each its own, as in the code.
+
+**Find and Replace:**
+
+- **It's the code's own,** with all of its options, and finds what's in the file and not what's on screen. Going to something that's hidden shows it: a link's address, a comment, or HTML as its code.
+- **Replacing does to the text what it does in the code,** also in a table, where a `|` makes another cell.
 
 **Tables, blocks of code, and images:**
 
@@ -161,7 +197,6 @@ What a key does in the core, before that, for a file of 200 KB and one of 1 MB: 
   | Code, Quote, Code Block, Check Task | None |
 
 - **⌘B is Bold in Markdown files,** and will be Go to Definition (D3) in others. The list of commands can say which language a command is for, or isn't, and the shortcut settings go by it.
-- **Edit Block as Code** waits for the HTML step.
 - **A command does the same in the code and in the preview,** at every cursor, and is one undo step. When everything selected has it already, it's taken off.
 - **With nothing selected,** Bold and the like go by the word the cursor is in, or all of the bold text it's in. Elsewhere they add marks to type between. Again at the end of what was typed, the cursor goes on after them, and a space typed last goes along.
 - **Bold never takes in the space around the text,** or crosses the edge of a link or of other marks, since Markdown would show the marks. It becomes several bold parts instead.
@@ -177,7 +212,10 @@ What a key does in the core, before that, for a file of 200 KB and one of 1 MB: 
 
 - **The Format menu does nothing in a file over 8 MB.** Below that, a command takes about 30 ms for each MB. One for all of a 1 MB file takes up to a few seconds, since the highlighting follows each of its thousands of changes, as with Replace All.
 - **PHP without `<?php`** has no colors in a block of code, as in the code beside it.
-- **In a table written in HTML,** Tab does nothing until HTML is edited as its code.
+- **A whole file inside one `<div>`** is one block of HTML, so all of it turns into code with the cursor in it. Past 50 KB, that has no colors.
+- **HTML with a tag that nothing ends** can look different in the editing preview, since what comes after isn't part of it there. So can a file with a comment that has no end, which hides the rest of the file in the preview.
+- **With several cursors,** only the main one can be in an empty line of a list or a quote. The others show at the nearest text until something is typed.
+- **Selecting a rectangle** is only in the code.
 - **A file over 1 MB** has no preview, and says so.
 - **Text doesn't flow around an image** with `align="left"` or `align="right"`.
 - **GitHub's emoji names, math, and Mermaid** show as they're written.
@@ -189,5 +227,7 @@ What a key does in the core, before that, for a file of 200 KB and one of 1 MB: 
 - **F2, F3:** `MarkdownLink`, `MarkdownParts`, and `MarkdownFollowing.bands` have the rules, and use little or nothing of AppKit's. The boxes and tables that `MarkdownBuilder` makes have to be drawn another way.
 - **G3:** the core's `MarkdownPreview` has everything to draw, down to each cell's place in its table.
 - **F2, F3, G3:** `DocumentView::curlTypedQuotes` is called after a quote is typed, when the setting is on.
-- **F2, F3, G3:** The core has what each key does in the preview: `typeInPreview`, `removeInPreview`, `joinInPreview`, `insertParagraph`, `insertLineBreak`, `goToCell`, and `indentCode`. An app says whether the cursor is in text, code, or a cell. The runs of kind `Fence` and `ImageCode` are for it to show while the cursor is in them.
+- **F2, F3, G3:** The core has what each key does in the preview: `typeInPreview`, `removeInPreview`, `joinInPreview`, `insertParagraph`, `insertLineBreak`, `goToCell`, `indentCode`, and `removeEmptyFootnote`. An app says whether the cursor is in text, code, a cell, or something that's edited as its code. The runs of kind `Fence` and `ImageCode` are for it to show while the cursor is in them.
+- **F2, F3, G3:** A `Written` block holds what it looks like, and its own runs are its code, to show in place of that while a cursor is in it. One with a `hidden` kind has nothing to look like, and gets a line that says what it is. Footnotes are parts of their own, which come last, wherever they're written.
+- **F2, F3, G3:** With several cursors, `typeAtEachCursor` types, and every other key goes between `startEachCursor` and `finishEachCursor`, the last cursor first. Adding a cursor above or below goes by the lines on screen, so each app does that.
 - **F2, F3, G3:** `DocumentView::formatMarkdown` does all of the Format menu. An app only has to say which command it was.

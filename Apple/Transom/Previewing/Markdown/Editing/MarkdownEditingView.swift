@@ -7,6 +7,8 @@ import TransomCore
 /// that would change the text goes to the file instead.
 final class MarkdownEditingView: MarkdownTextView {
     weak var editing: MarkdownEditing?
+    /// What's selected besides the main selection, which is AppKit's.
+    private(set) lazy var others = MarkdownOtherSelections(in: self)
 
     /// The code's commands that go by how code is laid out.
     private static let onlyInCode = EditorCanvas.foldingCommands.union([
@@ -60,15 +62,32 @@ final class MarkdownEditingView: MarkdownTextView {
 
     override func becomeFirstResponder() -> Bool {
         MainMenu.showShortcuts(in: focus)
+        others.isInUse = true
         return super.becomeFirstResponder()
     }
 
     override func resignFirstResponder() -> Bool {
         MainMenu.focusLeft()
+        others.isInUse = false
         if canvas?.textView.hasMarkedText() == true {
             unmarkText()
         }
         return super.resignFirstResponder()
+    }
+
+    override func settle() {
+        super.settle()
+        others.refresh()
+    }
+
+    override func settleSoon() {
+        super.settleSoon()
+        others.refresh()
+    }
+
+    override func drawBackground(in rect: NSRect) {
+        super.drawBackground(in: rect)
+        others.draw(in: rect)
     }
 
     // MARK: Selecting
@@ -83,6 +102,11 @@ final class MarkdownEditingView: MarkdownTextView {
     }
 
     override func mouseDown(with event: NSEvent) {
+        if event.modifierFlags.intersection([.command, .option, .shift, .control]) == [.option, .shift] {
+            window?.makeFirstResponder(self)
+            editing?.addSelection(from: event)
+            return
+        }
         if event.modifierFlags.contains(.command) {
             let place = characterIndexForInsertion(at: convert(event.locationInWindow, from: nil))
             if place < shownText.length,
@@ -148,6 +172,10 @@ final class MarkdownEditingView: MarkdownTextView {
         if let command = shortcuts.command(with: shortcut, in: focus), command.place == .editor,
            !Self.onlyInCode.contains(command.action) {
             let item = command.menuItem(withShortcut: false)
+            // Some of them do something else here.
+            if responds(to: command.action) {
+                return validateUserInterfaceItem(item) && NSApp.sendAction(command.action, to: self, from: item)
+            }
             guard canvas?.validateMenuItem(item) == true else {
                 return false
             }
@@ -170,12 +198,23 @@ final class MarkdownEditingView: MarkdownTextView {
     override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
         let theCodes: Set<Selector> = [
             #selector(undo(_:)), #selector(redo(_:)), #selector(copy(_:)), #selector(cut(_:)), #selector(paste(_:)),
-            #selector(selectAll(_:)), #selector(formatMarkdown(_:)),
+            #selector(selectAll(_:)), #selector(formatMarkdown(_:)), #selector(addCursorAbove(_:)),
+            #selector(addCursorBelow(_:)), #selector(addCursorsToLineEnds(_:)),
         ]
+        if item.action == #selector(editBlockAsCode(_:)) {
+            let isOn = place == .Written || editing?.preview?.isBlockAsCode == true
+            (item as? NSMenuItem)?.state = isOn ? .on : .off
+            return isEditable
+        }
         if let item = item as? NSMenuItem, let action = item.action, theCodes.contains(action) {
             return canvas?.validateMenuItem(item) == true
         }
         return super.validateUserInterfaceItem(item)
+    }
+
+    /// What AppKit itself does for a key, such as moving the cursor.
+    func doAppKits(_ selector: Selector) {
+        super.doCommand(by: selector)
     }
 
     override func doCommand(by selector: Selector) {
@@ -185,71 +224,17 @@ final class MarkdownEditingView: MarkdownTextView {
         case #selector(insertTab(_:)): tab(isBackward: false)
         case #selector(insertBacktab(_:)): tab(isBackward: true)
         case #selector(deleteBackward(_:)): removeBackward()
-        case #selector(deleteForward(_:)): remove(by: #selector(moveRightAndModifySelection(_:)))
         case let selector where Self.deletions[selector] != nil:
             Self.deletions[selector].map(remove)
-        case #selector(cancelOperation(_:)): break
+        case #selector(cancelOperation(_:)): cancel()
         default:
             editing?.settle()
-            if !movesToHidden(by: selector) {
+            if editing?.hasSeveral == true, NSStringFromSelector(selector).hasPrefix("move") {
+                editing?.moveEach(by: selector)
+            } else if !movesToHidden(by: selector) {
                 super.doCommand(by: selector)
             }
         }
-    }
-
-    // MARK: Undo and the pasteboard
-
-    @objc func undo(_: Any?) {
-        editing?.run(#selector(EditorCanvas.undo(_:)))
-    }
-
-    @objc func redo(_: Any?) {
-        editing?.run(#selector(EditorCanvas.redo(_:)))
-    }
-
-    @objc func formatMarkdown(_ sender: Any?) {
-        editing?.run(#selector(EditorCanvas.formatMarkdown(_:)), from: sender)
-    }
-
-    /// As it's written in the file, marks included.
-    override func copy(_: Any?) {
-        canvas?.copy(nil)
-    }
-
-    override func cut(_: Any?) {
-        editing?.settle()
-        let place = place
-        if selectedRange().length > 0 {
-            canvas?.copy(nil)
-            attempt { $0.removeInPreview(place) }
-        } else if place == .Text {
-            editing?.run(#selector(EditorCanvas.cut(_:)))
-        } else {
-            // With nothing selected, it would be the whole line, and that can be what makes a table one.
-            NSSound.beep()
-        }
-    }
-
-    override func paste(_: Any?) {
-        editing?.settle()
-        let place = place
-        if place == .Text, selectedRange().length == 0 {
-            editing?.run(#selector(EditorCanvas.paste(_:)))
-        } else if let text = NSPasteboard.general.string(forType: .string) {
-            attempt { $0.typeInPreview(std.string(text), place) }
-        }
-    }
-
-    override func pasteAsPlainText(_ sender: Any?) {
-        paste(sender)
-    }
-
-    override func pasteAsRichText(_ sender: Any?) {
-        paste(sender)
-    }
-
-    override func delete(_: Any?) {
-        removeBackward()
     }
 }
 #endif

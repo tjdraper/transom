@@ -15,6 +15,9 @@ extension EditorCanvas: NSMenuItemValidation {
         #selector(goToMatchingBracket(_:)),
     ]
 
+    /// For a Markdown file's preview. All of it is code here.
+    private static let onlyInPreview: Set<Selector> = [#selector(editBlockAsCode(_:))]
+
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         guard let action = item.action else {
             return true
@@ -40,7 +43,7 @@ extension EditorCanvas: NSMenuItemValidation {
         default:
             break
         }
-        return file.isReady || Self.changingNothing.contains(action)
+        return !Self.onlyInPreview.contains(action) && (file.isReady || Self.changingNothing.contains(action))
     }
 
     private func moveCursors(_ change: (transom.DocumentView) -> Void) {
@@ -113,6 +116,11 @@ extension EditorCanvas: NSMenuItemValidation {
                 NSSound.beep()
             }
         }
+    }
+
+    /// `MarkdownEditingView` does it.
+    @objc func editBlockAsCode(_: Any?) {
+        NSSound.beep()
     }
 
     // MARK: Selecting

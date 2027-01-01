@@ -89,9 +89,10 @@ void testExamples() {
 // Its blocks and runs, a line for each, without where they're from. Addresses are left out, since the examples have
 // them encoded.
 std::string described(const MarkdownPreview& preview) {
-    constexpr std::array<std::string_view, 18> kKinds = {
-        "group",   "quote",   "alert",     "list",     "item", "description", "table",   "row",  "cell",
-        "details", "summary", "footnotes", "footnote", "rule", "paragraph",   "heading", "code", "front matter"};
+    constexpr std::array<std::string_view, 19> kKinds = {
+        "group", "quote",     "alert",   "list",    "item",        "description", "table",
+        "row",   "cell",      "details", "summary", "footnotes",   "footnote",    "written",
+        "rule",  "paragraph", "heading", "code",    "front matter"};
     std::string result;
     std::vector<std::int32_t> ends;
     for (std::int32_t index = 0; index < preview.blockCount(); ++index) {
@@ -303,7 +304,8 @@ void testPlaces() {
 Preview editingOf(const std::string& markdown, std::int64_t cursor = -1) {
     const std::size_t text = std::min(markdown.find_first_not_of("\r\n"), markdown.size());
     const ByteOffset place{cursor >= 0 ? cursor : static_cast<std::int64_t>(std::min(text + 1, markdown.size()))};
-    return {MarkdownPreview::readForEditing(nullptr, Rope::fromText(markdown), place), transomReleaseMarkdownPreview};
+    return {MarkdownPreview::readForEditing(nullptr, Rope::fromText(markdown), place, false),
+            transomReleaseMarkdownPreview};
 }
 
 // Its paragraphs and headings, a line for each, with its marks in brackets. Fences and what images are written with are
@@ -359,6 +361,9 @@ void testWhatEditingShows() {
         {"| a<br> |\n|---|\n", "a\n/"},
         {"a <kbd>b</kbd>", "a {<kbd>}b{</kbd>}/"},
         {"<p><b>a</b></p>", "a/"},
+        {"a <!-- b -->", "a {<!-- b -->}/"},
+        {"a<!-- b --> c\n\n- d</i>", "a{<!-- b -->} c/d{</i>}/"},
+        {"d<!-- b -->\ne", "d{<!-- b -->} e/"},
     };
     for (const Case& each : cases) {
         const std::string found = marked(*editingOf(each.markdown));
@@ -442,6 +447,10 @@ void testTheCursorsLineShows() {
         {"a *¦* b", "a {*}{*} b/"},
         {"a [¦](b)", "a {[}{](b)}/"},
         {"a *¦*b*", "a *{*}b{*}/"},
+        {"a ¦\nb", "a  b/"},
+        {"a¦ \nb", "a b/"},
+        {"a  ¦\nb", "a  \nb/"},
+        {"> a ¦\n> b", "a  b/"},
     };
     for (const auto& [text, shown] : cases) {
         const std::string mark = "¦";

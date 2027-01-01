@@ -159,6 +159,7 @@ enum CommandActions {
 
     private static let format: [String: Selector] = [
         "format": #selector(EditorCanvas.formatMarkdown(_:)),
+        "editBlockAsCode": #selector(EditorCanvas.editBlockAsCode(_:)),
     ]
 
     private static let window: [String: Selector] = [

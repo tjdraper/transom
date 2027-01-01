@@ -16,6 +16,8 @@ nonisolated struct MarkdownPart: @unchecked Sendable {
         var span: Range<Int>?
         /// Whether it's what the image before it is written with, which that image has as its source too.
         var isImageCode = false
+        /// Whether it isn't in the file, such as the way back from a footnote. The cursor goes in front of it.
+        var isAdded: Bool { source.isEmpty && !isVerbatim && place.length > 0 }
     }
 
     /// A paragraph, or anything else that's a block of its own.
@@ -33,12 +35,20 @@ nonisolated struct MarkdownPart: @unchecked Sendable {
     var length: Int
     var pieces: [Piece]
     var leaves: [Leaf]
-    /// The blocks of code and the images whose fences or code show while the cursor is in them, and which do.
+    /// What has fences or code that only shows while the cursor is in it, and which of that does.
     let written: Written
+    /// How far it goes in the file.
+    var sourceLength: Int
+    /// Footnotes come last, wherever they're written.
+    let isFootnote: Bool
 
     struct Written: Equatable {
         var sources: [Range<Int>] = []
         var shown: Set<Int> = []
+        /// Those that are whole blocks, whose code shows in place of what they look like.
+        var whole: Set<Int> = []
+        /// The block that's shown as its code since that was asked for.
+        var chosen: Range<Int>?
         /// Those that have one of some places in them.
         func around(_ places: [Int]) -> Set<Int> {
             Set(sources.indices.filter { index in
@@ -48,10 +58,13 @@ nonisolated struct MarkdownPart: @unchecked Sendable {
     }
 
     init(
-        fingerprint: UInt64, text: NSAttributedString, pieces: [Piece], leaves: [Leaf], written: Written = Written()
+        _ part: transom.PreviewPart, text: NSAttributedString, pieces: [Piece], leaves: [Leaf],
+        written: Written = Written()
     ) {
         self.written = written
-        self.fingerprint = fingerprint
+        sourceLength = Int(part.source.end.value - part.source.start.value)
+        isFootnote = part.isFootnote
+        fingerprint = part.fingerprint
         self.text = text
         length = text.length
         self.pieces = pieces
@@ -86,6 +99,15 @@ struct MarkdownParts {
 
     mutating func toggle(_ details: Int, inPart index: Int) {
         toggled[index].formSymmetricDifference([details])
+    }
+
+    /// The part that a place in the file is in, or the last one before it.
+    func part(ofSource source: Int) -> Int {
+        let firstNote = parts.partitionPoint { !$0.isFootnote }
+        let note = parts.indices[firstNote...].first {
+            sources[$0] <= source && source <= sources[$0] + parts[$0].sourceLength
+        }
+        return note ?? max(sources[..<firstNote].partitionPoint { $0 <= source } - 1, 0)
     }
 
     func part(at place: Int) -> Int? {

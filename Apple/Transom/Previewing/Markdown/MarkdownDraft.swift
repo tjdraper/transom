@@ -35,7 +35,7 @@ nonisolated final class MarkdownDraft {
     func addRuns(of block: transom.PreviewBlock, size: CGFloat?, base: MarkdownRuns.Attributes, isBold: Bool = false) {
         var lastShown = length
         var isAfterImageCode = false
-        let areFencesShown = block.kind == .Code && showsFences(of: block)
+        let areFencesShown = [.Code, .FrontMatter].contains(block.kind) && showsFences(of: block)
         for number in block.firstRun ..< block.firstRun + block.runCount {
             let run = runs.preview.runs()[Int(number)]
             if run.kind == .ImageCode {
@@ -78,6 +78,14 @@ nonisolated final class MarkdownDraft {
             written.shown.insert(written.sources.count - 1)
         }
         return isShown
+    }
+
+    /// Whether the cursor is in something that's edited as its code.
+    func showsWritten(_ block: transom.PreviewBlock) -> Bool {
+        let range = source(block.source)
+        written.chosen = block.isChosen ? range : written.chosen
+        written.whole.insert(written.sources.count)
+        return isWritten(range)
     }
 
     private func showsFences(of block: transom.PreviewBlock) -> Bool {
@@ -140,6 +148,13 @@ nonisolated final class MarkdownDraft {
     func addPlace(for block: transom.PreviewBlock, at place: Int) {
         pieces.append(MarkdownPart.Piece(
             place: NSRange(location: place, length: 0), source: source(block.source), isVerbatim: false
+        ))
+    }
+
+    /// Takes note that some text stands for all of a block.
+    func addPiece(for block: transom.PreviewBlock, from: Int, to end: Int) {
+        pieces.append(MarkdownPart.Piece(
+            place: NSRange(location: from, length: end - from), source: source(block.source), isVerbatim: false
         ))
     }
 

@@ -81,10 +81,13 @@ bool endsShape(std::string_view text, ByteOffset place) {
                                [&](const MarkdownShape& shape) { return std::cmp_equal(shape.end, place.value); });
 }
 
-bool keepsCells(std::string_view text, ByteOffset place, const std::vector<TextChange>& changes) {
-    const auto offset = static_cast<std::size_t>(place.value);
+bool keepsCells(std::string_view text, const std::vector<Selection>& selections,
+                const std::vector<TextChange>& changes) {
     const auto isAround = [&](const MarkdownShape& shape) {
-        return shape.isTable && shape.start <= offset && offset <= shape.end;
+        return shape.isTable && std::ranges::any_of(selections, [&](const Selection& selection) {
+                   return std::cmp_less_equal(shape.start, selection.head.value) &&
+                          std::cmp_less_equal(selection.head.value, shape.end);
+               });
     };
     const std::vector<MarkdownShape> before = markdownShapes(text);
     if (std::ranges::none_of(before, isAround)) {

@@ -33,20 +33,10 @@ struct MarkdownEditingTests {
     End
     """
 
-    private struct Screen {
-        var parts = MarkdownParts()
-        let text = NSMutableAttributedString()
-        var string: NSString { text.string as NSString }
-    }
+    private typealias Screen = MarkdownScreen
 
     private func screen(_ markdown: String, cursor: Int = 0) -> Screen {
-        var screen = Screen()
-        let update = MarkdownReading.readNow(.init(
-            text: DocumentText(markdown), look: look, toggled: [], shown: nil, isAllNew: false, cursor: cursor
-        ))
-        update.parts.forEach { screen.text.append($0.text) }
-        _ = screen.parts.replace(update.replaced, with: update.parts, sources: update.sources)
-        return screen
+        MarkdownScreen(markdown, cursor: cursor, in: look)
     }
 
     @Test func everyPlaceTheCursorCanBeIsAPlaceInTheFile() throws {

@@ -74,7 +74,7 @@ What's typed passes through these, and what other programs and devices change co
 1. **`SearchPattern`** is a query that's ready to be looked for, and also makes what replaces a match.
 2. **`SearchJob`** looks through a whole text. The app runs it on another thread, and hands it back.
 3. **`MatchList`** has what was found in one `DocumentView`, and keeps it with the text. Plain text that's typed is looked at again there and then, and anything more waits for another job.
-4. **`EditorFinding`,** in the Mac app, runs the jobs, and does what was asked for once there's an answer.
+4. **`EditorFinding`,** in the Mac app, runs the jobs, and does what was asked for once there's an answer. A `FindingPlace` is where it shows that: the code, or a Markdown preview that's being edited.
 
 ## Changes since the last commit
 

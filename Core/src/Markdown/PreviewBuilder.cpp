@@ -10,6 +10,7 @@
 #include <charconv>
 #include <limits>
 #include <optional>
+#include <ranges>
 #include <utility>
 
 namespace transom {
@@ -24,6 +25,8 @@ constexpr std::int32_t kMostColumns = 200;
 constexpr std::int32_t kMostRowsSpanned = 1000;
 // Code this long is shown without colors.
 constexpr std::size_t kLongestHighlighted = 200'000;
+// Less for a block that's edited as its code, since all of it is highlighted again for each letter.
+constexpr std::size_t kLongestWritten = 50'000;
 
 std::optional<double> number(std::string_view text) {
     text = markdown::trimmed(text);
@@ -162,6 +165,7 @@ void PreviewBuilder::add(const Element& element, Context context) {
     case Tag::Root:
     case Tag::Inline:
     case Tag::Source:
+    case Tag::WrittenCode:
         addInside(element, context);
         return;
     case Tag::Text:
@@ -249,6 +253,9 @@ void PreviewBuilder::add(const Element& element, Context context) {
         return;
     case Tag::Footnote:
         addBlock(PreviewBlockKind::Footnote, element, context);
+        return;
+    case Tag::Written:
+        addWritten(element, context);
         return;
     case Tag::List:
     case Tag::NumberedList:
@@ -484,7 +491,39 @@ void PreviewBuilder::addFrontMatter(const Element& element) {
     leaf_ = -1;
     cutLastNewline(index);
     highlight(index, "yaml");
+    if (isForEditing_) {
+        addFrontMatterFences(index, element);
+    }
     closeBlock(index);
+}
+
+// The code comes first, and then what it looks like.
+void PreviewBuilder::addWritten(const Element& element, const Context& context) {
+    closeLeaf();
+    Context inside = context;
+    inside.isCode = true;
+    inside.keepsSpaces = true;
+    const std::int32_t index = openBlock(PreviewBlockKind::Written, element.source, inside);
+    leaf_ = index;
+    const Element& code = this->element(element.firstChild);
+    addInside(code, inside);
+    leaf_ = -1;
+    if (std::cmp_less_equal(element.source.length(), kLongestWritten)) {
+        highlight(index, "markdown");
+    }
+    for (std::int32_t child = code.next; child >= 0; child = this->element(child).next) {
+        add(this->element(child), context);
+    }
+    closeLeaf();
+    closeBlock(index);
+    PreviewBlock& added = block(index);
+    added.isChosen = element.isChosen;
+    const auto holds = preview_.blocks_ | std::views::drop(index + 1);
+    if (std::ranges::all_of(holds, [](const PreviewBlock& each) { return each.kind == PreviewBlockKind::Group; })) {
+        const bool isKnown = element.hidden != PreviewHidden::None;
+        added.hidden = isKnown ? element.hidden : PreviewHidden::Html;
+        added.hiddenCount = isKnown ? element.level : 1;
+    }
 }
 
 // MARK: Text
@@ -844,7 +883,7 @@ std::uint64_t PreviewBuilder::fingerprint(const PreviewBlock& first, std::int32_
         addNumbers({static_cast<int>(block.kind), block.end - start, block.runCount, static_cast<int>(block.alignment),
                     block.hasSpacing, block.level, static_cast<int>(block.alert), block.number, block.isNumbered,
                     static_cast<int>(block.task), block.rows, block.columns, block.row, block.column, block.isHeader,
-                    block.isOpen});
+                    block.isOpen, static_cast<int>(block.hidden), block.hiddenCount, block.isChosen});
         addSource(block.source);
         if (block.task != PreviewTask::None) {
             addSource(block.taskSource);
@@ -886,9 +925,20 @@ std::uint64_t PreviewBuilder::fingerprint(const PreviewBlock& first, std::int32_
 
 void PreviewBuilder::addParts() {
     const auto count = static_cast<std::int32_t>(preview_.blocks_.size());
+    bool isFootnote = false;
     for (std::int32_t index = 0; index < count;) {
         const PreviewBlock& first = block(index);
-        preview_.parts_.push_back({.block = index, .source = first.source, .fingerprint = fingerprint(first, index)});
+        if (isForEditing_ && first.kind == PreviewBlockKind::Footnotes) {
+            isFootnote = true;
+            ++index;
+            continue;
+        }
+        // The first footnote has a line above it.
+        const bool isFirst = isFootnote && (preview_.parts_.empty() || !preview_.parts_.back().isFootnote);
+        preview_.parts_.push_back({.block = index,
+                                   .source = first.source,
+                                   .fingerprint = fingerprint(first, index) + (isFirst ? 1 : 0),
+                                   .isFootnote = isFootnote});
         index = first.end;
     }
 }

@@ -56,6 +56,7 @@ private:
     void addCodeText(const Element& element, const Context& context);
     void cutLastNewline(std::int32_t index);
     void addFrontMatter(const Element& element);
+    void addWritten(const Element& element, const Context& context);
 
     std::int32_t openBlock(PreviewBlockKind kind, ByteRange source, const Context& context);
     void closeBlock(std::int32_t index);
@@ -68,6 +69,7 @@ private:
     // For editing, in PreviewCovering.cpp.
     void noteForEditing(const Element& element);
     void addFences(std::int32_t index, const Element& element, ByteOffset text);
+    void addFrontMatterFences(std::int32_t index, const Element& element);
     [[nodiscard]] PreviewRun fenceRun(std::string_view text, ByteRange source, ByteRange span);
     void coverLeaf(std::int32_t index);
     [[nodiscard]] ByteRange coveredRange(const PreviewBlock& leaf, std::vector<PreviewRun>& runs);

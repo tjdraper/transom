@@ -49,7 +49,7 @@ extension MarkdownFilePreview {
         parts.toggle(details, inPart: index)
         let part = MarkdownBuilder.part(
             Int32(index), of: shown.preview, look: look, toggled: parts.toggled[index],
-            cursors: editing.map { [$0.cursor, $0.anchor] } ?? []
+            cursors: editing?.ends ?? []
         )
         replace(index ..< index + 1, with: [part], sources: parts.sources)
         if let readText {

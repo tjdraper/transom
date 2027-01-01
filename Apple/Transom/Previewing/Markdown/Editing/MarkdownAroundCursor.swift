@@ -3,31 +3,29 @@ import AppKit
 import CxxStdlib
 import TransomCore
 
-/// Marks, fences, and what images are written with, which only show while the cursor is in what they belong to.
+/// Marks, fences, and the code of images, HTML, and the like, which only show while a cursor is in what they belong to.
 extension MarkdownEditing {
-    /// Shows what's around the code or the image that the cursor is in.
+    /// Shows what the code, the image, or the HTML that a cursor is in is written with.
     func showWritten() {
         isShowingWhile {
             keepingLine {
-                guard let preview, preview.showWritten(at: [anchor, cursor]) else {
+                guard let preview, preview.showWritten(at: ends) else {
                     return
                 }
-                let places = [anchor, cursor].map { preview.parts.place(ofSource: $0, in: text) }.sorted()
-                view.setSelectedRange(NSRange(location: places[0], length: places[1] - places[0]))
+                view.setSelectedRange(place(of: canvas.textView.primarySelection()))
                 // AppKit leaves out the lower edge of a box that grew.
                 view.needsDisplay = true
             }
         }
     }
 
-    /// Shows the marks of what the cursor is in, and hides the others.
-    func showMarks(_ anchor: Int, _ head: Int) {
+    /// Shows the marks of what the cursors are in, and hides the others.
+    func showMarks() {
         guard let parts = preview?.parts, let storage = view.textStorage else {
             return
         }
-        let here = Set([anchor, head].map { source in
-            max(parts.sources.partitionPoint { $0 <= source } - 1, 0)
-        })
+        let spans = spans
+        let here = Set(ends.map(parts.part(ofSource:)))
         var changed: [(NSRange, isShown: Bool)] = []
         var stillShown: Set<UUID> = []
         for (index, part) in parts.parts.enumerated() where here.contains(index) || withMarks.contains(part.id) {
@@ -36,11 +34,11 @@ extension MarkdownEditing {
                     continue
                 }
                 let start = parts.sources[index]
-                let isShown = transom.MarkdownPreview.showsMark(
-                    .init(start: .init(value: Int64(span.lowerBound + start)),
-                          end: .init(value: Int64(span.upperBound + start))),
-                    .init(value: Int64(anchor)), .init(value: Int64(head))
+                let range = transom.ByteRange(
+                    start: .init(value: Int64(span.lowerBound + start)),
+                    end: .init(value: Int64(span.upperBound + start))
                 )
+                let isShown = spans.contains { transom.MarkdownPreview.showsMark(range, $0.anchor, $0.head) }
                 let place = NSRange(location: piece.place.location + parts.places[index], length: piece.place.length)
                 if isShown {
                     stillShown.insert(part.id)
@@ -59,7 +57,7 @@ extension MarkdownEditing {
                 storage.beginEditing()
                 changed.forEach { show($0.isShown, at: $0.0, in: storage) }
                 storage.endEditing()
-                view.settle()
+                view.settleSoon()
             }
         }
     }
@@ -106,6 +104,46 @@ extension MarkdownEditing {
         if isSeen, pane.top == top, moved != 0 {
             pane.scroll(to: top + moved)
         }
+    }
+}
+
+extension MarkdownFilePreview {
+    /// Whether some of the file is all in one block that's edited as its code.
+    func isInWritten(_ range: Range<Int>) -> Bool {
+        let index = parts.part(ofSource: range.lowerBound)
+        guard parts.parts.indices.contains(index) else {
+            return false
+        }
+        let written = parts.parts[index].written, start = parts.sources[index]
+        return written.whole.contains { number in
+            let source = written.sources[number]
+            return source.lowerBound + start <= range.lowerBound && range.upperBound <= source.upperBound + start
+        }
+    }
+
+    /// Shows what the blocks of code and the images that the cursor is in are written with, and hides it around the
+    /// others. Returns whether anything changed.
+    func showWritten(at cursors: [Int]) -> Bool {
+        // Otherwise, the next reading has it.
+        guard isCurrent, isUpToDate, let shown else {
+            return false
+        }
+        let changed = parts.parts.indices.filter { index in
+            let written = parts.parts[index].written
+            let places = cursors.map { $0 - parts.sources[index] }
+            return !written.sources.isEmpty && written.around(places) != written.shown
+        }
+        guard !changed.isEmpty else {
+            return false
+        }
+        let look = look
+        for index in changed {
+            let part = MarkdownBuilder.part(
+                Int32(index), of: shown.preview, look: look, toggled: parts.toggled[index], cursors: cursors
+            )
+            replace(index ..< index + 1, with: [part], sources: parts.sources)
+        }
+        return true
     }
 }
 #endif

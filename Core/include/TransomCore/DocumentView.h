@@ -31,6 +31,7 @@ namespace transom {
 class MarkdownBlocks;
 class MarkdownCode;
 class MarkdownTables;
+class MarkdownWritten;
 class MatchList;
 class Surroundings;
 struct FormattedMarkdown;
@@ -59,7 +60,9 @@ struct BracketPair {
 };
 
 // What the cursor is in on screen, in a Markdown file's preview. It saves reading the file again for each letter.
-enum class PreviewPlace : std::uint8_t { Text, Code, Cell };
+// `Written` is what's edited as its code, such as HTML, and a file's settings.
+enum class PreviewPlace : std::uint8_t { Text, Code, Cell, Written };
+using PreviewPlaces = std::vector<PreviewPlace>;
 
 struct SelectionSpan {
     ByteOffset anchor;
@@ -206,8 +209,8 @@ public:
     void joinInPreview(ByteRange between);
     // Tab and ⇧Tab in a table. After its last cell comes a new row.
     bool goToCell(bool isBackward);
-    // The same in a block of code.
-    bool indentCode(bool isOut);
+    // The same in a block of code, or in what's edited as its code.
+    bool indentCode(bool isOut, PreviewPlace place);
     // Goes to the empty line below a block of code that's the last thing in the file, when there is one.
     bool goBelowCode();
     // The items of a list with a selection, moved into the item before them or out of the one they're in. False when
@@ -217,8 +220,21 @@ public:
     // Takes off the innermost mark in front of a line's text: a task's box, an item's marker, or a quote's `>`. False
     // when there is none.
     bool removeBlockMark(ByteOffset textStart);
+    // What Backspace does at the start of a footnote's text: one that's empty goes, and the cursor goes to what refers
+    // to it. False when there's text in it.
+    bool removeEmptyFootnote(ByteOffset textStart);
     // Checks a task's box, or clears it. False when there's no box there.
     bool toggleTask(ByteOffset box);
+
+    // `typeInPreview` at every cursor, each with what it's in. Where it would break a table or a block of code, nothing
+    // changes, and it's false when that's so everywhere. As many lines as there are cursors go one to each.
+    bool typeAtEachCursor(const std::string& text, const PreviewPlaces& places);
+    // For any other key, when there are several cursors. Between the first and the last of these, `goToCursor` leaves
+    // only one of them, and then the key does what it does there. The last cursor goes first, so that places in the
+    // file that were found for the others before still hold. All of it is one undo step.
+    void startEachCursor();
+    void goToCursor(std::int32_t index);
+    void finishEachCursor();
 
     // Does one of the Format menu's commands to the selections of a Markdown file, or undoes it when all of what's
     // selected has it already. False when there's nothing there that it can be done to, and then nothing changes.
@@ -337,6 +353,14 @@ private:
         std::vector<Selection> selectionsBefore;
         std::int32_t primaryBefore = 0;
     };
+    // While each cursor has its turn.
+    struct Turns {
+        std::vector<Selection> before;
+        std::vector<Selection> selections;
+        std::int32_t primary = 0;
+        // The one whose turn it is, or -1.
+        std::int32_t current = -1;
+    };
     struct ScrollAnchor {
         LineIndex line;
         double row = 0;
@@ -354,9 +378,18 @@ private:
     bool apply(const FormattedMarkdown* formatted, Document::EditKind kind);
     [[nodiscard]] MarkdownTables markdownTables(const std::string& text) const;
     [[nodiscard]] MarkdownCode markdownCode(const std::string& text) const;
+    [[nodiscard]] MarkdownWritten markdownWritten(const std::string& text) const;
     bool replaceInPreview(const std::string& text, PreviewPlace place, Document::EditKind kind);
     void typeInParagraph(const std::string& text);
     [[nodiscard]] bool isPlainInPreview(const std::string& text, PreviewPlace place) const;
+    [[nodiscard]] bool isPlainInPreview(const std::string& text, PreviewPlace place, ByteRange range) const;
+    [[nodiscard]] bool isPlainAtEachCursor(const std::string& text, const PreviewPlaces& places) const;
+    bool typeInWritten(const std::string& text);
+    bool removeInWritten();
+    bool insertWrittenParagraph();
+    // The ends of a comment, which come with its start and can be typed over. False when it's neither.
+    bool typeCommentEnd(const std::string& text);
+    [[nodiscard]] bool isInSettings(ByteRange range, const std::string& with) const;
     [[nodiscard]] bool startsTable(ByteOffset place) const;
     void leaveImage();
     bool changeMarkdown(const std::function<std::vector<TextChange>(const MarkdownBlocks&)>& change);
@@ -374,6 +407,8 @@ private:
     void textArrived(ByteRange range);
     void linesChanged(const ChangedLines& lines, const LineEdit& edit);
     void moveSelections(ByteRange removed, std::int64_t inserted);
+    // The same for those whose turn it isn't.
+    void moveWaiting(ByteRange removed, std::int64_t inserted);
     void settleSelections();
     void takeSelections(const std::vector<Selection>& selections);
     [[nodiscard]] std::vector<std::pair<Place, Place>> places() const;
@@ -500,6 +535,7 @@ private:
     std::vector<Selection> columnSelections_;
     bool isUnsettled_ = false;
     std::optional<Marked> marked_;
+    std::optional<Turns> turns_;
 };
 
 } // namespace transom

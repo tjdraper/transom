@@ -30,6 +30,31 @@ nonisolated struct MarkdownMarks {
         ])
     }
 
+    /// What stands for something that doesn't show.
+    func hidden(_ block: transom.PreviewBlock) -> NSAttributedString {
+        let count = Int(block.hiddenCount), isOne = count == 1
+        let name: String
+        switch block.hidden {
+        case .Links where isOne: name = String(localized: "Link address")
+        case .Links: name = String(localized: "\(count) link addresses")
+        case .Comment where isOne: name = String(localized: "Comment")
+        case .Comment: name = String(localized: "\(count) comments")
+        case .Footnote where isOne: name = String(localized: "Unused footnote")
+        case .Footnote: name = String(localized: "\(count) unused footnotes")
+        case .Html: name = String(localized: "HTML")
+        default: name = String(localized: "\(count) hidden parts")
+        }
+        let size = look.textSize * 0.8
+        let symbol = symbol(
+            "chevron.left.forwardslash.chevron.right", name: "", color: look.secondary, size: size, isLowered: true
+        )
+        let line = NSMutableAttributedString(attributedString: symbol)
+        line.append(NSAttributedString(string: " " + name, attributes: [
+            .font: look.prose(size: size, isBold: false, isItalic: false), .foregroundColor: look.secondary,
+        ]))
+        return line
+    }
+
     func title(of alert: transom.PreviewAlert) -> NSAttributedString {
         let (name, symbol) = switch alert {
         case .Tip: (String(localized: "Tip"), "lightbulb")
@@ -46,7 +71,8 @@ nonisolated struct MarkdownMarks {
     }
 
     private func symbol(
-        _ symbol: String, name: String, color: NSColor, behind: NSColor? = nil, size: CGFloat? = nil
+        _ symbol: String, name: String, color: NSColor, behind: NSColor? = nil, size: CGFloat? = nil,
+        isLowered: Bool = false
     ) -> NSAttributedString {
         let configuration = NSImage.SymbolConfiguration(pointSize: size ?? look.textSize, weight: .medium)
             .applying(.init(paletteColors: [color] + [behind].compactMap(\.self)))
@@ -54,7 +80,7 @@ nonisolated struct MarkdownMarks {
         attachment.image = NSImage(systemSymbolName: symbol, accessibilityDescription: name)?
             .withSymbolConfiguration(configuration)
         if let bounds = attachment.image?.size {
-            let drop = size == nil ? look.scaled(3) : 0
+            let drop = size == nil ? look.scaled(3) : isLowered ? look.scaled(2) : 0
             attachment.bounds = CGRect(x: 0, y: -drop, width: bounds.width, height: bounds.height)
         }
         return NSAttributedString(attachment: attachment)

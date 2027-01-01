@@ -156,8 +156,10 @@ int main(int count, char** values) {
         testFolding();
         testHighlighting();
         testMarkdown();
+        testMarkdownCursors();
         testMarkdownFormats();
         testMarkdownKeys();
+        testMarkdownWritten();
         testNameQueries();
         testThemes();
     }

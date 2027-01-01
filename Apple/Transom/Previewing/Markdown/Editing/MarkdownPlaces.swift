@@ -5,17 +5,17 @@ import Foundation
 extension MarkdownParts {
     /// Where on screen a place in the file is. What has none is taken to the nearest text before it.
     func place(ofSource source: Int, in text: NSString) -> Int {
-        let index = max(sources.partitionPoint { $0 <= source } - 1, 0)
+        let index = part(ofSource: source)
         guard parts.indices.contains(index) else {
             return 0
         }
         let inside = source - sources[index], pieces = parts[index].pieces
         // What an image is written with starts at the same place as the image, which comes first.
         guard let piece = pieces.last(where: {
-            $0.source.lowerBound <= inside && inside <= $0.source.upperBound
+            $0.source.lowerBound <= inside && inside <= $0.source.upperBound && !$0.isAdded
                 && !($0.isImageCode && inside == $0.source.lowerBound)
         })
-            ?? pieces.last(where: { $0.source.upperBound < inside }) ?? pieces.first else {
+            ?? pieces.last(where: { $0.source.upperBound < inside && !$0.isAdded }) ?? pieces.first else {
             return places[index]
         }
         let start = places[index] + piece.place.location
@@ -108,8 +108,10 @@ extension MarkdownParts {
     /// Takes in a change to plain text before the file has been read again, so that it's on screen right away.
     /// Returns the text it replaces there, or nil when it takes a reading to know what the change does.
     mutating func take(_ change: Range<Int>, with added: String, in text: NSString) -> (part: Int, place: NSRange)? {
-        let index = sources.partitionPoint { $0 <= change.lowerBound } - 1
-        guard parts.indices.contains(index), !added.contains(where: \.isNewline) else {
+        let index = part(ofSource: change.lowerBound)
+        // A footnote can be written inside of another part, which then has to be read again too.
+        guard parts.indices.contains(index), sources[index] <= change.lowerBound, !added.contains(where: \.isNewline),
+              !parts[index].isFootnote || !isInOther(change.lowerBound) else {
             return nil
         }
         let start = change.lowerBound - sources[index], end = change.upperBound - sources[index]
@@ -131,16 +133,22 @@ extension MarkdownParts {
         for after in index + 1 ..< places.count {
             places[after] += added.utf16.count - place.length
         }
-        for after in parts.indices where after > index {
-            sources[after] += added.utf8.count - (end - start)
+        for other in parts.indices where other != index && sources[other] > change.lowerBound {
+            sources[other] += added.utf8.count - (end - start)
         }
         return (index, NSRange(location: place.location + places[index], length: place.length))
+    }
+
+    private func isInOther(_ source: Int) -> Bool {
+        let index = sources[..<parts.partitionPoint { !$0.isFootnote }].partitionPoint { $0 <= source } - 1
+        return index >= 0 && source < sources[index] + parts[index].sourceLength
     }
 }
 
 private extension MarkdownPart {
     mutating func grow(piece number: Int, at byte: Int, bytes: Int, units: Int) {
         length += units
+        sourceLength += bytes
         let grown = pieces[number]
         for index in pieces.indices {
             if index == number {

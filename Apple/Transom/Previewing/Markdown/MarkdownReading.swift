@@ -33,9 +33,11 @@ nonisolated enum MarkdownReading {
         /// What's on screen, unless all of it has to be made again, as in another look.
         let shown: Shown?
         let isAllNew: Bool
-        /// Where the cursor is in the file, for editing, and the other end of what's selected.
+        /// Where the cursor is in the file, for editing, and both ends of everything that's selected.
         var cursor = 0
-        var anchor: Int?
+        var ends: [Int] = []
+        /// Whether the block with the cursor is shown as its code.
+        var isBlockAsCode = false
     }
 
     @concurrent
@@ -46,7 +48,8 @@ nonisolated enum MarkdownReading {
     static func readNow(_ request: Request) -> Update {
         let preview: transom.MarkdownPreview = if request.look.isEditing {
             transom.MarkdownPreview.readForEditing(
-                request.shown?.preview, request.text.rope, .init(value: Int64(request.cursor))
+                request.shown?.preview, request.text.rope, .init(value: Int64(request.cursor)),
+                request.isBlockAsCode
             )
         } else if let earlier = request.shown?.preview {
             transom.MarkdownPreview.readAfter(earlier, request.text.rope)
@@ -64,7 +67,7 @@ nonisolated enum MarkdownReading {
             MarkdownBuilder.part(
                 Int32(index), of: preview, look: request.look,
                 toggled: index < count - sameEnd ? request.toggled[index] : [],
-                cursors: request.look.isEditing ? [request.cursor, request.anchor ?? request.cursor] : []
+                cursors: request.look.isEditing ? [request.cursor] + request.ends : []
             )
         }
         return Update(

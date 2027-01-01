@@ -33,12 +33,17 @@ nonisolated final class MarkdownBuilder {
         _ index: Int32, of preview: transom.MarkdownPreview, look: MarkdownLook, toggled: Set<Int>, cursors: [Int] = []
     ) -> MarkdownPart {
         let part = preview.part(index)
+        let isFirstNote = part.isFootnote && (index == 0 || !preview.part(index - 1).isFootnote)
         let builder = MarkdownBuilder(part, of: preview, look: look, toggled: toggled, cursors: cursors)
         var context = Context()
+        context.isQuiet = part.isFootnote
+        if isFirstNote {
+            builder.addLineAcross(context)
+        }
         builder.add(part.block, &context)
         return MarkdownPart(
-            fingerprint: part.fingerprint, text: builder.draft.text, pieces: builder.draft.pieces,
-            leaves: builder.draft.leaves, written: builder.draft.written
+            part, text: builder.draft.text, pieces: builder.draft.pieces, leaves: builder.draft.leaves,
+            written: builder.draft.written
         )
     }
 
@@ -84,6 +89,7 @@ nonisolated final class MarkdownBuilder {
         case .List: addList(index, &context)
         case .Item, .Footnote: addItem(index, &context)
         case .Table: addTable(index, &context)
+        case .Written: addWritten(index, &context)
         default: addGroup(index, &context)
         }
     }
@@ -168,7 +174,8 @@ nonisolated final class MarkdownBuilder {
         }
         draft.insert(marker, at: from)
         let target = MarkdownTarget(.details(ordinal))
-        let summary = NSRange(location: from, length: draft.length - from)
+        // Anywhere else, a click puts the cursor there when it can be edited.
+        let summary = NSRange(location: from, length: look.isEditing ? marker.length : draft.length - from)
         draft.text.enumerateAttribute(.link, in: summary) { link, range, _ in
             if link == nil {
                 draft.text.addAttributes([.link: target, .toolTip: ""], range: range)
@@ -234,20 +241,43 @@ nonisolated final class MarkdownBuilder {
         draft.addSpacer(spacing / 2, in: context.boxes)
     }
 
-    private func addRule(_ index: Int32, _ context: Context) {
+    private func addLineAcross(_ context: Context) {
         let box = NSTextBlock.rule(color: look.border)
         place(box, in: context)
         let style = NSMutableParagraphStyle()
         style.textBlocks = context.boxes + [box]
         style.maximumLineHeight = 4
-        let from = draft.length
         draft.addNewline([.font: NSFont.systemFont(ofSize: 2), .paragraphStyle: style])
+    }
+
+    private func addRule(_ index: Int32, _ context: Context) {
+        let from = draft.length
+        addLineAcross(context)
         draft.addPlace(for: block(index), at: from)
         draft.addLeaf(index, block(index), from: from)
     }
 
+    /// The code of something while the cursor is in it, and otherwise what it looks like. When there's nothing to see
+    /// of it, that's a line that says what it is.
+    private func addWritten(_ index: Int32, _ context: inout Context) {
+        let block = block(index)
+        if draft.showsWritten(block) {
+            addCode(index, &context)
+            // Those inside it still count, so that showing it never changes which the others are.
+            detailsCount += (index + 1 ..< block.end).count { self.block($0).kind == .Details }
+        } else if block.hidden == .None {
+            addInside(index, &context)
+        } else {
+            let from = draft.length
+            addLine(marks.hidden(block), in: &context, spacing: spacing)
+            draft.addPiece(for: block, from: from, to: draft.length - 1)
+            draft.addLeaf(index, block, from: from)
+        }
+    }
+
     private func addCode(_ index: Int32, _ context: inout Context) {
-        addInside(MarkdownCodeBox(color: look.codeBackground), &context) { inside in
+        let isWritten = [.Written, .FrontMatter].contains(block(index).kind)
+        addInside(MarkdownCodeBox(color: look.codeBackground, isWritten: isWritten), &context) { inside in
             let from = draft.length
             var attributes = look.code.attributes(color: look.text.cgColor)
             let paragraph = attributes[.paragraphStyle] as? NSParagraphStyle

@@ -54,7 +54,7 @@ void PreviewBuilder::noteForEditing(const Element& element) {
     }
     if (element.tag == Tag::Text) {
         isInHtml_ = isInHtml_ || element.origin == Origin::HtmlBlock;
-    } else if (element.tag != Tag::Break && element.origin != Origin::HtmlBlock) {
+    } else if (element.tag != Tag::Break && element.origin != Origin::HtmlBlock && !element.source.isEmpty()) {
         spans_.push_back(element.source);
     }
 }
@@ -124,6 +124,38 @@ void PreviewBuilder::addFences(std::int32_t index, const Element& element, ByteO
     preview_.runs_.insert(preview_.runs_.end(), runs.begin(), runs.end());
     block(index).runCount = static_cast<std::int32_t>(runs.size());
     block(index).source = span;
+}
+
+// The lines around a file's settings, as a block of code has its fences.
+void PreviewBuilder::addFrontMatterFences(std::int32_t index, const Element& element) {
+    const std::size_t start = transom::index(element.source.start);
+    const std::size_t end = transom::index(element.source.end);
+    const std::size_t firstEnd = lineEnd(file_, start);
+    const std::size_t text = nextLine(file_, firstEnd);
+    const std::size_t last = file_.substr(0, end).rfind('\n') + 1;
+    const auto first = static_cast<std::ptrdiff_t>(block(index).firstRun);
+    std::vector<PreviewRun> code(preview_.runs_.begin() + first, preview_.runs_.end());
+    std::vector<PreviewRun> runs;
+    const auto add = [&](std::string_view shown, std::size_t from, std::size_t until) {
+        runs.push_back(fenceRun(shown, {.start = offsetOf(from), .end = offsetOf(until)}, element.source));
+    };
+    add(file_.substr(start, firstEnd - start), start, firstEnd);
+    add("\n", firstEnd, text);
+    if (code.empty() && text < last) {
+        // An empty line.
+        PreviewRun empty;
+        empty.source = {.start = offsetOf(text), .end = offsetOf(text)};
+        empty.textStart = static_cast<std::int64_t>(preview_.text_.size());
+        code.push_back(empty);
+    }
+    runs.insert(runs.end(), code.begin(), code.end());
+    if (!code.empty()) {
+        add("\n", transom::index(code.back().source.end), last);
+    }
+    add(file_.substr(last, end - last), last, end);
+    preview_.runs_.resize(static_cast<std::size_t>(first));
+    preview_.runs_.insert(preview_.runs_.end(), runs.begin(), runs.end());
+    block(index).runCount = static_cast<std::int32_t>(runs.size());
 }
 
 // From the first of its marks to the end of its last line.
@@ -224,25 +256,29 @@ void PreviewBuilder::coverGap(ByteRange gap, std::vector<PreviewRun>& runs) {
             return;
         }
     }
-    const std::string_view text = textOf(file_, gap);
-    if (hasOnly(text, kSpaces)) {
+    const auto addSpaces = [&](ByteRange spaces) {
         PreviewRun run;
         if (!runs.empty() && runs.back().kind == PreviewRunKind::Text) {
             run.styles = runs.back().styles;
             run.link = runs.back().link;
         }
-        run.source = gap;
+        run.source = spaces;
         run.textStart = static_cast<std::int64_t>(preview_.text_.size());
-        run.textLength = gap.length();
-        preview_.text_ += text;
+        run.textLength = spaces.length();
+        preview_.text_ += textOf(file_, spaces);
         runs.push_back(run);
+    };
+    if (hasOnly(textOf(file_, gap), kSpaces)) {
+        addSpaces(gap);
         return;
     }
     // `***` can be the end of one thing and of another around it.
     ByteOffset start = gap.start;
     const auto add = [&](ByteOffset end) {
         const ByteRange mark{.start = start, .end = end};
-        if (!mark.isEmpty()) {
+        if (!mark.isEmpty() && hasOnly(textOf(file_, mark), kSpaces)) {
+            addSpaces(mark);
+        } else if (!mark.isEmpty()) {
             runs.push_back(markRun(mark, spanAround(mark)));
         }
         start = end;
@@ -258,6 +294,11 @@ void PreviewBuilder::coverGap(ByteRange gap, std::vector<PreviewRun>& runs) {
 void PreviewBuilder::coverLeaf(std::int32_t index) {
     const auto first = static_cast<std::ptrdiff_t>(block(index).firstRun);
     std::vector<PreviewRun> found(preview_.runs_.begin() + first, preview_.runs_.end());
+    // The ways back from a footnote come after all that's written in it.
+    const auto isWritten = [](const PreviewRun& run) { return run.isVerbatim || !run.source.isEmpty(); };
+    const auto written = std::ranges::find_if(found.rbegin(), found.rend(), isWritten).base();
+    const std::vector<PreviewRun> added(written, found.end());
+    found.erase(written, found.end());
     const ByteRange covered = coveredRange(block(index), found);
     // Those around others come first.
     std::ranges::sort(spans_, [](const ByteRange& left, const ByteRange& right) {
@@ -276,6 +317,13 @@ void PreviewBuilder::coverLeaf(std::int32_t index) {
     for (PreviewRun& run : found) {
         coverGap({.start = place, .end = run.source.start}, runs);
         place = std::max(place, run.source.end);
+        // The spaces in front of a line break are only part of it, up to where someone is typing.
+        const ByteRange typed{.start = run.source.start, .end = cursor_};
+        if (!run.isVerbatim && run.source.start < cursor_ && cursor_ < run.source.end &&
+            hasOnly(textOf(file_, typed), kSpaces)) {
+            coverGap(typed, runs);
+            run.source.start = cursor_;
+        }
         const bool isEscaped = run.kind == PreviewRunKind::Text && !run.isVerbatim && run.textLength == 1 &&
                                run.source.length() == 2 && file_[transom::index(run.source.start)] == '\\';
         if (isEscaped) {
@@ -300,6 +348,7 @@ void PreviewBuilder::coverLeaf(std::int32_t index) {
         empty.textStart = static_cast<std::int64_t>(preview_.text_.size());
         runs.push_back(empty);
     }
+    runs.insert(runs.end(), added.begin(), added.end());
     preview_.runs_.resize(static_cast<std::size_t>(first));
     preview_.runs_.insert(preview_.runs_.end(), runs.begin(), runs.end());
     block(index).runCount = static_cast<std::int32_t>(runs.size());

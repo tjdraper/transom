@@ -37,8 +37,10 @@ ByteRange withWholeShapes(std::string_view text, ByteRange range);
 // Whether a table or a block of code ends there.
 bool endsShape(std::string_view text, ByteOffset place);
 
-// Whether a table that's around a place has as many cells after some changes, whatever those say.
-bool keepsCells(std::string_view text, ByteOffset place, const std::vector<TextChange>& changes);
+// Whether every table has as many cells after some changes as before, whatever those say. It only matters with a
+// selection in one.
+bool keepsCells(std::string_view text, const std::vector<Selection>& selections,
+                const std::vector<TextChange>& changes);
 
 // Whether some changes leave every table and every block of code as it is, apart from those they remove all of.
 bool keepsShapes(std::string_view text, const std::vector<TextChange>& changes);

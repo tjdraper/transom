@@ -9,6 +9,8 @@ final class MarkdownPane: NSView, ZoomableView {
     let textView: MarkdownTextView
     let scrollView = NSScrollView()
     private(set) lazy var finding = MarkdownFinding(in: self)
+    /// The one that finds in the file's own text, for editing.
+    weak var findBar: FindBar?
     /// Called when it's zoomed.
     var onZoom: (() -> Void)?
     /// Called when it's scrolled by someone, and not to follow the code.
@@ -58,8 +60,9 @@ final class MarkdownPane: NSView, ZoomableView {
 
     override func layout() {
         super.layout()
-        let top = finding.bar?.height ?? 0
-        finding.bar?.frame = NSRect(x: 0, y: 0, width: bounds.width, height: top)
+        let bar = findBar ?? finding.bar
+        let top = bar?.height ?? 0
+        bar?.frame = NSRect(x: 0, y: 0, width: bounds.width, height: top)
         let frame = NSRect(x: 0, y: top, width: bounds.width, height: max(bounds.height - top, 0))
         guard scrollView.frame != frame else {
             return

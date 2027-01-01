@@ -417,6 +417,7 @@ void Document::applyChange(ByteRange removed, const Rope& inserted, const Docume
     for (DocumentView* view : views_) {
         view->linesChanged(lines, edit);
         view->matches_->textChanged(removed, inserted.byteCount());
+        view->moveWaiting(removed, inserted.byteCount());
         if (view != editor) {
             view->moveSelections(removed, inserted.byteCount());
         }
@@ -580,8 +581,29 @@ void Document::replaceFromElsewhere(const Rope& text) {
     text_ = text;
 }
 
+void Document::finishCollecting(std::vector<Selection> selectionsBefore, std::vector<Selection> selectionsAfter) {
+    std::vector<Transaction> collected = std::exchange(collected_, std::nullopt).value_or(std::vector<Transaction>{});
+    if (collected.empty()) {
+        return;
+    }
+    Transaction whole{.changes = {},
+                      .selectionsBefore = std::move(selectionsBefore),
+                      .selectionsAfter = std::move(selectionsAfter),
+                      .kind = collected.front().kind,
+                      .keepsLines = false};
+    for (Transaction& each : collected) {
+        whole.kind = each.kind == whole.kind ? whole.kind : EditKind::Other;
+        std::ranges::move(each.changes, std::back_inserter(whole.changes));
+    }
+    record(std::move(whole));
+}
+
 void Document::record(Transaction transaction) {
     redo_.clear();
+    if (collected_) {
+        collected_->push_back(std::move(transaction));
+        return;
+    }
     const bool isJoining = transaction.kind == EditKind::Following || transaction.kind == EditKind::Tidying;
     if (isJoining && !undo_.empty()) {
         Transaction& previous = undo_.back();

@@ -1,7 +1,9 @@
 #pragma once
 
 #include "HtmlTags.h"
+#include "TransomCore/MarkdownPreview.h"
 #include "Tree.h"
+#include "WrittenBlocks.h"
 
 #include <cstdint>
 #include <string>
@@ -45,6 +47,9 @@ enum class Tag : std::uint8_t {
     FrontMatter,
     Footnotes,
     Footnote,
+    // Only for editing, around what's edited as its code, which is the first thing in it.
+    Written,
+    WrittenCode,
 };
 
 // Whether it's a block, and not part of a line of text.
@@ -69,9 +74,14 @@ struct Element {
     bool isVerbatim = true;
     TaskState task = TaskState::None;
     ByteRange taskSource;
+    // Of what's written, with how many there are as the level.
+    PreviewHidden hidden = PreviewHidden::None;
+    bool isChosen = false;
 };
 
 // Everything a Markdown file says, its HTML included, as the elements that a browser would make of it.
 std::vector<Element> elementsOf(const Tree& tree);
+// The same for editing `text`, with an element around each of `written`.
+std::vector<Element> elementsOf(const Tree& tree, std::string_view text, const std::vector<WrittenBlock>& written);
 
 } // namespace transom::markdown

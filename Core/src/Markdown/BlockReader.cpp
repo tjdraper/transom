@@ -17,6 +17,8 @@ namespace {
 constexpr int kCodeIndent = 4;
 // Past this, what would start another quote or list is text.
 constexpr int kDeepest = 100;
+// The first of the kinds of HTML block that an empty line ends.
+constexpr int kEndsAtBlank = 6;
 
 bool acceptsLines(NodeKind kind) {
     return kind == NodeKind::Paragraph || kind == NodeKind::CodeBlock || kind == NodeKind::HtmlBlock;
@@ -117,9 +119,13 @@ void BlockReader::skipFrontMatter() {
     if (lines_.size() < 3 || line(0) != "---") {
         return;
     }
-    // Text after a rule isn't settings.
-    const std::string_view first = line(1);
-    if (first != "---" && first.find(':') == std::string_view::npos && !first.starts_with('#')) {
+    const auto isSetting = [&](std::size_t index) {
+        return line(index).find(':') != std::string_view::npos || line(index).starts_with('#');
+    };
+    // Text after a rule isn't settings. The first line of them can have nothing in it yet while it's being typed.
+    const bool isBeingTyped =
+        extensions_.isEditing && lines_.size() > 3 && isSetting(2) && line(1).find(' ') == std::string_view::npos;
+    if (line(1) != "---" && !isSetting(1) && !isBeingTyped) {
         return;
     }
     for (std::size_t index = 1; index < lines_.size(); ++index) {
@@ -278,7 +284,7 @@ BlockReader::Continuing BlockReader::continues(NodeId id) {
     case NodeKind::CodeBlock:
         return continuesCode(block, id);
     case NodeKind::HtmlBlock:
-        return isBlank_ && block.htmlKind >= 6 ? Continuing::No : Continuing::Yes;
+        return isBlank_ && block.htmlKind >= kEndsAtBlank ? Continuing::No : Continuing::Yes;
     case NodeKind::Paragraph:
     case NodeKind::Table:
         return isBlank_ ? Continuing::No : Continuing::Yes;
@@ -424,6 +430,26 @@ BlockReader::Starting BlockReader::startFence(NodeId /*container*/) {
     return Starting::LineDone;
 }
 
+// Whether what ends a block of one of the first five kinds is somewhere below. Each answer is kept, so that the text is
+// only gone through once.
+bool BlockReader::hasHtmlEnd(int kind) {
+    std::size_t& known = htmlEnds_.at(static_cast<std::size_t>(kind));
+    if (known == std::string_view::npos || std::cmp_greater(known, lineNumber_)) {
+        return known != std::string_view::npos;
+    }
+    for (auto line = static_cast<std::size_t>(lineNumber_); line < lines_.size(); ++line) {
+        const Line& found = lines_[line];
+        const std::size_t start =
+            static_cast<std::size_t>(found.start) + (std::cmp_equal(line, lineNumber_) ? nonspace_ : 0);
+        if (endsHtmlBlock(text_.substr(start, static_cast<std::size_t>(found.end) - start), kind)) {
+            known = line + 1;
+            return true;
+        }
+    }
+    known = std::string_view::npos;
+    return false;
+}
+
 BlockReader::Starting BlockReader::startHtml(NodeId container) {
     const bool isInParagraph = tree_[container].kind == NodeKind::Paragraph || isLazy();
     const int kind = htmlBlockKind(rest(), isInParagraph);
@@ -431,7 +457,8 @@ BlockReader::Starting BlockReader::startHtml(NodeId container) {
         return Starting::None;
     }
     closeUnmatched();
-    tree_[addChild(NodeKind::HtmlBlock, offset_)].htmlKind = kind;
+    tree_[addChild(NodeKind::HtmlBlock, offset_)].htmlKind =
+        extensions_.isEditing && kind < kEndsAtBlank && !hasHtmlEnd(kind) ? kEndsAtBlank : kind;
     return Starting::Leaf;
 }
 
@@ -692,6 +719,7 @@ void BlockReader::finish(NodeId id, std::int64_t line) {
 void BlockReader::finishParagraph(NodeId id) {
     Node& node = tree_[id];
     std::size_t start = 0;
+    int count = 0;
     const std::string_view text = node.content.text();
     while (start < text.size() && text[start] == '[') {
         const auto definition = definitionAt(text.substr(start));
@@ -701,12 +729,17 @@ void BlockReader::finishParagraph(NodeId id) {
         tree_.references.try_emplace(definition->label,
                                      Reference{.address = definition->end.address, .title = definition->end.title});
         start += definition->end.length;
+        ++count;
     }
     if (start == 0) {
         return;
     }
+    const std::size_t end = text.substr(0, start).find_last_not_of(" \t\n") + 1;
+    tree_.outOfSight.push_back({.parent = node.parent, .source = node.content.source(0, end), .count = count});
     if (isBlank(text.substr(start))) {
         node.content = {};
+        // The line being read can still turn out to be its text.
+        node.source.start = {lineStart_ + static_cast<std::int64_t>(nonspace_)};
     } else {
         node.content = node.content.slice(start, text.size());
         node.source.start = node.content.source(0, 1).start;
@@ -769,6 +802,7 @@ void BlockReader::finishAll() {
     });
     // They show at the end, in the order of what refers to them.
     for (const NodeId id : footnotes) {
+        tree_.outOfSight.push_back({.parent = tree_[id].parent, .source = tree_[id].source, .footnote = id});
         tree_.remove(id);
         tree_.footnotes.try_emplace(tree_[id].label, id);
     }

@@ -3,13 +3,62 @@ import AppKit
 import CxxStdlib
 import TransomCore
 
-/// Finding and replacing in one editor. The search itself runs apart from the main thread, and what's asked for
-/// meanwhile is done once it has an answer.
+/// Where a file's text is found in: its code, or a preview that can be edited.
+protocol FindingPlace: AnyObject {
+    var canvas: EditorCanvas { get }
+    /// Whether everything that's found is marked, and not only the one that's selected.
+    var showsMatches: Bool { get set }
+    /// Makes room for the bar, or takes that away after it's gone.
+    func add(_ bar: FindBar)
+    func barChanged()
+    /// Gives the text the keyboard.
+    func focusText()
+    func becomeActive()
+    func changeSelection(_ change: (transom.DocumentView) -> Void)
+    func changeText(isStayingPut: Bool, _ change: (transom.DocumentView) -> Void)
+    /// Shows what was found, and with `isGoing`, goes to what's selected.
+    func refreshMatches(isGoing: Bool)
+}
+
+extension EditorView: FindingPlace {
+    var showsMatches: Bool {
+        get { canvas.surface.showsMatches }
+        set { canvas.surface.showsMatches = newValue }
+    }
+
+    func add(_ bar: FindBar) { addSubview(bar) }
+
+    func barChanged() {
+        needsLayout = true
+        if finding.bar != nil {
+            layoutSubtreeIfNeeded()
+        }
+    }
+
+    func focusText() { window?.makeFirstResponder(canvas) }
+    func becomeActive() { onFocus?() }
+    func changeSelection(_ change: (transom.DocumentView) -> Void) { canvas.select(change) }
+
+    func changeText(isStayingPut: Bool, _ change: (transom.DocumentView) -> Void) {
+        canvas.edit(isStayingPut: isStayingPut, change)
+    }
+
+    func refreshMatches(isGoing: Bool) {
+        if isGoing {
+            canvas.didMoveSelection(isFarAway: true)
+        } else {
+            refresh()
+        }
+    }
+}
+
+/// Finding and replacing in the text of one file. The search itself runs apart from the main thread, and what's asked
+/// for meanwhile is done once it has an answer.
 final class EditorFinding: Finding {
     /// Only what's on one line, and isn't a whole minified file, is taken from the text as what to look for.
     private static let longestTaken: Int64 = 1000
 
-    private unowned let editor: EditorView
+    private unowned let place: any FindingPlace
     private(set) var bar: FindBar?
     private var running: Search?
     private var waiting: [() -> Void] = []
@@ -20,12 +69,16 @@ final class EditorFinding: Finding {
     // How many were just replaced, which says more than that none are left.
     private var replaced: Int64?
 
-    init(of editor: EditorView) {
-        self.editor = editor
+    init(in place: any FindingPlace) {
+        self.place = place
+    }
+
+    private var canvas: EditorCanvas {
+        place.canvas
     }
 
     private var textView: transom.DocumentView {
-        editor.canvas.textView
+        canvas.textView
     }
 
     private var last: LastSearch {
@@ -38,8 +91,7 @@ final class EditorFinding: Finding {
         takeSelection()
         let bar = bar ?? makeBar()
         bar.showsReplacement = replacing || bar.showsReplacement
-        editor.needsLayout = true
-        editor.layoutSubtreeIfNeeded()
+        place.barChanged()
         showQuery()
         bar.focus(onReplacement: replacing && !last.text.isEmpty)
         search(goingToFirst: false)
@@ -55,16 +107,16 @@ final class EditorFinding: Finding {
         stop()
         textView.searchInSelections(false)
         textView.search(transom.SearchQuery())
-        editor.canvas.surface.showsMatches = false
-        editor.needsLayout = true
-        editor.window?.makeFirstResponder(editor.canvas)
+        place.showsMatches = false
+        place.barChanged()
+        place.focusText()
     }
 
     private func makeBar() -> FindBar {
         let bar = FindBar(finding: self)
         self.bar = bar
-        editor.addSubview(bar)
-        editor.canvas.surface.showsMatches = true
+        place.add(bar)
+        place.showsMatches = true
         return bar
     }
 
@@ -74,7 +126,7 @@ final class EditorFinding: Finding {
 
     /// Looks for the text that's selected, or in it when it's more than a line.
     private func takeSelection() {
-        let document = editor.canvas.document
+        let document = canvas.document
         let spans = (0 ..< textView.selectionCount()).map(textView.selection)
         origin = spans.map { min($0.anchor, $0.head) }.min() ?? origin
         if spans.contains(where: { !(document.lineOf($0.anchor) == document.lineOf($0.head)) }) {
@@ -99,7 +151,7 @@ final class EditorFinding: Finding {
     }
 
     func becomeActive() {
-        editor.onFocus?()
+        place.becomeActive()
     }
 
     // MARK: Searching
@@ -133,7 +185,7 @@ final class EditorFinding: Finding {
                 self?.goToFirst()
             }
         }
-        editor.refresh()
+        place.refreshMatches(isGoing: false)
     }
 
     private func goToFirst() {
@@ -162,7 +214,7 @@ final class EditorFinding: Finding {
 
     /// Call after laying out, since that comes after every change.
     func startIfNeeded() {
-        guard running == nil, textView.needsSearchJob(), editor.canvas.file.isReady else {
+        guard running == nil, textView.needsSearchJob(), canvas.file.isReady else {
             showCount()
             return
         }
@@ -195,7 +247,7 @@ final class EditorFinding: Finding {
             waiting = []
             actions.forEach { $0() }
         }
-        editor.refresh()
+        place.refreshMatches(isGoing: false)
     }
 
     private func showCount() {
@@ -240,10 +292,10 @@ final class EditorFinding: Finding {
 
     private func go(_ move: (transom.DocumentView) -> transom.SearchStep) {
         var step = transom.SearchStep.NoneFound
-        editor.canvas.select { step = move($0) }
+        place.changeSelection { step = move($0) }
         took(step)
         if step != .NoneFound {
-            editor.canvas.didMoveSelection(isFarAway: true)
+            place.refreshMatches(isGoing: true)
         }
     }
 
@@ -263,9 +315,9 @@ final class EditorFinding: Finding {
                 NSSound.beep()
                 return
             }
-            editor.canvas.select { $0.selectMatches() }
-            editor.window?.makeFirstResponder(editor.canvas)
-            editor.refresh()
+            place.changeSelection { $0.selectMatches() }
+            place.focusText()
+            place.refreshMatches(isGoing: false)
         }
     }
 
@@ -278,19 +330,19 @@ final class EditorFinding: Finding {
                 return
             }
             var step = transom.SearchStep.NoneFound
-            editor.canvas.edit { step = $0.replaceMatch(std.string(last.replacement)) }
+            place.changeText(isStayingPut: false) { step = $0.replaceMatch(std.string(last.replacement)) }
             took(step)
         }
     }
 
     func replaceAll() {
         whenFound { [weak self] in
-            guard let self, textView.matchCount() > 0, editor.canvas.file.isReady else {
+            guard let self, textView.matchCount() > 0, canvas.file.isReady else {
                 NSSound.beep()
                 return
             }
             var count: Int64 = 0
-            editor.canvas.edit(isStayingPut: true) { count = $0.replaceMatches(std.string(last.replacement)) }
+            place.changeText(isStayingPut: true) { count = $0.replaceMatches(std.string(last.replacement)) }
             replaced = count
             showCount()
         }
@@ -301,7 +353,7 @@ extension EditorFinding {
     /// What's selected, when it's on one line and short enough to look for.
     var selectedText: String? {
         let span = textView.primarySelection()
-        let document = editor.canvas.document
+        let document = canvas.document
         guard span.anchor != span.head, abs(span.anchor.value - span.head.value) <= Self.longestTaken,
               document.lineOf(span.anchor) == document.lineOf(span.head) else {
             return nil

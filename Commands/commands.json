@@ -326,6 +326,9 @@
       [
         {"id": "format.quote", "title": "Quote", "value": "quote", "where": "editor", "language": "markdown"},
         {"id": "format.codeBlock", "title": "Code Block", "value": "codeBlock", "where": "editor", "language": "markdown"}
+      ],
+      [
+        {"id": "editBlockAsCode", "title": "Edit Block as Code", "where": "editor", "language": "markdown"}
       ]
     ]},
     {"id": "window", "title": "Window", "groups": [

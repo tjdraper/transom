@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../Markdown/ContainerPlace.h"
 #include "../Markdown/Tree.h"
 #include "MarkdownEdits.h"
 #include "TransomCore/Document.h"
@@ -36,13 +37,7 @@ protected:
         std::size_t text = 0;
     };
 
-    // Where the text of a quote or an item starts in a line. A tab can go past that, and is then replaced.
-    struct Place {
-        std::size_t start = 0;
-        std::size_t end = 0;
-        std::string before;
-        std::string after;
-    };
+    using Place = markdown::ContainerPlace;
 
     MarkdownText(std::string_view text, bool usesTabs, std::string_view lineBreak);
 
@@ -94,7 +89,6 @@ protected:
         }
     }
 
-    [[nodiscard]] std::vector<NodeId> containersOf(NodeId id) const;
     [[nodiscard]] Place inside(const Line& line, NodeId container, int more = 0) const;
     // What a line right after another starts with, to be in the same quotes and items.
     [[nodiscard]] std::string prefixOf(const Line& line, const Place& place) const;

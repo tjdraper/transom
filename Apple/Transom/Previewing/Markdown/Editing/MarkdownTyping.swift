@@ -17,7 +17,7 @@ extension MarkdownEditingView {
         if !isComposed {
             editing.settle()
         }
-        let place = place, text = std.string(plain(string))
+        let place = place, places = editing.places, text = std.string(plain(string))
         let replaced = replacementRange.location == NSNotFound || isComposed ? nil : source(of: replacementRange)
         var isDone = true
         editing.change(isUrgent: isComposed) { textView in
@@ -26,7 +26,8 @@ extension MarkdownEditingView {
             } else {
                 // What was composed is typed again, as a whole.
                 textView.cancelMarkedText()
-                isDone = textView.typeInPreview(text, place)
+                isDone = textView.selectionCount() > 1 ? textView.typeAtEachCursor(text, places)
+                    : textView.typeInPreview(text, place)
                 textView.curlQuotes(typed: text)
             }
         }

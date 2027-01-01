@@ -5,6 +5,11 @@
 #include "PreviewBuilder.h"
 #include "Tree.h"
 #include "TypingPlace.h"
+#include "WrittenBlocks.h"
+
+#include <optional>
+#include <string>
+#include <vector>
 
 namespace transom {
 
@@ -16,11 +21,19 @@ MarkdownPreview* MarkdownPreview::readAfter(const MarkdownPreview* earlier, cons
     return PreviewBuilder::make(markdown::elementsOf(markdown::readMarkdown(text.string())), earlier);
 }
 
-MarkdownPreview* MarkdownPreview::readForEditing(const MarkdownPreview* earlier, const Rope& text, ByteOffset cursor) {
+MarkdownPreview* MarkdownPreview::readForEditing(const MarkdownPreview* earlier, const Rope& text, ByteOffset cursor,
+                                                 bool isBlockAsCode) {
     const std::string file = text.string();
-    const auto place = markdown::TypingPlace::of(file, cursor);
+    auto place = markdown::TypingPlace::of(file, cursor);
+    // Code shows an empty line as it is, and something typed there could end the HTML around it.
+    if (place && !isBlockAsCode && markdown::isInWritten(file, cursor)) {
+        place.reset();
+    }
     const std::string& read = place ? place->text() : file;
-    return PreviewBuilder::makeForEditing(markdown::elementsOf(markdown::readMarkdown(read)), earlier, read,
+    const markdown::Tree tree = markdown::readMarkdown(read, markdown::Extensions::forEditing());
+    const auto chosen = isBlockAsCode ? std::optional(cursor) : std::nullopt;
+    const std::vector<markdown::WrittenBlock> written = markdown::writtenBlocks(read, tree, chosen);
+    return PreviewBuilder::makeForEditing(markdown::elementsOf(tree, read, written), earlier, read,
                                           place ? &*place : nullptr, cursor);
 }
 

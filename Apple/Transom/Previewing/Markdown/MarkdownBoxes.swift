@@ -38,9 +38,12 @@ nonisolated extension NSTextBlock {
 /// A block of code, with rounded corners.
 nonisolated final class MarkdownCodeBox: NSTextBlock {
     private static let radius: CGFloat = 6
+    /// Whether it's something that's edited as its code, and not a block of code.
+    private(set) var isWritten = false
 
-    convenience init(color: NSColor) {
+    convenience init(color: NSColor, isWritten: Bool = false) {
         self.init()
+        self.isWritten = isWritten
         setWidth(12, type: .absoluteValueType, for: .padding)
         backgroundColor = color
     }

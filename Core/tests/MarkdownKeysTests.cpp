@@ -1,5 +1,6 @@
 #include "Checks.h"
 #include "Editor.h"
+#include "MarkdownPress.h"
 #include "TransomCore/MarkdownPreview.h"
 
 #include <algorithm>
@@ -19,113 +20,9 @@ namespace transom::checks {
 namespace {
 
 using Act = std::function<void(const Editor&, PreviewPlace)>;
-using Preview = std::unique_ptr<MarkdownPreview, void (*)(MarkdownPreview*)>;
 
-Preview shownIn(const Editor& editor) {
-    return {
-        MarkdownPreview::readForEditing(nullptr, editor.document->currentText(), editor.view->primarySelection().head),
-        transomReleaseMarkdownPreview};
-}
-
-// As an app tells it from what's on screen.
-PreviewPlace placeOf(const Editor& editor) {
-    const Preview preview = shownIn(editor);
-    const SelectionSpan selection = editor.view->primarySelection();
-    const ByteOffset start = std::min(selection.anchor, selection.head);
-    PreviewPlace place = PreviewPlace::Text;
-    for (std::int32_t index = 0; index < preview->blockCount(); ++index) {
-        const PreviewBlock& block = preview->blocks()[index];
-        if (block.source.start > start || block.source.end < start) {
-            continue;
-        }
-        if (block.kind == PreviewBlockKind::Code) {
-            place = PreviewPlace::Code;
-        } else if (block.kind == PreviewBlockKind::Table) {
-            place = PreviewPlace::Cell;
-        }
-    }
-    return place;
-}
-
-// Whether the cursor and the selection's start can be there on screen.
-bool isOnScreen(const Editor& editor) {
-    const Preview preview = shownIn(editor);
-    const SelectionSpan selection = editor.view->primarySelection();
-    return std::ranges::all_of(std::array{selection.anchor, selection.head}, [&](ByteOffset place) {
-        for (std::int32_t index = 0; index < preview->runCount(); ++index) {
-            const PreviewRun& run = preview->runs()[index];
-            // The end of a line break is where the next line's text starts, which can be further in.
-            const bool isEnd =
-                run.source.end == place && place.value > 0 &&
-                editor.document->string().substr(0, static_cast<std::size_t>(place.value)).back() != '\n';
-            if (run.source.start == place || isEnd ||
-                (run.isVerbatim && run.source.start < place && place < run.source.end)) {
-                return true;
-            }
-        }
-        return false;
-    });
-}
-
-void types(const Editor& editor, std::string_view typed) {
-    for (const char character : typed) {
-        editor.view->typeInPreview(std::string(1, character), placeOf(editor));
-        editor.parse();
-    }
-}
-
-// What each key does. ⏎ is Return, ⇧ is ⇧Return, ⌫ is Backspace, ⇥ is Tab, and ⇤ is ⇧Tab. Anything else is typed.
-void press(const Editor& editor, std::string_view keys) {
-    while (!keys.empty()) {
-        const PreviewPlace place = placeOf(editor);
-        const auto takes = [&](std::string_view key) {
-            if (!keys.starts_with(key)) {
-                return false;
-            }
-            keys.remove_prefix(key.size());
-            return true;
-        };
-        if (takes("⏎")) {
-            editor.view->insertParagraph(place);
-        } else if (takes("⇧")) {
-            editor.view->insertLineBreak(place);
-        } else if (takes("⌫")) {
-            editor.view->removeInPreview(place);
-        } else if (takes("⇥")) {
-            place == PreviewPlace::Code ? editor.view->indentCode(false) : editor.view->goToCell(false);
-        } else if (takes("⇤")) {
-            place == PreviewPlace::Code ? editor.view->indentCode(true) : editor.view->goToCell(true);
-        } else {
-            types(editor, keys.substr(0, 1));
-            keys.remove_prefix(1);
-        }
-        editor.parse();
-    }
-}
-
-std::string withWindowsLines(std::string text) {
-    for (std::size_t at = text.find('\n'); at != std::string::npos; at = text.find('\n', at + 2)) {
-        text.replace(at, 1, "\r\n");
-    }
-    return text;
-}
-
-struct Case {
-    std::string before;
-    std::string keys;
-    std::string after;
-};
-
-void checkKeys(const std::vector<Case>& cases) {
-    for (const Case& each : cases) {
-        expect("markdown", each.before, [&](const Editor& editor) { press(editor, each.keys); }, each.after);
-        // The same in a file with other line endings.
-        if (each.before.find('\n') != std::string::npos) {
-            expect(
-                "markdown", withWindowsLines(each.before), [&](const Editor& editor) { press(editor, each.keys); },
-                withWindowsLines(each.after));
-        }
-    }
+void checkKeys(const std::vector<KeyCase>& cases, const std::source_location& where = std::source_location::current()) {
+    checkKeys(cases, press, where);
 }
 
 void testTypingInCells() {
@@ -296,7 +193,7 @@ void testBackspaceInCode() {
     joins("a\n\n¦```\nb\n```", {.start = {1}, .end = {3}}, "a¦\n\n```\nb\n```");
     joins("| a |\n|---|\n| c |\n\n¦\n\nb", {.start = {15}, .end = {19}}, "| a |\n|---|\n| c |¦\n\nb");
     joins("| a |\n|---|\n| c |\n\n¦b", {.start = {15}, .end = {19}}, "| a |\n|---|\n| c¦ |\n\nb");
-    joins("a\n\n[b]: c\n\n¦d", {.start = {1}, .end = {11}}, "a\n\n[b]: c\n¦d");
+    joins("a[^b]\n\n[^b]: c\n\n¦d", {.start = {5}, .end = {16}}, "a[^b]¦\n\n[^b]: c\n\nd");
     joins("| a |\n|---|\n\n¦b", {.start = {11}, .end = {13}}, "| a |\n|---|¦\n\nb");
 }
 

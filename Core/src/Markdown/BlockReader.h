@@ -2,6 +2,8 @@
 
 #include "Tree.h"
 
+#include <array>
+#include <cstddef>
 #include <string_view>
 #include <vector>
 
@@ -33,6 +35,7 @@ private:
     [[nodiscard]] Starting startHeading(NodeId container);
     [[nodiscard]] Starting startFence(NodeId container);
     [[nodiscard]] Starting startHtml(NodeId container);
+    [[nodiscard]] bool hasHtmlEnd(int kind);
     [[nodiscard]] Starting startUnderlined(NodeId container);
     [[nodiscard]] Starting startRule(NodeId container);
     [[nodiscard]] Starting startFootnote(NodeId container);
@@ -71,6 +74,8 @@ private:
         std::int64_t end = 0;
     };
     std::vector<Line> lines_;
+    // For each kind of HTML block, one past the line that ends one: 0 when that isn't known, and `npos` for none.
+    std::array<std::size_t, 6> htmlEnds_{};
 
     NodeId tip_ = Tree::kRoot;
     NodeId oldTip_ = Tree::kRoot;

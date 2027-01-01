@@ -13,6 +13,16 @@ final class MarkdownFilePreview: FilePreview {
     let markdown: MarkdownPane
     /// When it takes typing.
     let editing: MarkdownEditing?
+    /// Finds in the file's own text, when it takes typing.
+    private(set) var editingFinding: EditorFinding?
+    private var findingPlace: MarkdownFindingPlace?
+
+    /// What's found may have changed, or where it is on screen.
+    func findAgain() {
+        editingFinding?.startIfNeeded()
+        findingPlace?.mark()
+    }
+
     weak var tab: FileTab?
     let images: MarkdownImages
     let following: MarkdownFollowing
@@ -48,6 +58,12 @@ final class MarkdownFilePreview: FilePreview {
         images.onChange = { [weak self] in self?.changed($0) }
         images.isDark = isDark
         editing?.preview = self
+        if let editor, let editing {
+            editor.finding.close()
+            let place = MarkdownFindingPlace(editing, in: markdown)
+            editingFinding = EditorFinding(in: place)
+            findingPlace = place
+        }
         showBackground()
         update()
     }
@@ -61,7 +77,7 @@ final class MarkdownFilePreview: FilePreview {
     }
 
     override var finding: (any Finding)? {
-        markdown.finding
+        editingFinding ?? markdown.finding
     }
 
     override func arrange(beside editor: EditorView?) {
@@ -136,7 +152,7 @@ final class MarkdownFilePreview: FilePreview {
         readEmptyPlace = emptyPlace
         return MarkdownReading.Request(
             text: DocumentText(text), look: look, toggled: parts.toggled, shown: shown, isAllNew: needsNewLook,
-            cursor: editing?.cursor ?? 0, anchor: editing?.anchor
+            cursor: editing?.cursor ?? 0, ends: editing?.ends ?? [], isBlockAsCode: isBlockAsCode
         )
     }
 
@@ -148,7 +164,7 @@ final class MarkdownFilePreview: FilePreview {
         return isNew && file.document.currentText().isSameTree(text) && readEmptyPlace == emptyPlace
     }
 
-    private var isUpToDate = false
+    private(set) var isUpToDate = false
     // The empty line that was read as if it had text, since the cursor was there.
     private var shownEmptyPlace: Int?
     private var readEmptyPlace: Int?
@@ -161,8 +177,12 @@ final class MarkdownFilePreview: FilePreview {
         return cursor
     }
 
+    /// Whether the block with the cursor is shown as its code, until the cursor leaves it.
+    private(set) var isBlockAsCode = false
+
     /// An empty line shows only while the cursor is there.
     func cursorMoved() {
+        leaveBlock()
         if isCurrent, emptyPlace != shownEmptyPlace {
             isUpToDate = false
             readText = nil
@@ -189,50 +209,6 @@ final class MarkdownFilePreview: FilePreview {
         show(MarkdownReading.readNow(request(for: text)), of: text)
     }
 
-    /// Shows a change to plain text before the file is read again. False when it has to be read first.
-    func take(_ change: Range<Int>, with added: String) -> Bool {
-        guard let storage = markdown.textView.textStorage,
-              let (part, place) = parts.take(change, with: added, in: storage.string as NSString) else {
-            return false
-        }
-        // Whatever the next reading finds there, it isn't what's on screen.
-        shown?.fingerprints[part] = 0
-        isUpToDate = false
-        storage.type(added, over: place)
-        return true
-    }
-
-    /// The change is on screen, all of it.
-    func tookChanges() {
-        shownText = file.document.currentText()
-        markdown.textView.settle()
-    }
-
-    var look: MarkdownLook {
-        MarkdownLook(
-            for: self, tabColumns: Int(file.document.indentation().tabColumns), isEditing: editing != nil
-        )
-    }
-
-    /// Where in the file the text at the top is from.
-    var topSource: Int? {
-        markdown.topText.flatMap { parts.source(at: $0.place, in: markdown.textView.string as NSString) }
-    }
-
-    /// Scrolls to a place in the file, once there's something to scroll to.
-    func start(at source: Int) {
-        guard shown != nil else {
-            waitingTop = source
-            return
-        }
-        guard source > 0 else {
-            return
-        }
-        layoutSubtreeIfNeeded()
-        let place = parts.place(ofSource: source, in: markdown.textView.string as NSString)
-        markdown.reveal(NSRange(location: place, length: 1), isAtTop: true)
-    }
-
     private var isDark: Bool {
         effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
     }
@@ -252,6 +228,7 @@ final class MarkdownFilePreview: FilePreview {
         markdown.textView.selectedTextAttributes = [.backgroundColor: look.selection]
         markdown.textView.insertionPointColor = look.cursor
         markdown.finding.color = look.match
+        (markdown.textView as? MarkdownEditingView)?.others.show(in: look)
         markdown.widestText = Settings.shared.display.preview.width.points
     }
 
@@ -273,6 +250,7 @@ final class MarkdownFilePreview: FilePreview {
             change()
         }
         following.take(parts.blocksInOrder, of: text)
+        findAgain()
         if let name = waitingName.take() {
             go(to: name)
         }
@@ -300,7 +278,11 @@ final class MarkdownFilePreview: FilePreview {
                 images.add(attachment)
             }
         }
-        markdown.textView.settle()
+        if editing?.hasTyped == true {
+            markdown.textView.settleSoon()
+        } else {
+            markdown.textView.settle()
+        }
         if let before, before.place < replaced.location || before.place >= NSMaxRange(replaced) {
             let isBefore = before.place < replaced.location
             let place = before.place + (isBefore ? 0 : text.length - replaced.length)
@@ -310,32 +292,85 @@ final class MarkdownFilePreview: FilePreview {
     }
 }
 
-// MARK: - Fences, and what images are written with
-
 extension MarkdownFilePreview {
-    /// Shows what the blocks of code and the images that the cursor is in are written with, and hides it around the
-    /// others. Returns whether anything changed.
-    func showWritten(at cursors: [Int]) -> Bool {
-        // Otherwise, the next reading has it.
-        guard isCurrent, isUpToDate, let shown else {
+    /// Shows a change to plain text before the file is read again. False when it has to be read first.
+    func take(_ change: Range<Int>, with added: String) -> Bool {
+        guard let storage = markdown.textView.textStorage,
+              let (part, place) = parts.take(change, with: added, in: storage.string as NSString) else {
             return false
         }
-        let changed = parts.parts.indices.filter { index in
-            let written = parts.parts[index].written
-            let places = cursors.map { $0 - parts.sources[index] }
-            return !written.sources.isEmpty && written.around(places) != written.shown
+        // Whatever the next reading finds there, it isn't what's on screen.
+        shown?.fingerprints[part] = 0
+        isUpToDate = false
+        storage.type(added, over: place)
+        return true
+    }
+
+    /// The change is on screen, all of it.
+    func tookChanges() {
+        shownText = file.document.currentText()
+        markdown.textView.settleSoon()
+    }
+
+    var look: MarkdownLook {
+        MarkdownLook(
+            for: self, tabColumns: Int(file.document.indentation().tabColumns), isEditing: editing != nil
+        )
+    }
+
+    /// Where in the file the text at the top is from.
+    var topSource: Int? {
+        markdown.topText.flatMap { parts.source(at: $0.place, in: markdown.textView.string as NSString) }
+    }
+
+    /// Scrolls to a place in the file, once there's something to scroll to.
+    func start(at source: Int) {
+        guard shown != nil else {
+            waitingTop = source
+            return
         }
-        guard !changed.isEmpty else {
+        guard source > 0 else {
+            return
+        }
+        layoutSubtreeIfNeeded()
+        let place = parts.place(ofSource: source, in: markdown.textView.string as NSString)
+        markdown.reveal(NSRange(location: place, length: 1), isAtTop: true)
+    }
+
+    // MARK: A block as its code
+
+    /// Shows it that way, or as it looks again. False when it shows all of its code already.
+    func toggleBlockAsCode() -> Bool {
+        isBlockAsCode.toggle()
+        readAgain()
+        if isBlockAsCode, !parts.parts.contains(where: { $0.written.chosen != nil }) {
+            isBlockAsCode = false
             return false
-        }
-        let look = look
-        for index in changed {
-            let part = MarkdownBuilder.part(
-                Int32(index), of: shown.preview, look: look, toggled: parts.toggled[index], cursors: cursors
-            )
-            replace(index ..< index + 1, with: [part], sources: parts.sources)
         }
         return true
+    }
+
+    private func readAgain() {
+        isUpToDate = false
+        readText = nil
+        readNow()
+        editing?.showSelection()
+    }
+
+    private func leaveBlock() {
+        guard isBlockAsCode, isCurrent, isUpToDate, let cursor = editing?.cursor else {
+            return
+        }
+        let isInside = parts.parts.indices.contains { index in
+            let inside = cursor - parts.sources[index]
+            return parts.parts[index].written.chosen.map { $0.lowerBound <= inside && inside <= $0.upperBound } == true
+        }
+        if !isInside {
+            isBlockAsCode = false
+            isUpToDate = false
+            readText = nil
+            update()
+        }
     }
 }
 #endif

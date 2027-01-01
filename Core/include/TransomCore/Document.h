@@ -240,6 +240,9 @@ private:
     void editKeepingLines(ByteRange removed, const Rope& inserted);
     void settleViews();
     void record(Transaction transaction);
+    // Has what's recorded until `finishCollecting` be one step.
+    void startCollecting() { collected_.emplace(); }
+    void finishCollecting(std::vector<Selection> selectionsBefore, std::vector<Selection> selectionsAfter);
     void undo(DocumentView& view);
     void redo(DocumentView& view);
     void remake(const Transaction& transaction, bool isUndoing, DocumentView& view);
@@ -279,6 +282,8 @@ private:
     std::vector<LoggedChange> arriving_;
     std::vector<Transaction> undo_;
     std::vector<Transaction> redo_;
+    // What's to be one step, while it's being made.
+    std::optional<std::vector<Transaction>> collected_;
     // Each keeps the document, and takes itself off the list when it goes.
     std::vector<DocumentView*> views_;
     DocumentView* composing_ = nullptr;

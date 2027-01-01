@@ -38,6 +38,9 @@ enum class PreviewBlockKind : std::uint8_t {
     Summary,
     Footnotes,
     Footnote,
+    // Only for editing: something that's edited as its code. It holds the blocks that it looks like, and its runs are
+    // that code, which shows in place of them while the cursor is in it.
+    Written,
     // These hold no blocks. All but the first have runs.
     Rule,
     Paragraph,
@@ -48,6 +51,9 @@ enum class PreviewBlockKind : std::uint8_t {
 
 enum class PreviewAlert : std::uint8_t { None, Note, Tip, Important, Warning, Caution };
 enum class PreviewAlignment : std::uint8_t { None, Left, Center, Right };
+// What there's nothing to see of, apart from its code: `[name]: address` lines, a comment, a footnote that nothing
+// refers to, or HTML without anything to show. `Several` is for more than one sort, right after each other.
+enum class PreviewHidden : std::uint8_t { None, Links, Comment, Footnote, Html, Several };
 enum class PreviewTask : std::uint8_t { None, Open, Done };
 
 struct PreviewBlock {
@@ -84,11 +90,16 @@ struct PreviewBlock {
     bool isHeader = false;
     // Whether a `<details>` starts open.
     bool isOpen = false;
+    // Of what's written, for one that holds no blocks, and how many there are.
+    PreviewHidden hidden = PreviewHidden::None;
+    std::int32_t hiddenCount = 0;
+    // Whether it's only there since it was asked for.
+    bool isChosen = false;
 };
 
 // These are only there for editing, apart from the first three, and only show while the cursor is in what they belong
-// to: a mark, such as `**`, a block of code's fences and its language, and what an image is written with. The last
-// comes right after its image, and is from the same place in the file.
+// to: a mark, such as `**`, the fences of a block of code or of front matter, and what an image is written with. The
+// last comes right after its image, and is from the same place in the file.
 enum class PreviewRunKind : std::uint8_t { Text, Break, Image, Mark, Fence, ImageCode };
 
 // What a run's `styles` are made of.
@@ -146,12 +157,14 @@ struct PreviewImage {
     PreviewLength height;
 };
 
-// One of the blocks that aren't in any other.
+// One of the blocks that aren't in any other. For editing, a footnote is one too, and those come last, in the order
+// that they're referred to and not in the one they're written in. They can also be inside another part's source.
 struct PreviewPart {
     std::int32_t block = 0;
     ByteRange source;
     // The same for two that look the same and have the same text in the same places, wherever each starts.
     std::uint64_t fingerprint = 0;
+    bool isFootnote = false;
 };
 
 // What a Markdown file looks like: its blocks, each with the text inside it, and where each is from. HTML in it is
@@ -172,9 +185,11 @@ public:
     // paragraph or a heading leave out nothing of its text, marks and spaces included, and those of a block of code
     // have its fences. A cell's have the spaces at its end only as far as the cursor. Empty lines that aren't
     // only between two blocks are paragraphs. So is one with the cursor, which is read as if something was typed there.
-    // HTML that's a block of its own is as in any other preview.
-    static MarkdownPreview* readForEditing(const MarkdownPreview* earlier, const Rope& text,
-                                           ByteOffset cursor) TRANSOM_RETURNS_RETAINED;
+    //
+    // A whole block of HTML is a `Written` block, with any Markdown inside it, and so is what doesn't show at all. So
+    // is the block with the cursor, when `isBlockAsCode`. Each footnote is a part, in the place it has on screen.
+    static MarkdownPreview* readForEditing(const MarkdownPreview* earlier, const Rope& text, ByteOffset cursor,
+                                           bool isBlockAsCode) TRANSOM_RETURNS_RETAINED;
     // Whether the text is read another way because the cursor is there.
     [[nodiscard]] static bool isEmptyPlace(const Rope& text, ByteOffset cursor);
     // Whether a mark shows with a selection's ends at these places.

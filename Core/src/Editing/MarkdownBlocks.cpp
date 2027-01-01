@@ -18,9 +18,9 @@ std::vector<MarkdownBlocks::NodeId> MarkdownBlocks::itemsIn(ByteRange selection)
     std::vector<NodeId> started;
     NodeId around = kNoNode;
     std::size_t coveredUntil = 0;
-    tree_.walk(markdown::Tree::kRoot, [&](NodeId id, bool isEntering) {
+    visitAll([&](NodeId id) {
         const Node& node = tree_[id];
-        if (!isEntering || node.kind != NodeKind::Item) {
+        if (node.kind != NodeKind::Item) {
             return;
         }
         if (startOf(node) <= start && start <= endOf(node)) {
@@ -111,10 +111,10 @@ MarkdownBlocks::Changes MarkdownBlocks::withoutMark(ByteOffset place) const {
     const auto until = static_cast<std::size_t>(place.value);
     const Line line = lineAt(until);
     NodeId found = kNoNode;
-    tree_.walk(markdown::Tree::kRoot, [&](NodeId id, bool isEntering) {
+    visitAll([&](NodeId id) {
         const Node& node = tree_[id];
         const bool isMarked = node.kind == NodeKind::Item || node.kind == NodeKind::BlockQuote;
-        if (isEntering && isMarked && startOf(node) >= line.start && startOf(node) < until) {
+        if (isMarked && startOf(node) >= line.start && startOf(node) < until) {
             found = id;
         }
     });
@@ -224,9 +224,9 @@ MarkdownBlocks::Changes MarkdownBlocks::nextLine(ByteRange selection) const {
     }
     const Node* item = nullptr;
     NodeId id = kNoNode;
-    tree_.walk(markdown::Tree::kRoot, [&](NodeId each, bool isEntering) {
+    visitAll([&](NodeId each) {
         const Node& node = tree_[each];
-        if (isEntering && node.kind == NodeKind::Item && startOf(node) >= line.start && markerEnd(node) <= start) {
+        if (node.kind == NodeKind::Item && startOf(node) >= line.start && markerEnd(node) <= start) {
             item = &node;
             id = each;
         }
@@ -248,9 +248,14 @@ MarkdownBlocks::Changes MarkdownBlocks::nextLine(ByteRange selection) const {
     }
     // In front of the marker there can be another item's, such as in `- - one`.
     const std::string_view before = slice(line.start, startOf(*item));
-    next += before.find_first_not_of(kBeforeText) == std::string_view::npos
-                ? std::string(before)
-                : std::string(static_cast<std::size_t>(column(startOf(*item))), ' ');
+    const Node& around = tree_[tree_[item->parent].parent];
+    if (around.kind == NodeKind::Footnote && startOf(around) >= line.start) {
+        next += std::string(static_cast<std::size_t>(column(startOf(around)) + kTab), ' ');
+    } else {
+        next += before.find_first_not_of(kBeforeText) == std::string_view::npos
+                    ? std::string(before)
+                    : std::string(static_cast<std::size_t>(column(startOf(*item))), ' ');
+    }
     next += item->marker.isOrdered ? std::to_string(item->marker.start + 1) + item->marker.character
                                    : std::string(1, item->marker.character);
     next += text_.substr(markEnd, content - markEnd);

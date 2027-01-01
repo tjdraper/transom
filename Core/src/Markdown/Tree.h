@@ -20,7 +20,15 @@ struct Extensions {
     bool footnotes = true;
     bool alerts = true;
     bool frontMatter = true;
-    static Extensions none() { return {false, false, false, false, false, false, false}; }
+    // A block such as a comment that nothing ends would take in the rest of the file, as soon as `<!--` is typed. For
+    // editing, it ends at the first empty line instead. And settings stay that while their first line is typed.
+    bool isEditing = false;
+    static Extensions none() { return {false, false, false, false, false, false, false, false}; }
+    static Extensions forEditing() {
+        Extensions extensions;
+        extensions.isEditing = true;
+        return extensions;
+    }
 };
 
 enum class NodeKind : std::uint8_t {
@@ -115,6 +123,16 @@ struct Reference {
     std::string title;
 };
 
+// Something that's written in a block and doesn't show there: where links go, or a footnote.
+struct OutOfSight {
+    NodeId parent = kNoNode;
+    ByteRange source;
+    // How many links' addresses there are, one after another.
+    int count = 1;
+    // The footnote it is, or none.
+    NodeId footnote = kNoNode;
+};
+
 // What a Markdown text says. Its nodes are kept by number, so that one nested any number of times can be read and
 // let go of without running out of stack.
 class Tree {
@@ -156,6 +174,7 @@ public:
     // Each footnote by its label, and those that are referred to, in that order.
     std::map<std::string, NodeId, std::less<>> footnotes;
     std::vector<NodeId> usedFootnotes;
+    std::vector<OutOfSight> outOfSight;
 
 private:
     std::vector<Node> nodes_;

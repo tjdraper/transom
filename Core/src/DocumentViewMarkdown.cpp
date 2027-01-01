@@ -7,11 +7,13 @@
 #include "Editing/MarkdownShapes.h"
 #include "Editing/MarkdownSpans.h"
 #include "Editing/MarkdownTables.h"
+#include "Editing/MarkdownWritten.h"
 #include "Markdown/Tree.h"
 #include "Markdown/TypingPlace.h"
 #include "TransomCore/Characters.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstddef>
 #include <functional>
 #include <optional>
@@ -43,7 +45,12 @@ const FormattedMarkdown* whenThere(const std::optional<FormattedMarkdown>& forma
 std::string DocumentView::markdownPrefix(ByteOffset place) const {
     const ByteOffset start = rope().lineStart(rope().line(place));
     const std::string before = rope().string({.start = start, .end = place});
-    return before.substr(0, std::min(before.find_first_not_of(" \t>"), before.size()));
+    const std::string prefix = before.substr(0, std::min(before.find_first_not_of(" \t>"), before.size()));
+    // What's in a footnote is as far in as this, apart from its first line.
+    const std::string_view text = std::string_view(before).substr(prefix.size());
+    const std::size_t label = text.starts_with("[^") ? text.find_first_of("] \t") : std::string_view::npos;
+    const bool isFootnote = label != std::string_view::npos && label > 2 && text.substr(label).starts_with("]:");
+    return isFootnote ? prefix + "    " : prefix;
 }
 
 // Makes changes to the lists and quotes around the main cursor, which stays with its text. False when there are none.
@@ -80,6 +87,45 @@ bool DocumentView::outdentItems() {
 bool DocumentView::removeBlockMark(ByteOffset textStart) {
     setSelection(textStart, textStart);
     return changeMarkdown([&](const MarkdownBlocks& blocks) { return blocks.withoutMark(textStart); });
+}
+
+bool DocumentView::removeEmptyFootnote(ByteOffset textStart) {
+    const std::string file = rope().string();
+    const markdown::Tree tree = markdown::readMarkdown(file, markdown::Extensions::forEditing());
+    for (const markdown::OutOfSight& definition : tree.outOfSight) {
+        const auto start = static_cast<std::size_t>(definition.source.start.value);
+        if (definition.footnote == markdown::kNoNode || definition.source.start > textStart ||
+            definition.source.end < textStart) {
+            continue;
+        }
+        const std::size_t mark = file.find("]:", start) + 2;
+        const auto end = static_cast<std::size_t>(definition.source.end.value);
+        if (file.find_first_not_of(" \t\r\n>", mark) < end) {
+            return false;
+        }
+        // With its line, and the empty one that kept it apart.
+        const auto after = [&](std::size_t from) { return std::min(file.find('\n', from), file.size() - 1) + 1; };
+        const std::size_t lineStart = start == 0 ? 0 : file.rfind('\n', start - 1) + 1;
+        std::size_t until = after(end);
+        if (until < file.size() && file.find_first_not_of(" \t\r", until) == file.find('\n', until)) {
+            until = after(until);
+        }
+        const ByteRange range{.start = {static_cast<std::int64_t>(lineStart)},
+                              .end = {static_cast<std::int64_t>(until)}};
+        ByteOffset cursor = range.start;
+        bool isFound = false;
+        for (std::size_t node = 0; node < tree.count() && !isFound; ++node) {
+            const markdown::Node& found = tree[static_cast<markdown::NodeId>(node)];
+            isFound =
+                found.kind == markdown::NodeKind::FootnoteReference && found.label == tree[definition.footnote].label;
+            cursor = isFound ? found.source.end : cursor;
+        }
+        cursor = cursor > range.start ? cursor + -range.length() : cursor;
+        applyEdits({{.range = range, .text = Rope()}}, {Selection{.anchor = cursor, .head = cursor, .goalX = {}}},
+                   Document::EditKind::Other);
+        return true;
+    }
+    return false;
 }
 
 bool DocumentView::toggleTask(ByteOffset box) {
@@ -121,7 +167,7 @@ bool DocumentView::formatMarkdown(MarkdownFormat format) {
     std::optional<FormattedMarkdown> found = find();
     // A mark between a `\` and a `|` would make another cell.
     if (found && format <= MarkdownFormat::Link && text.find('|') != std::string::npos &&
-        !keepsCells(text, primarySelection().head, found->changes)) {
+        !keepsCells(text, selections_, found->changes)) {
         return false;
     }
     return apply(whenThere(found), Document::EditKind::Other);
@@ -148,11 +194,138 @@ MarkdownCode DocumentView::markdownCode(const std::string& text) const {
     return {text, document_->indentation().usesTabs, Document::lineBreak(document_->lineEnding())};
 }
 
+MarkdownWritten DocumentView::markdownWritten(const std::string& text) const {
+    return {text, document_->indentation().usesTabs, Document::lineBreak(document_->lineEnding())};
+}
+
+// MARK: What's edited as its code
+
+// Whether a change is to the lines around a file's settings, which would then be text.
+bool DocumentView::isInSettings(ByteRange range, const std::string& with) const {
+    if (rope().string({.start = {0}, .end = {3}}) != "---") {
+        return false;
+    }
+    const std::string file = rope().string();
+    return markdownWritten(file).breaksSettings(range, with);
+}
+
+bool DocumentView::typeCommentEnd(const std::string& text) {
+    const ByteOffset cursor = primarySelection().head;
+    const LineIndex line = rope().line(cursor);
+    const std::string before = rope().string({.start = rope().lineStart(line), .end = cursor});
+    const std::string after = rope().string({.start = cursor, .end = document_->visibleEnd(line)});
+    const ByteOffset typed = cursor + 1;
+    if (isOverCommentEnd(before, after, text)) {
+        setSelection(typed, typed);
+        return true;
+    }
+    if (startsComment(before, after, text)) {
+        applyEdits({{.range = {.start = cursor, .end = cursor}, .text = Rope::fromText("--->")}},
+                   {Selection{.anchor = typed, .head = typed, .goalX = {}}}, Document::EditKind::Other);
+        return true;
+    }
+    return false;
+}
+
+bool DocumentView::typeInWritten(const std::string& text) {
+    const ByteRange range = primaryRange();
+    if (isInSettings(range, text)) {
+        return false;
+    }
+    if (!range.isEmpty() && !markdownWritten(rope().string()).isWithin(range)) {
+        return replaceInPreview(text, PreviewPlace::Text, Document::EditKind::Other);
+    }
+    if (range.isEmpty() && typeCommentEnd(text)) {
+        return true;
+    }
+    if (text.find('\n') == std::string::npos) {
+        typeText(text);
+        return true;
+    }
+    const std::string prefix = markdownWritten(rope().string()).prefixAt(range.start);
+    if (prefix.empty()) {
+        paste(text, false);
+        return true;
+    }
+    std::string lines = text;
+    for (std::size_t at = lines.find('\n'); at != std::string::npos; at = lines.find('\n', at + 1 + prefix.size())) {
+        lines.insert(at + 1, prefix);
+    }
+    insertText(Document::withLineEndings(lines, document_->lineEnding()));
+    return true;
+}
+
+bool DocumentView::removeInWritten() {
+    const ByteRange range = primaryRange();
+    if (!range.isEmpty()) {
+        if (isInSettings(range, "")) {
+            return false;
+        }
+        if (!markdownWritten(rope().string()).isWithin(range)) {
+            return replaceInPreview("", PreviewPlace::Text, Document::EditKind::Deleting);
+        }
+        removeBackward();
+        return true;
+    }
+    const ByteOffset previous = previousCharacterBoundary(rope(), range.start);
+    const std::string removed = rope().string({.start = previous, .end = range.start});
+    if (isInSettings({.start = previous, .end = range.start}, "")) {
+        // Out of the last line, and back into the settings.
+        const bool isAtLineStart = removed.find('\n') != std::string::npos;
+        if (isAtLineStart) {
+            const ByteOffset end = document_->visibleEnd(rope().line(previous));
+            setSelection(end, end);
+        }
+        return isAtLineStart;
+    }
+    if (removed.find_first_of(" \t>\r\n") != std::string::npos) {
+        const std::string file = rope().string();
+        const MarkdownWritten written = markdownWritten(file);
+        if (written.startsAt(range.start)) {
+            return false;
+        }
+        if (const auto joined = written.joinedLine(range.start)) {
+            return apply(whenThere(joined), Document::EditKind::Deleting);
+        }
+    } else if (previous == range.start) {
+        return false;
+    }
+    removeBackward();
+    return true;
+}
+
+bool DocumentView::insertWrittenParagraph() {
+    const ByteRange range = primaryRange();
+    const std::string ending(Document::lineBreak(document_->lineEnding()));
+    if (isInSettings(range, ending)) {
+        const std::string file = rope().string();
+        return range.isEmpty() &&
+               apply(whenThere(markdownWritten(file).nextLine(range.start)), Document::EditKind::Other);
+    }
+    if (!range.isEmpty()) {
+        const std::string file = rope().string();
+        if (!markdownWritten(file).isWithin(range)) {
+            return replaceInPreview(ending, PreviewPlace::Text, Document::EditKind::Other);
+        }
+        insertNewline();
+        return true;
+    }
+    const std::string file = rope().string();
+    if (apply(whenThere(markdownWritten(file).nextLine(range.start)), Document::EditKind::Other)) {
+        return true;
+    }
+    insertNewline();
+    return true;
+}
+
 // MARK: Typing
 
 // Whether some text can't change anything but what's around the cursor, going only by its line.
 bool DocumentView::isPlainInPreview(const std::string& text, PreviewPlace place) const {
-    const ByteRange range = primaryRange();
+    return isPlainInPreview(text, place, primaryRange());
+}
+
+bool DocumentView::isPlainInPreview(const std::string& text, PreviewPlace place, ByteRange range) const {
     if (!range.isEmpty() || text.find_first_of("|\\\r\n`~") != std::string::npos) {
         return false;
     }
@@ -193,7 +366,9 @@ bool DocumentView::replaceInPreview(const std::string& text, PreviewPlace place,
     }
     const ByteRange whole = withWholeShapes(file, range);
     const std::string added = Document::withLineEndings(text, document_->lineEnding());
-    if (!range.isEmpty() && !keepsShapes(file, {{.range = whole, .text = added}})) {
+    const std::vector<TextChange> changes{{.range = whole, .text = added}};
+    if (!range.isEmpty() &&
+        (!keepsShapes(file, changes) || !markdownWritten(file).keepsTheRest(changes) || isInSettings(whole, added))) {
         return false;
     }
     const std::vector<Edit> edits{{.range = whole, .text = Rope::fromText(added)}};
@@ -240,6 +415,9 @@ void DocumentView::curlTypedQuotes() {
 }
 
 bool DocumentView::typeInPreview(const std::string& text, PreviewPlace place) {
+    if (place == PreviewPlace::Written) {
+        return typeInWritten(text);
+    }
     if (place == PreviewPlace::Text && primaryRange().isEmpty()) {
         typeInParagraph(text);
         return true;
@@ -258,6 +436,64 @@ bool DocumentView::typeInPreview(const std::string& text, PreviewPlace place) {
     return replaceInPreview(text, place, text.size() == 1 ? Document::EditKind::Typing : Document::EditKind::Other);
 }
 
+// Whether typing it does the same at every cursor as in the code.
+bool DocumentView::isPlainAtEachCursor(const std::string& text, const PreviewPlaces& places) const {
+    const bool isOneByte = text.size() == 1;
+    const bool isLetter = isOneByte
+                              ? std::isalnum(static_cast<unsigned char>(text.front())) != 0
+                              : !text.empty() && text.size() <= 4 && static_cast<unsigned char>(text.front()) >= 0x80;
+    if (!isLetter) {
+        return false;
+    }
+    for (std::size_t index = 0; index < selections_.size(); ++index) {
+        const ByteRange range = selections_[index].range();
+        const PreviewPlace place = places[index];
+        if (!range.isEmpty() || range.start.value == 0) {
+            return false;
+        }
+        if (place == PreviewPlace::Code || place == PreviewPlace::Cell) {
+            if (!isPlainInPreview(text, place, range)) {
+                return false;
+            }
+            continue;
+        }
+        // After these, it can be part of a task's box.
+        const std::string before = rope().string({.start = range.start + -1, .end = range.start});
+        if (before == "[" || before == "]" || (place == PreviewPlace::Written && isInSettings(range, text))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool DocumentView::typeAtEachCursor(const std::string& text, const PreviewPlaces& places) {
+    document_->endComposing(*this);
+    if (places.size() != selections_.size()) {
+        return false;
+    }
+    if (isPlainAtEachCursor(text, places)) {
+        typeText(text);
+        return true;
+    }
+    std::vector<std::string> parts{""};
+    for (const char character : text) {
+        if (character == '\n') {
+            parts.emplace_back();
+        } else if (character != '\r') {
+            parts.back().push_back(character);
+        }
+    }
+    const bool isDistributed = parts.size() == places.size();
+    bool isDone = false;
+    startEachCursor();
+    for (std::size_t index = places.size(); index-- > 0;) {
+        goToCursor(static_cast<std::int32_t>(index));
+        isDone = typeInPreview(isDistributed ? parts[index] : text, places[index]) || isDone;
+    }
+    finishEachCursor();
+    return isDone;
+}
+
 void DocumentView::typeInParagraph(const std::string& text) {
     const ByteOffset place = primarySelection().head;
     const LineIndex line = rope().line(place);
@@ -270,6 +506,9 @@ void DocumentView::typeInParagraph(const std::string& text) {
     };
     if (selectionCount() > 1 || !primaryRange().isEmpty()) {
         typeText(text);
+        return;
+    }
+    if (typeCommentEnd(text)) {
         return;
     }
     const bool isMark = text == " " || text == "x" || text == "X";
@@ -306,6 +545,11 @@ void DocumentView::typeInParagraph(const std::string& text) {
 // MARK: Backspace and Tab
 
 bool DocumentView::removeInPreview(PreviewPlace place) {
+    if (place == PreviewPlace::Written) {
+        document_->endComposing(*this);
+        keepOnlyPrimary();
+        return removeInWritten();
+    }
     if (!primaryRange().isEmpty()) {
         return replaceInPreview("", place, Document::EditKind::Deleting);
     }
@@ -345,16 +589,23 @@ void DocumentView::joinInPreview(ByteRange between) {
     document_->endComposing(*this);
     const std::string file = rope().string();
     const std::string text = rope().string(between);
+    const MarkdownWritten written = markdownWritten(file);
+    const auto isEmpty = [&](ByteOffset place) {
+        const LineIndex line = rope().line(place);
+        const std::string here = rope().string({.start = rope().lineStart(line), .end = document_->visibleEnd(line)});
+        return here.find_first_not_of(" \t>") == std::string::npos;
+    };
+    // What ends the one above, such as a cell's `|`, stays.
     const std::size_t blank = text.find_last_not_of(" \t\r\n>") + 1;
-    const ByteRange blankRange{.start = between.start + static_cast<std::int64_t>(blank), .end = between.end};
-    const bool isBelowShape = endsShape(file, blankRange.start);
-    const bool isEmptyLine = between.end == document_->visibleEnd(rope().line(between.end));
-    if (blank > 0 && !isBelowShape) {
-        // Something that doesn't show, such as where a link goes.
-        setSelection(between.end, between.end);
-        removeBackward();
-    } else if ((!isBelowShape || isEmptyLine) && keepsShapes(file, {{.range = blankRange, .text = {}}})) {
-        replace(blankRange, "");
+    const ByteRange range{.start = between.start + static_cast<std::int64_t>(blank), .end = between.end};
+    const bool isBelow = endsShape(file, range.start) || written.endsAt(range.start);
+    const bool isAbove = written.startsAt(range.end);
+    const bool canJoin =
+        // Something that shows somewhere else, such as a footnote, can be between them.
+        text.find('\n') >= blank && (!isBelow || isEmpty(range.end)) && (!isAbove || isEmpty(range.start)) &&
+        keepsShapes(file, {{.range = range, .text = {}}});
+    if (canJoin) {
+        replace(range, "");
     } else {
         setSelection(between.start, between.start);
     }
@@ -368,12 +619,18 @@ bool DocumentView::goToCell(bool isBackward) {
                  Document::EditKind::Other);
 }
 
-bool DocumentView::indentCode(bool isOut) {
+bool DocumentView::indentCode(bool isOut, PreviewPlace place) {
     document_->endComposing(*this);
     keepOnlyPrimary();
     const std::string file = rope().string();
     const MarkdownCode code = markdownCode(file);
-    if (code.hasFencesAt(primaryRange().start)) {
+    if (place == PreviewPlace::Written) {
+        // Further out, the code would leave the item that it's in.
+        const bool isInside = markdownWritten(file).isInContainer(primaryRange().start);
+        if (isInSettings(primaryRange(), "\t") || (isOut && isInside)) {
+            return false;
+        }
+    } else if (code.hasFencesAt(primaryRange().start)) {
         return apply(whenThere(code.indented(primaryRange(), isOut, document_->indentation().columns)),
                      Document::EditKind::Other);
     }
@@ -401,7 +658,7 @@ void DocumentView::leaveImage() {
     if (written.find("![") == std::string::npos) {
         return;
     }
-    const markdown::Tree tree = markdown::readMarkdown(rope().string());
+    const markdown::Tree tree = markdown::readMarkdown(rope().string(), markdown::Extensions::forEditing());
     const auto leave = [&](markdown::NodeId from) {
         tree.walk(from, [&](markdown::NodeId id, bool isEntering) {
             const markdown::Node& node = tree[id];
@@ -427,6 +684,9 @@ bool DocumentView::startsTable(ByteOffset place) const {
 bool DocumentView::insertParagraph(PreviewPlace place) {
     document_->endComposing(*this);
     keepOnlyPrimary();
+    if (place == PreviewPlace::Written) {
+        return insertWrittenParagraph();
+    }
     if (place != PreviewPlace::Text || startsTable(primaryRange().start)) {
         const std::string file = rope().string();
         const ByteOffset cursor = primaryRange().start;
@@ -477,7 +737,7 @@ bool DocumentView::insertLineBreak(PreviewPlace place) {
     if (place == PreviewPlace::Cell) {
         return replaceInPreview("<br>", place, Document::EditKind::Other);
     }
-    if (place == PreviewPlace::Code) {
+    if (place == PreviewPlace::Code || place == PreviewPlace::Written) {
         return insertParagraph(place);
     }
     if (!primaryRange().isEmpty() &&

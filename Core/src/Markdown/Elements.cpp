@@ -8,6 +8,7 @@
 #include <array>
 #include <cstddef>
 #include <initializer_list>
+#include <map>
 #include <optional>
 #include <utility>
 
@@ -113,13 +114,23 @@ public:
         open_.push_back(0);
     }
 
+    ElementBuilder(const Tree& tree, std::string_view file, const std::vector<WrittenBlock>& written)
+        : ElementBuilder(tree) {
+        file_ = file;
+        for (const WrittenBlock& block : written) {
+            written_[block.container].blocks.push_back(&block);
+        }
+    }
+
     std::vector<Element> build() {
         add(Tree::kRoot);
         open_.resize(1);
         if (!tree_.usedFootnotes.empty()) {
             open(Tag::Footnotes, "", {});
             for (const NodeId id : tree_.usedFootnotes) {
+                startWritten(id);
                 addFootnote(id);
+                endWritten(id);
             }
         }
         return std::move(elements_);
@@ -131,6 +142,9 @@ private:
     void add(NodeId from) {
         tree_.walk(from, [&](NodeId id, bool isEntering) {
             const Node& node = tree_[id];
+            if (isEntering) {
+                startWritten(id);
+            }
             if (node.kind == NodeKind::Image) {
                 imageDepth_ += isEntering ? 1 : -1;
                 if (isEntering && imageDepth_ == 1) {
@@ -140,9 +154,79 @@ private:
                     openNamed("img", node.source, std::move(tag));
                 }
             } else if (imageDepth_ == 0) {
+                if (!isEntering) {
+                    addRest(id);
+                }
                 visit(id, isEntering);
             }
+            if (!isEntering) {
+                endWritten(id);
+            }
         });
+    }
+
+    // MARK: What's edited as its code
+
+    // Those of one block that holds others, and how many of them were added.
+    struct WrittenInside {
+        std::vector<const WrittenBlock*> blocks;
+        std::size_t added = 0;
+    };
+
+    // What comes before a block, and what starts with it.
+    void startWritten(NodeId id) {
+        const auto inside = written_.find(tree_[id].parent);
+        if (written_.empty() || inside == written_.end()) {
+            return;
+        }
+        auto& [blocks, added] = inside->second;
+        for (; added < blocks.size(); ++added) {
+            const WrittenBlock& block = *blocks[added];
+            if (block.first != id && block.source.start >= tree_[id].source.start) {
+                return;
+            }
+            if (block.first != id && block.first != kNoNode) {
+                return;
+            }
+            openWritten(block);
+            if (block.first == id) {
+                ++added;
+                openWritten_.emplace_back(block.last, open_.size());
+                return;
+            }
+            open_.pop_back();
+        }
+    }
+
+    void endWritten(NodeId id) {
+        if (!openWritten_.empty() && openWritten_.back().first == id) {
+            open_.resize(openWritten_.back().second - 1);
+            openWritten_.pop_back();
+        }
+    }
+
+    // What's after all else in a quote, an item, a footnote, or the file.
+    void addRest(NodeId container) {
+        const auto inside = written_.find(container);
+        if (written_.empty() || inside == written_.end()) {
+            return;
+        }
+        auto& [blocks, added] = inside->second;
+        for (; added < blocks.size(); ++added) {
+            openWritten(*blocks[added]);
+            open_.pop_back();
+        }
+    }
+
+    void openWritten(const WrittenBlock& block) {
+        prepare(Tag::Written);
+        Element& element = elements_[static_cast<std::size_t>(open(Tag::Written, "", block.source))];
+        element.hidden = block.hidden;
+        element.level = block.hiddenCount;
+        element.isChosen = block.isChosen;
+        open(Tag::WrittenCode, "", block.source);
+        addPieces(codeOf(file_, tree_, block));
+        open_.pop_back();
     }
 
     [[nodiscard]] std::string descriptionOf(NodeId image) const {
@@ -306,6 +390,7 @@ private:
             // The ways back are part of the last paragraph.
             const bool isLast = tree_[child].next == kNoNode && tree_[child].kind == NodeKind::Paragraph;
             if (isLast) {
+                startWritten(child);
                 openNamed("p", tree_[child].source, {});
                 for (NodeId inside = tree_[child].firstChild; inside != kNoNode; inside = tree_[inside].next) {
                     add(inside);
@@ -314,6 +399,7 @@ private:
                 add(child);
             }
         }
+        addRest(id);
         const ByteRange end{.start = note.source.end, .end = note.source.end};
         for (int index = 1; index <= note.referenceNumber; ++index) {
             const std::string suffix = index > 1 ? "-" + std::to_string(index) : "";
@@ -346,8 +432,18 @@ private:
                 continue;
             }
             addHtmlText(html, start, offset);
+            const std::size_t count = elements_.size();
+            const std::int32_t around = open_.back();
             if (tag) {
                 takeTag(*tag, html.source(offset, offset + length));
+            }
+            if (!file_.empty() && origin_ == Origin::HtmlInText && elements_.size() == count &&
+                open_.back() == around) {
+                // For editing, a comment or a tag that does nothing has a place in its paragraph too.
+                Element unseen;
+                unseen.tag = Tag::Inline;
+                unseen.source = html.source(offset, offset + length);
+                append(std::move(unseen));
             }
             offset += length;
             start = offset;
@@ -427,6 +523,9 @@ private:
         };
         for (std::size_t depth = open_.size() - 1; depth > 0; --depth) {
             const Tag tag = opened(depth).tag;
+            if (tag == Tag::Written) {
+                return 0;
+            }
             if (has(tags, tag)) {
                 return depth;
             }
@@ -526,6 +625,9 @@ private:
         }
         for (std::size_t depth = open_.size() - 1; depth > 0; --depth) {
             Element& element = elements_[static_cast<std::size_t>(open_[depth])];
+            if (element.tag == Tag::Written) {
+                return;
+            }
             // Any heading's end is the end of the one there is.
             const bool isIt = info->tag == Tag::Heading ? element.tag == Tag::Heading : element.html.name == name;
             if (isIt) {
@@ -561,6 +663,10 @@ private:
     // From the root to the innermost.
     std::vector<std::int32_t> open_;
     int imageDepth_ = 0;
+    std::string_view file_;
+    std::map<NodeId, WrittenInside> written_;
+    // Those that are open, by the last block in each, with how deep they are.
+    std::vector<std::pair<NodeId, std::size_t>> openWritten_;
     Origin origin_ = Origin::Markdown;
 };
 
@@ -584,6 +690,10 @@ bool isBlock(Tag tag) {
 
 std::vector<Element> elementsOf(const Tree& tree) {
     return ElementBuilder(tree).build();
+}
+
+std::vector<Element> elementsOf(const Tree& tree, std::string_view text, const std::vector<WrittenBlock>& written) {
+    return ElementBuilder(tree, text, written).build();
 }
 
 } // namespace transom::markdown

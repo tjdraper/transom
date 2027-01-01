@@ -20,7 +20,8 @@ std::size_t MarkdownText::boxLength(std::string_view text) {
 }
 
 MarkdownText::MarkdownText(std::string_view text, bool usesTabs, std::string_view lineBreak)
-    : text_(text), usesTabs_(usesTabs), lineBreak_(lineBreak), tree_(markdown::BlockReader(text, {}).read()) {}
+    : text_(text), usesTabs_(usesTabs), lineBreak_(lineBreak),
+      tree_(markdown::BlockReader(text, markdown::Extensions::forEditing()).read()) {}
 
 MarkdownText::Line MarkdownText::lineAt(std::size_t offset) const {
     const std::size_t newline = text_.substr(0, offset).rfind('\n');
@@ -51,8 +52,7 @@ int MarkdownText::column(std::size_t offset) const {
 }
 
 std::size_t MarkdownText::markerEnd(const Node& item) const {
-    const std::size_t start = startOf(item);
-    return item.marker.isOrdered ? text_.find(item.marker.character, start) + 1 : start + 1;
+    return markdown::markerEnd(text_, item);
 }
 
 std::size_t MarkdownText::textStart(const Node& item) const {
@@ -89,88 +89,8 @@ std::string MarkdownText::gapAbove(const Line& line, std::size_t mark) const {
     return std::string(withoutEndSpaces(prefix)) + lineBreak_;
 }
 
-// The quotes and items that something is in, itself included, from the outermost.
-std::vector<MarkdownText::NodeId> MarkdownText::containersOf(NodeId id) const {
-    std::vector<NodeId> found;
-    for (; id != kNoNode; id = tree_[id].parent) {
-        const NodeKind kind = tree_[id].kind;
-        if (kind == NodeKind::BlockQuote || kind == NodeKind::Item || kind == NodeKind::Footnote) {
-            found.push_back(id);
-        }
-    }
-    std::ranges::reverse(found);
-    return found;
-}
-
 MarkdownText::Place MarkdownText::inside(const Line& line, NodeId container, int more) const {
-    std::size_t place = line.start;
-    int column = 0;
-    // Of the tab before `place`, for what's only partly in there.
-    int tabUsed = 0;
-    int tabLeft = 0;
-    std::string missing;
-    const auto take = [&](int columns) {
-        while (columns > 0) {
-            if (tabLeft > 0) {
-                const int taken = std::min(columns, tabLeft);
-                tabUsed += taken;
-                tabLeft -= taken;
-                columns -= taken;
-            } else if (place < line.end && kSpaces.find(text_[place]) != std::string_view::npos) {
-                const int width = columnAfter(column, text_[place]) - column;
-                column += width;
-                tabUsed = 0;
-                tabLeft = width;
-                ++place;
-            } else {
-                return columns;
-            }
-        }
-        return 0;
-    };
-    const auto goTo = [&](std::size_t next) {
-        for (; place < next; ++place) {
-            column = columnAfter(column, text_[place]);
-        }
-        tabLeft = 0;
-    };
-    for (const NodeId id : containersOf(container)) {
-        const Node& node = tree_[id];
-        if (node.kind == NodeKind::BlockQuote) {
-            const std::size_t mark = std::min(text_.find_first_not_of(kSpaces, place), line.end);
-            if (missing.empty() && mark < line.end && text_[mark] == '>') {
-                goTo(mark + 1);
-                take(1);
-            } else {
-                missing += "> ";
-            }
-            continue;
-        }
-        const bool isItem = node.kind == NodeKind::Item;
-        int needed = isItem ? node.marker.markerOffset + node.marker.padding : kTab;
-        if (lineAt(startOf(node)).start == line.start) {
-            const std::size_t end = isItem ? markerEnd(node) : text_.find("]:", startOf(node)) + 2;
-            goTo(std::min(end, line.end));
-            needed = isItem ? node.marker.padding - static_cast<int>(end - startOf(node)) : 0;
-            take(needed);
-            if (!isItem) {
-                goTo(std::min(text_.find_first_not_of(kSpaces, place), line.end));
-            }
-            continue;
-        }
-        const int left = missing.empty() ? take(needed) : needed;
-        missing += std::string(static_cast<std::size_t>(left), ' ');
-    }
-    if (missing.empty()) {
-        take(more);
-    }
-    if (tabLeft > 0) {
-        return {.start = place - 1,
-                .end = place,
-                .before = std::string(static_cast<std::size_t>(tabUsed), ' '),
-                .after = std::string(static_cast<std::size_t>(tabLeft), ' ')};
-    }
-    return {.start = place, .end = place, .before = missing, .after = {}};
+    return markdown::placeInside(text_, tree_, {.start = line.start, .end = line.end}, container, more);
 }
 
 std::string MarkdownText::prefixOf(const Line& line, const Place& place) const {

@@ -14,7 +14,7 @@ final class EditorView: NSView {
     /// Called when it gets the keyboard.
     var onFocus: (() -> Void)?
     private var isStale = false
-    private(set) lazy var finding = EditorFinding(of: self)
+    private(set) lazy var finding = EditorFinding(in: self)
 
     override var isFlipped: Bool { true }
 

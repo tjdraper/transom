@@ -74,6 +74,8 @@ class MarkdownTextView: NSTextView {
     /// Makes it as tall as its text. AppKit would only find out as the text is scrolled into view, and until then,
     /// nothing could be scrolled to.
     func settle() {
+        waitingToSettle?.cancel()
+        waitingToSettle = nil
         guard let layoutManager, let textContainer else {
             return
         }
@@ -82,6 +84,48 @@ class MarkdownTextView: NSTextView {
         setFrameSize(frame.size)
     }
 
+    /// Lays out only what shows, and the rest once nothing has changed for a moment. AppKit lays out all that's below a
+    /// table again when something in it changes, which takes longer than a frame in a long file.
+    func settleSoon() {
+        guard let layoutManager, let textContainer, let length = textStorage?.length, length > Self.longText else {
+            settle()
+            return
+        }
+        waitingToSettle?.cancel()
+        waitingToSettle = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(300))
+            // A piece at a time, so that typing can go on in between.
+            while !Task.isCancelled, self?.layOutMore() == true {
+                try? await Task.sleep(for: .milliseconds(2))
+            }
+            if !Task.isCancelled {
+                self?.settle()
+            }
+        }
+        let origin = textContainerOrigin
+        let shown = visibleRect.offsetBy(dx: -origin.x, dy: -origin.y)
+        layoutManager.ensureLayout(forBoundingRect: shown, in: textContainer)
+        scaleTables()
+    }
+
+    /// Lays out a little of what isn't yet. False when all of it is.
+    private func layOutMore() -> Bool {
+        guard let layoutManager, let length = textStorage?.length else {
+            return false
+        }
+        let start = layoutManager.firstUnlaidCharacterIndex()
+        guard start < length else {
+            return false
+        }
+        layoutManager.ensureLayout(
+            forCharacterRange: NSRange(location: start, length: min(Self.pieceOfText, length - start))
+        )
+        return layoutManager.firstUnlaidCharacterIndex() > start
+    }
+
+    private static let longText = 40000
+    private static let pieceOfText = 4000
+    private var waitingToSettle: Task<Void, Never>?
     private var room: CGFloat = 0
 
     override func setFrameSize(_ size: NSSize) {
@@ -91,7 +135,9 @@ class MarkdownTextView: NSTextView {
             return
         }
         let text = layoutManager.usedRect(for: textContainer).height + 2 * textContainerInset.height
-        super.setFrameSize(NSSize(width: size.width, height: max(text + room / 2, room)))
+        // Until all of it is laid out, it's as tall as it was.
+        let least = waitingToSettle == nil ? room : max(room, frame.height)
+        super.setFrameSize(NSSize(width: size.width, height: max(text + room / 2, least)))
     }
 
     override func becomeFirstResponder() -> Bool {

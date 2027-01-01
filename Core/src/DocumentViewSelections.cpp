@@ -48,21 +48,75 @@ void DocumentView::normalizeSelections() {
     }
 }
 
+namespace {
+
+ByteOffset movedBy(ByteRange removed, std::int64_t inserted, ByteOffset offset) {
+    if (offset < removed.end) {
+        return offset <= removed.start ? offset : removed.start + std::min(offset - removed.start, inserted);
+    }
+    // What's typed right at a cursor goes after it.
+    return removed.isEmpty() && offset == removed.start ? offset : offset + (inserted - removed.length());
+}
+
+} // namespace
+
 void DocumentView::moveSelections(ByteRange removed, std::int64_t inserted) {
-    const auto moved = [&](ByteOffset offset) {
-        if (offset < removed.end) {
-            return offset <= removed.start ? offset : removed.start + std::min(offset - removed.start, inserted);
-        }
-        // What's typed right at a cursor goes after it.
-        return removed.isEmpty() && offset == removed.start ? offset : offset + (inserted - removed.length());
-    };
     for (Selection& selection : selections_) {
         // One inside the change needs settling even when its offset is the same, since the text there isn't.
         if (selection.range().end > removed.start) {
-            selection = {.anchor = moved(selection.anchor), .head = moved(selection.head), .goalX = {}};
+            selection = {.anchor = movedBy(removed, inserted, selection.anchor),
+                         .head = movedBy(removed, inserted, selection.head),
+                         .goalX = {}};
             isUnsettled_ = true;
         }
     }
+}
+
+void DocumentView::moveWaiting(ByteRange removed, std::int64_t inserted) {
+    if (!turns_) {
+        return;
+    }
+    for (Selection& selection : turns_->selections) {
+        selection = {.anchor = movedBy(removed, inserted, selection.anchor),
+                     .head = movedBy(removed, inserted, selection.head),
+                     .goalX = {}};
+    }
+}
+
+// MARK: Each cursor by itself
+
+void DocumentView::startEachCursor() {
+    document_->endComposing(*this);
+    turns_ = Turns{.before = selections_, .selections = selections_, .primary = primary_, .current = -1};
+    document_->startCollecting();
+}
+
+void DocumentView::goToCursor(std::int32_t index) {
+    if (!turns_ || index < 0 || std::cmp_greater_equal(index, turns_->selections.size())) {
+        return;
+    }
+    if (turns_->current >= 0) {
+        turns_->selections[static_cast<std::size_t>(turns_->current)] = selections_[static_cast<std::size_t>(primary_)];
+    }
+    turns_->current = index;
+    selections_ = {turns_->selections[static_cast<std::size_t>(index)]};
+    primary_ = 0;
+}
+
+void DocumentView::finishEachCursor() {
+    if (!turns_) {
+        return;
+    }
+    goToCursor(turns_->primary);
+    const Turns turns = std::exchange(turns_, std::nullopt).value_or(Turns{});
+    selections_ = turns.selections;
+    primary_ = turns.primary;
+    for (Selection& selection : selections_) {
+        selection.anchor = rope().boundary(selection.anchor);
+        selection.head = rope().boundary(selection.head);
+    }
+    normalizeSelections();
+    document_->finishCollecting(turns.before, selections_);
 }
 
 void DocumentView::settleSelections() {
