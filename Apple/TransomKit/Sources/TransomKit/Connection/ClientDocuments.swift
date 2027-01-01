@@ -89,7 +89,7 @@ extension RunnerClient {
             guard !unsaved.isEmpty else {
                 return []
             }
-            let versions = unsaved.map { DocumentVersion(documentID: $0.id, version: $0.version) }
+            let versions = unsaved.map { VersionToSave(DocumentVersion(documentID: $0.id, version: $0.version)) }
             let saved: DocumentSaveResult = try await request("documents/save", DocumentSave(documents: versions))
             refused = zip(unsaved, saved.documents).compactMap { document, outcome in
                 outcome.error.map { (document.path, $0) }
@@ -158,10 +158,13 @@ extension RunnerClient {
 public struct DocumentToSave: Sendable {
     public let link: DocumentLink
     public let encoding: String?
+    /// Whether nobody asked for it, so that a deleted file isn't made again. Only `saveNow` goes by it.
+    public let isAutomatic: Bool
 
-    public init(_ link: DocumentLink, encoding: String? = nil) {
+    public init(_ link: DocumentLink, encoding: String? = nil, isAutomatic: Bool = false) {
         self.link = link
         self.encoding = encoding
+        self.isAutomatic = isAutomatic
     }
 }
 

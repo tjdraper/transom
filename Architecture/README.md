@@ -136,6 +136,12 @@ A file with a preview opens as text. `FilePreview` shows what it looks like, bes
 
 The runner writes the text to the new path, and moves the document there, in `documents/savingas.go`. The app only hears that its file has another path, as after a rename.
 
+## Saving automatically
+
+1. **`AutomaticSaving`,** one for each open file, says when: after a pause in typing, when another window or app comes to the front, and when its tab is left or closed. What's in the way, such as a conflict, is looked at each time, and it goes on by itself once that's gone.
+2. **`prepareToSave`** makes the text as its `.editorconfig` files say, as for any other save. The core's `SaveReason` has what an automatic one leaves alone.
+3. **`RunnerClient.saveNow`** saves it with `ifPresent`, so the runner never makes a deleted file again.
+
 ## Scratch files
 
 1. **The runner** has each as a document that's in no file, in `documents/scratch.go`. It's always something to lose, so the journal keeps it.

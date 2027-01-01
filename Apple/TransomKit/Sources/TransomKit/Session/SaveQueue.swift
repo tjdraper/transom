@@ -59,7 +59,7 @@ struct SaveQueue {
             saving[index].tries += 1
         }
         isSaving = true
-        return DocumentSave(documents: saving.map(\.document.current))
+        return DocumentSave(documents: saving.map { VersionToSave($0.document.current) })
     }
 
     /// Whether the caller has to hear of the answer, because something was refused.

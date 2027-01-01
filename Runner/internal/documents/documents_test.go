@@ -197,8 +197,13 @@ func (d *device) edit(id string, version protocol.Version, changes ...protocol.C
 
 func (d *device) save(id string, version protocol.Version) *protocol.Error {
 	d.t.Helper()
+	return d.saveOne(protocol.DocumentToSave{DocumentVersion: protocol.DocumentVersion{DocumentID: id, Version: version}})
+}
+
+func (d *device) saveOne(document protocol.DocumentToSave) *protocol.Error {
+	d.t.Helper()
 	result := accepted(d.t, func(a Answer[protocol.SaveDocumentsResult]) {
-		d.Save(d.t.Context(), protocol.SaveDocuments{Documents: []protocol.DocumentVersion{{DocumentID: id, Version: version}}}, a)
+		d.Save(d.t.Context(), protocol.SaveDocuments{Documents: []protocol.DocumentToSave{document}}, a)
 	})
 	return result.Documents[0].Error
 }
@@ -751,6 +756,43 @@ func TestADeletedFileKeepsItsEditsAndItsPlace(t *testing.T) {
 		t.Fatal(refusal)
 	}
 	desk.expect("notes.txt", "one!\n")
+}
+
+func TestASaveNobodyAskedForNeverMakesADeletedFileAgain(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	desk := newDesk(t)
+	path := desk.write("notes.txt", "one\n")
+	mac := newDevice(t, desk.store, "Mac")
+	id := mac.open(path).DocumentID
+	edited := mac.edit(id, 1, put(3, "!"))
+	document := protocol.DocumentToSave{
+		DocumentVersion: protocol.DocumentVersion{DocumentID: id, Version: edited.Version}, IfPresent: true,
+	}
+	must(t, os.Remove(path))
+
+	// Act, before anything else can have told the runner, and again once it knows
+	for range 2 {
+		refusal := mac.saveOne(document)
+
+		// Assert
+		if refusal == nil || refusal.Code != protocol.CodeOutOfDate {
+			t.Fatalf("got %v", refusal)
+		}
+		if _, err := os.Lstat(path); !errors.Is(err, fs.ErrNotExist) {
+			t.Fatalf("the file is there: %v", err)
+		}
+	}
+	mac.hears(func(c protocol.DocumentChanged) bool { return c.State.File == "missing" && c.State.Unsaved })
+	if refusal := mac.save(id, edited.Version); refusal != nil {
+		t.Fatal(refusal)
+	}
+	desk.expect("notes.txt", "one!\n")
+	document.Version = mac.edit(id, edited.Version, put(0, "> ")).Version
+	if refusal := mac.saveOne(document); refusal != nil {
+		t.Fatal(refusal)
+	}
+	desk.expect("notes.txt", "> one!\n")
 }
 
 func TestADeletedFilesOldVersionNeverMeansNoText(t *testing.T) {

@@ -10,9 +10,10 @@ struct DisplaySettings: Equatable {
         case followOpenFile
         /// Whether a Markdown file's code and preview stay at the same part of its text.
         case scrollsTogether
+        case savesAutomatically
 
         var isOnAtFirst: Bool {
-            self != .wrapLines && self != .followOpenFile
+            ![.wrapLines, .followOpenFile, .savesAutomatically].contains(self)
         }
     }
 

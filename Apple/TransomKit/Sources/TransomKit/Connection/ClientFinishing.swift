@@ -1,11 +1,16 @@
-/// Finishing with a document that another program goes on with, where whoever asks has to know how it went.
+/// What's done to one document at a time, where whoever asks has to know how it went.
 extension RunnerClient {
     /// Saves an open document, and returns once its file has the text.
     public func saveNow(_ save: DocumentToSave) async throws {
         var tries = 0
         while true {
             let document = try await readyToSave(save)
-            let request = DocumentSave(documents: [document.current])
+            if save.isAutomatic, document.state.file == "missing" {
+                throw RunnerError(code: .outOfDate, message: "The file was deleted.")
+            }
+            let request = DocumentSave(
+                documents: [VersionToSave(document.current, ifPresent: save.isAutomatic)]
+            )
             tries += 1
             let result: DocumentSaveResult = try await self.request("documents/save", request)
             guard let saved = result.documents.first else {

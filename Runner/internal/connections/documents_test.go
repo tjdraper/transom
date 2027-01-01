@@ -80,7 +80,7 @@ func TestEveryoneConcernedHearsWhichFilesHaveUnsavedEdits(t *testing.T) {
 	if len(opened.Unsaved) != 1 || opened.Unsaved[0].DocumentID != id {
 		t.Errorf("opening the project gave %+v", opened.Unsaved)
 	}
-	asked[protocol.SaveDocumentsResult](mac, "documents/save", protocol.SaveDocuments{Documents: []protocol.DocumentVersion{{DocumentID: id, Version: 2}}})
+	asked[protocol.SaveDocumentsResult](mac, "documents/save", protocol.SaveDocuments{Documents: []protocol.DocumentToSave{{DocumentVersion: protocol.DocumentVersion{DocumentID: id, Version: 2}}}})
 	hear(ipad, "documents/unsaved", func(u protocol.UnsavedDocuments) bool { return u.ProjectID != nil && len(u.Documents) == 0 })
 }
 

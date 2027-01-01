@@ -446,7 +446,8 @@ std::int32_t DocumentView::utf16InFragment(std::int32_t index, ByteOffset offset
     const std::int64_t bytes =
         std::clamp<std::int64_t>(offset - storage.info.start, 0, storage.info.end - storage.info.start);
     if (storage.byteAtUnit.empty()) {
-        return static_cast<std::int32_t>(bytes);
+        // The last character can still be longer than one byte.
+        return static_cast<std::int32_t>(std::min(bytes, static_cast<std::int64_t>(storage.text.size())));
     }
     const auto found = std::ranges::lower_bound(storage.byteAtUnit, static_cast<std::int32_t>(bytes));
     return static_cast<std::int32_t>(std::distance(storage.byteAtUnit.begin(), found));

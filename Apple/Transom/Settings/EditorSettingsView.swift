@@ -1,7 +1,8 @@
 #if os(macOS)
 import SwiftUI
 
-/// How files look in the editor. The commands in the View menu change the same settings.
+/// How files look in the editor, and whether they save by themselves. The commands in the View menu change the same
+/// settings.
 struct EditorSettingsView: View {
     private static let invisibles: [DisplaySettings.Invisibles] = [.always, .selection, .never]
 
@@ -39,6 +40,15 @@ struct EditorSettingsView: View {
                 toggle(.tabShortcuts)
                 toggle(.followOpenFile)
                 toggle(.scrollsTogether)
+            }
+            Section {
+                toggle(.savesAutomatically)
+            } footer: {
+                Text("""
+                Saves a file when you pause in typing, and when you go to another tab, window, or app. A file with a \
+                conflict, or that was deleted, waits for you.
+                """)
+                .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)

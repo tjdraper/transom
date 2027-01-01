@@ -7,6 +7,7 @@ class EditorWindowController: NSWindowController, EditorAreaOwner, NSWindowDeleg
     let workspace: Workspace
     let area: EditorArea
     let statusBar: StatusBar
+    private weak var usedFile: OpenFile?
 
     init(workspace: Workspace, window: NSWindow) {
         self.workspace = workspace
@@ -97,6 +98,14 @@ class EditorWindowController: NSWindowController, EditorAreaOwner, NSWindowDeleg
         if statusBar.tab !== front {
             statusBar.tab = front
         }
+        noteUsedFile()
+    }
+
+    private func noteUsedFile() {
+        if usedFile !== front?.file {
+            usedFile?.automaticSaving.left()
+            usedFile = front?.file
+        }
     }
 
     func frontChanged() {
@@ -115,6 +124,7 @@ class EditorWindowController: NSWindowController, EditorAreaOwner, NSWindowDeleg
     func changed(_ tab: FileTab) {
         if tab === area.front {
             showTitle()
+            noteUsedFile()
         }
         showUnsaved()
         recordSoon()
@@ -140,6 +150,10 @@ class EditorWindowController: NSWindowController, EditorAreaOwner, NSWindowDeleg
         noteRecent()
         refreshEditors()
         statusBar.update()
+    }
+
+    func windowDidResignMain(_: Notification) {
+        usedFile?.automaticSaving.wentElsewhere()
     }
 
     func windowDidChangeOcclusionState(_: Notification) {

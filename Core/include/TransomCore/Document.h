@@ -51,6 +51,9 @@ struct SaveRules {
     LineEnding lineEnding = LineEnding::Lf;
 };
 
+// Why a file is saved: someone asked, or it's saved automatically once they pause in typing or go elsewhere.
+enum class SaveReason : std::uint8_t { Asked, Paused, Left };
+
 // What saving has to change in a text. Finding that reads all of it, which can be done on any thread.
 class SaveScan {
 public:
@@ -130,10 +133,13 @@ public:
     // Makes the text as it should be saved. Undo takes it back along with the edit before it.
     void prepareToSave(const SaveRules& rules) {
         commitMarkedText();
-        prepareToSave(SaveScan::of(text_, rules));
+        prepareToSave(SaveScan::of(text_, rules), SaveReason::Asked);
     }
     // The same, from a scan of its text. False when the text has changed since, and then nothing is done.
-    bool prepareToSave(const SaveScan& scan);
+    //
+    // After a pause, lines with a cursor keep their spaces, since someone is still typing there. An automatic save
+    // changes nothing while there's something to redo, which any change would throw away.
+    bool prepareToSave(const SaveScan& scan, SaveReason reason);
 
     // Colors the text as this language, from the start. Call it once all of the text is here.
     void highlight(Language language);
@@ -269,6 +275,8 @@ private:
     void readLineEnding();
     void replaceKeepingLines(const Rope& text);
     [[nodiscard]] bool isInString(ByteOffset offset);
+    // In any view, in order. Both ends of what's selected count.
+    [[nodiscard]] std::vector<LineIndex> linesWithCursors() const;
 
     std::atomic<int> references_{1};
     Rope text_;

@@ -253,6 +253,9 @@
             {"id": "zoomToFit", "title": "Zoom to Fit", "where": "viewer"}
           ]
         ]}
+      ],
+      [
+        {"id": "display.savesAutomatically", "title": "Save Automatically", "value": "savesAutomatically"}
       ]
     ]},
     {"id": "navigate", "title": "Go", "groups": [

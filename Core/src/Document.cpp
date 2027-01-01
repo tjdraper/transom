@@ -168,9 +168,12 @@ SaveScan SaveScan::of(const Rope& text, const SaveRules& rules) {
     return scan;
 }
 
-bool Document::prepareToSave(const SaveScan& scan) {
+bool Document::prepareToSave(const SaveScan& scan, SaveReason reason) {
     if (isComposing() || !scan.text_.isSameTree(text_)) {
         return false;
+    }
+    if (reason != SaveReason::Asked && canRedo()) {
+        return true;
     }
     const SaveRules& rules = scan.rules_;
     if (rules.convertsLineEndings) {
@@ -185,17 +188,20 @@ bool Document::prepareToSave(const SaveScan& scan) {
         transaction.changes.push_back({.start = range.start, .removed = text_.slice(range), .inserted = inserted});
         edit(range, inserted, nullptr);
     };
+    const std::vector<LineIndex> kept = reason == SaveReason::Paused ? linesWithCursors() : std::vector<LineIndex>{};
+    const auto isKept = [&](ByteOffset offset) { return std::ranges::binary_search(kept, lineOf(offset)); };
     if (rules.trimsLineEnds) {
         std::int64_t removed = 0;
         std::vector<ByteRange> found = scan.trailingSpaces_;
-        std::erase_if(found, [&](const ByteRange& spaces) { return isInString(spaces.start); });
+        std::erase_if(found, [&](const ByteRange& spaces) { return isKept(spaces.start) || isInString(spaces.start); });
         for (const ByteRange& spaces : found) {
             change({.start = spaces.start - removed, .end = spaces.end - removed}, {});
             removed += spaces.length();
         }
     }
     const ByteOffset end = text_.endOffset();
-    if (rules.endsWithNewline && end > ByteOffset{0} && characterBefore(text_, end).character != '\n') {
+    const bool lacksNewline = end > ByteOffset{0} && characterBefore(text_, end).character != '\n';
+    if (rules.endsWithNewline && lacksNewline && !isKept(end)) {
         change({.start = end, .end = end}, Rope::fromText(std::string(lineBreak(lineEnding_))));
     }
     settleViews();
@@ -203,6 +209,18 @@ bool Document::prepareToSave(const SaveScan& scan) {
         record(std::move(transaction));
     }
     return true;
+}
+
+std::vector<LineIndex> Document::linesWithCursors() const {
+    std::vector<LineIndex> lines;
+    for (const DocumentView* view : views_) {
+        for (const Selection& selection : view->selections_) {
+            lines.push_back(lineOf(selection.anchor));
+            lines.push_back(lineOf(selection.head));
+        }
+    }
+    std::ranges::sort(lines);
+    return lines;
 }
 
 // A string that goes on below ends its line with whatever it holds there, which is part of its value.

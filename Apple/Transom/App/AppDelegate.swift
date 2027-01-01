@@ -53,6 +53,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Settings.shared.synchronize()
     }
 
+    func applicationDidResignActive(_: Notification) {
+        for file in runners.all.flatMap(\.files.all) {
+            file.automaticSaving.wentElsewhere()
+        }
+    }
+
     func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows: Bool) -> Bool {
         if !hasVisibleWindows, !outside.isOpening {
             projects.show()
@@ -89,6 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     return
                 }
             }
+            await AutomaticSaving.finishBeforeQuitting(files)
             for file in files {
                 await file.tellCommandsBeforeQuitting()
             }

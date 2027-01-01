@@ -9,9 +9,6 @@ import TransomKit
 /// runner's the same.
 final class OpenFile {
     private static let logger = Logger(subsystem: "transom.app", category: "files")
-    /// How large a file is that can't be read between two frames.
-    private static let largeToRead = 4 << 20
-    private static let preparingAtMost = 5
 
     let runner: Runner
     let document: transom.Document
@@ -46,13 +43,15 @@ final class OpenFile {
     let lastCommit: LastCommit
     // What its language was set to by hand, which its name then has no say in.
     private(set) var chosenLanguage: transom.Language?
-    private var editorConfig = transom.EditorConfigSettings()
+    private(set) var editorConfig = transom.EditorConfigSettings()
     // What the text itself uses, for whatever its `.editorconfig` files don't say.
     private var foundIndentation = transom.Indentation()
     // Chosen by hand, which nothing else then changes.
     private var chosenIndentation: transom.Indentation?
-    private var hasChosenEncoding = false
-    private var hasTyped = false
+    private(set) var hasChosenEncoding = false
+    /// Whether it may have been changed here since it was last made as its `.editorconfig` files say.
+    var isUntidy = false
+    private(set) lazy var automaticSaving = AutomaticSaving(of: self)
     private var following: Task<Void, Never>?
     var started = ContinuousClock.now
 
@@ -170,34 +169,9 @@ final class OpenFile {
         }
         try await runner.client.setEncoding(encoding, reread: reread, of: link)
         hasChosenEncoding = true
-    }
-
-    /// Makes the text as its `.editorconfig` files say it should be saved. A file that nobody has edited
-    /// is left as it is.
-    func prepareToSave() async -> DocumentToSave? {
-        commitComposing()
-        guard let link else {
-            return nil
+        if !reread {
+            automaticSaving.changed()
         }
-        guard isReady, isUnsaved || isScratch || hasTyped else {
-            return DocumentToSave(link)
-        }
-        var encoding = ""
-        var isPrepared = false
-        for attempt in 0 ..< Self.preparingAtMost where !isPrepared {
-            let reading = SaveReading(
-                text: DocumentText(document.currentText()), settings: editorConfig, encoding: status.state.encoding
-            )
-            // Reading a large file takes longer than a frame. Someone can type meanwhile, and then it's read
-            // again, though not for as long as they do.
-            let isApart = size > Self.largeToRead && attempt < Self.preparingAtMost - 1
-            let found = isApart ? await reading.doneApart() : reading.done()
-            edit { isPrepared = document.prepareToSave(found.scan) }
-            encoding = String(found.encoding)
-        }
-        showText()
-        hasTyped = false
-        return DocumentToSave(link, encoding: hasChosenEncoding || encoding.isEmpty ? nil : encoding)
     }
 
     // MARK: Editing
@@ -233,10 +207,13 @@ final class OpenFile {
     private func close() {
         runner.files.closed(self)
         picture?.stop()
-        tellCommands()
         following?.cancel()
-        if let link {
-            Task { [client = runner.client] in await client.close(link) }
+        Task.immediate {
+            await automaticSaving.close()
+            tellCommands()
+            if let link {
+                await runner.client.close(link)
+            }
         }
     }
 
@@ -256,12 +233,17 @@ final class OpenFile {
         })
         document.clearPendingChanges()
         if !changes.isEmpty {
-            hasTyped = true
+            isUntidy = true
             isDecided = false
             lastReplacement = nil
             ProjectWindows.shared.changed(self, changes)
         }
         link.finishTyping(changes)
+        if changes.isEmpty {
+            automaticSaving.resume()
+        } else {
+            automaticSaving.changed()
+        }
     }
 
     private func update() {
@@ -297,6 +279,7 @@ final class OpenFile {
             }
             tellTabs()
             showSaveRefusal()
+            automaticSaving.resume()
         }
     }
 

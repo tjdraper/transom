@@ -59,6 +59,27 @@ struct FinishingTests {
         await client.stop()
     }
 
+    @Test func anAutomaticSaveLeavesADeletedFileAlone() async throws {
+        // Arrange
+        let link = try await typed()
+        runner.deleteFile()
+
+        // Act
+        for _ in 1 ... 2 {
+            let error = await #expect(throws: RunnerError.self) {
+                try await client.saveNow(DocumentToSave(link, isAutomatic: true))
+            }
+            #expect(error?.code == .outOfDate)
+        }
+
+        // Assert
+        #expect(runner.saves == 1, "it isn't tried again once that's known")
+        #expect(link.status.state.file == "missing" && link.status.state.unsaved)
+        try await client.saveNow(DocumentToSave(link))
+        #expect(!link.status.state.unsaved, "a person can still save it")
+        await client.stop()
+    }
+
     @Test func aScratchFileIsClosedBeforeItIsDeleted() async throws {
         // Arrange
         let link = try await typed()

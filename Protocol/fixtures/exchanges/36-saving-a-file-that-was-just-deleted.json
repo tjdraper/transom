@@ -1,0 +1,24 @@
+{
+  "description": "A file is deleted just before an app saves it by itself. The runner doesn't make it again, and does once a person saves it.",
+  "connections": {
+    "mac": {"transport": "local", "client": {"kind": "app", "version": "1.0", "platform": "macOS"}, "interactive": true}
+  },
+  "steps": [
+    {"on": "mac", "client": {"id": 1, "method": "hello", "params": {"protocol": {"version": 1, "oldest": 1}, "features": [], "client": {"kind": "app", "version": "1.0", "platform": "macOS"}, "interactive": true}}},
+    {"on": "mac", "runner": {"id": 1, "result": {"protocol": {"version": 1, "oldest": 1}, "features": [], "signedIn": true, "runner": {"name": "Desk", "version": "1.0", "platform": "linux"}}}},
+    {"on": "mac", "client": {"id": 2, "method": "document/open", "params": {"path": "/home/sam/shop/notes.txt"}}},
+    {"on": "mac", "runner": {"id": 2, "result": {"documentId": "doc_4", "version": 1, "size": 14, "lines": 4, "text": "one\ntwo\nthree\n", "state": {"path": "/home/sam/shop/notes.txt", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": false, "conflicts": []}}}},
+    {"on": "mac", "types": {"documentId": "doc_4", "changes": [{"start": 3, "end": 3, "text": "!"}]}},
+    {"on": "mac", "client": {"id": 3, "method": "document/edit", "params": {"documentId": "doc_4", "version": 1, "editId": {"$": "edit1"}, "changes": [{"start": 3, "end": 3, "text": "!"}]}}},
+    {"on": "mac", "runner": {"id": 3, "result": {"version": 2, "state": {"path": "/home/sam/shop/notes.txt", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": true, "conflicts": []}}}},
+    {"disk": {"path": "/home/sam/shop/notes.txt", "deleted": true}},
+    {"on": "mac", "client": {"id": 4, "method": "documents/save", "params": {"documents": [{"documentId": "doc_4", "version": 2, "ifPresent": true}]}}},
+    {"on": "mac", "runner": {"method": "document/changed", "params": {"documentId": "doc_4", "from": 2, "version": 2, "changes": [], "by": {"kind": "file"}, "state": {"path": "/home/sam/shop/notes.txt", "file": "missing", "writable": true, "encoding": "utf-8", "unsaved": true, "conflicts": []}}}},
+    {"on": "mac", "runner": {"id": 4, "result": {"documents": [{"error": {"code": 1030, "message": "The file has changed."}}]}}},
+    {"on": "mac", "shows": {"documentId": "doc_4", "text": "one!\ntwo\nthree\n", "unsaved": true, "conflicts": []}},
+    {"on": "mac", "saves": {"documentIds": ["doc_4"]}},
+    {"on": "mac", "client": {"id": 5, "method": "documents/save", "params": {"documents": [{"documentId": "doc_4", "version": 2}]}}},
+    {"on": "mac", "runner": {"id": 5, "result": {"documents": [{"state": {"path": "/home/sam/shop/notes.txt", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": false, "conflicts": []}}]}}},
+    {"on": "mac", "shows": {"documentId": "doc_4", "text": "one!\ntwo\nthree\n", "unsaved": false, "conflicts": []}}
+  ]
+}

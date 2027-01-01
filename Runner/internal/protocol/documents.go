@@ -215,7 +215,14 @@ type DocumentChanged struct {
 
 // SaveDocuments writes documents to their files.
 type SaveDocuments struct {
-	Documents []DocumentVersion `json:"documents"`
+	Documents []DocumentToSave `json:"documents"`
+}
+
+// DocumentToSave is one to write. IfPresent keeps a file that was deleted from being made again, for a save
+// that no person asked for.
+type DocumentToSave struct {
+	DocumentVersion
+	IfPresent bool `json:"ifPresent,omitempty"`
 }
 
 // SaveDocumentAs writes a document to another path, which is its own from then on. Replace is the revision

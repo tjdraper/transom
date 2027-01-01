@@ -37,7 +37,7 @@ func (c *Client) Save(ctx context.Context, asked protocol.SaveDocuments, answer 
 		case refusal != nil:
 		case len(d.image.Conflicts) > 0 && hadConflicts && about.Version == d.image.Version:
 			refusal = protocol.HasConflicts()
-		case about.Version != d.image.Version || len(d.image.Conflicts) > 0:
+		case about.Version != d.image.Version || len(d.image.Conflicts) > 0 || about.IfPresent && d.image.IsMissing:
 			refusal = protocol.OutOfDate()
 		default:
 			refusal = s.save(ctx, d, isInPlace, c.device(), f)

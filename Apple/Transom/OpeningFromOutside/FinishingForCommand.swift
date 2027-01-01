@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+import TransomCore
 import TransomKit
 
 /// A file that a command waits for, such as Git for a commit's message. The command goes on with the file as it
@@ -12,25 +13,20 @@ extension OpenFile {
             && tabs.allSatisfy { tab in tab.part is SearchPreview || closed.contains { $0 === tab } }
     }
 
-    /// Asks whether to save, and does it. False when the file has to stay open.
+    /// Asks whether to save, unless that's automatic, and does it. False when the file has to stay open.
     func decideUnsaved(over window: NSWindow?) async -> Bool {
+        let isAutomatic = automaticSaving.isPossible
         // Another question is there already.
-        guard window?.attachedSheet == nil else {
+        guard isAutomatic || window?.attachedSheet == nil else {
             NSSound.beep()
             return false
         }
-        window?.makeKeyAndOrderFront(nil)
         let name = path.lastPathComponent
-        let alert = Self.savingQuestion(about: name)
-        let response = if let window {
-            await alert.beginSheetModal(for: window)
-        } else {
-            alert.runModal()
-        }
+        let response = isAutomatic ? .alertFirstButtonReturn : await Self.askToSave(name, over: window)
         do {
             switch response {
             case .alertFirstButtonReturn:
-                if let save = await prepareToSave() {
+                if let save = await prepareToSave(for: isAutomatic ? .Left : .Asked) {
                     try await runner.client.saveNow(save)
                 }
             case .alertThirdButtonReturn:
@@ -59,6 +55,15 @@ extension OpenFile {
         }
         isDecided = true
         return true
+    }
+
+    private static func askToSave(_ name: String, over window: NSWindow?) async -> NSApplication.ModalResponse {
+        window?.makeKeyAndOrderFront(nil)
+        let alert = savingQuestion(about: name)
+        guard let window else {
+            return alert.runModal()
+        }
+        return await alert.beginSheetModal(for: window)
     }
 
     private static func savingQuestion(about name: String) -> NSAlert {

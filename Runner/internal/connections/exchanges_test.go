@@ -34,6 +34,7 @@ var playable = map[string]string{
 	"32-saving-as-another-file":                    "one\ntwo\nthree\n",
 	"25-one-file-under-two-paths":                  "one\ntwo\nthree\n",
 	"34-a-scratch-file":                            "one\ntwo\nthree\n",
+	"36-saving-a-file-that-was-just-deleted":       "one\ntwo\nthree\n",
 }
 
 // neverArrive are the steps whose message the runner never gets, since the connection is lost first.

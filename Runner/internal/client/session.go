@@ -369,9 +369,9 @@ func (s *Session) nextSave() (protocol.Envelope, bool, error) {
 	for i := range s.saving {
 		s.saving[i].tries++
 		shared := s.saving[i].document.shared
-		params.Documents = append(params.Documents, protocol.DocumentVersion{
+		params.Documents = append(params.Documents, protocol.DocumentToSave{DocumentVersion: protocol.DocumentVersion{
 			DocumentID: shared.DocumentID, Version: shared.Version,
-		})
+		}})
 	}
 	s.isSaving = true
 	sent := len(s.saving)

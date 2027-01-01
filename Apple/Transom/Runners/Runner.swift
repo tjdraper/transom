@@ -191,6 +191,7 @@ final class Runner: Identifiable {
         for workspace in workspaces {
             workspace.connected()
         }
+        files.all.forEach { $0.automaticSaving.resume() }
         // Those in a project ask once the runner has opened it, and hears of their changes only then.
         for file in files.all where !open.contains(where: { file.path.isInside($0.project.path) }) {
             file.askAgain()

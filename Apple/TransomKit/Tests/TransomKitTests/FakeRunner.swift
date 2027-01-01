@@ -33,10 +33,13 @@ final class FakeRunner: Sendable {
         var saves = 0
         var methods: [String] = []
         var conflicts: [Conflict] = []
+        /// Whether the file is gone from the disk, and whether its state says so yet.
+        var isDeleted = false
+        var isKnownDeleted = false
 
         var state: JSONValue {
             .object([
-                "path": .string("/a"), "file": .string("present"), "writable": .bool(true),
+                "path": .string("/a"), "file": .string(isKnownDeleted ? "missing" : "present"), "writable": .bool(true),
                 "encoding": encoding, "unsaved": .bool(!isSaved),
                 "conflicts": (try? JSONValue(encoding: conflicts)) ?? .null,
             ])
@@ -122,15 +125,11 @@ final class FakeRunner: Sendable {
 
     /// Says that some lines of the text conflict, as after a change on disk that made none to it.
     func add(_ conflicts: [Conflict]) throws {
-        let (connection, params) = contents.withLock { contents in
+        let (connection, message) = contents.withLock { contents in
             contents.conflicts = conflicts
-            let version = JSONValue.integer(Int64(contents.versions.count))
-            return (contents.connection, JSONValue.object([
-                "documentId": .string("doc_1"), "from": version, "version": version, "changes": .array([]),
-                "by": .object(["kind": .string("file")]), "state": contents.state,
-            ]))
+            return (contents.connection, Self.stateChanged(contents))
         }
-        try connection?.give(Envelope(method: "document/changed", params: params))
+        try connection?.give(message)
     }
 
     func refuseToSettle() {
@@ -191,7 +190,7 @@ final class FakeRunner: Sendable {
                     "version": .integer(Int64(contents.versions.count)), "state": contents.state,
                 ]))
             case "documents/save":
-                return Envelope(id: request.id, result: Self.save(&contents))
+                return Envelope(id: request.id, result: try Self.save(params, &contents))
             case "document/revert":
                 return Envelope(id: request.id, result: try Self.revert(&contents))
             case "documents/listUnsaved":
@@ -297,7 +296,26 @@ final class FakeRunner: Sendable {
 
 /// Finishing with the document.
 extension FakeRunner {
-    fileprivate static func save(_ contents: inout Contents) -> JSONValue {
+    fileprivate static func stateChanged(_ contents: Contents) -> Envelope {
+        let version = JSONValue.integer(Int64(contents.versions.count))
+        return Envelope(method: "document/changed", params: .object([
+            "documentId": .string("doc_1"), "from": version, "version": version, "changes": .array([]),
+            "by": .object(["kind": .string("file")]), "state": contents.state,
+        ]))
+    }
+
+    /// Deletes the file, without saying so.
+    func deleteFile() {
+        contents.withLock { $0.isDeleted = true }
+    }
+
+    fileprivate static func save(_ params: JSONValue, _ contents: inout Contents) throws -> JSONValue {
+        let asked = try params.decode(as: DocumentSave.self)
+        if contents.isDeleted, asked.documents.first?.ifPresent == true {
+            contents.isKnownDeleted = true
+            try contents.connection?.give(stateChanged(contents))
+            contents.changesBeforeSaving = 1
+        }
         contents.saves += 1
         var refusal: ErrorCode? = contents.refusesToSave ? .writeFailed : nil
         if contents.changesBeforeSaving > 0 {

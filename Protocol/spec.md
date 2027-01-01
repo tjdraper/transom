@@ -419,6 +419,7 @@ A scratch file is a document that's in no file, until it's saved as one.
 **`documents/save`** takes `documents`, each with a `documentId` and the `version` to save. It answers with `documents` in the same order, each with its `state`, or an `error`. One failing doesn't stop the others.
 
 - **The runner reads the file again just before writing.** When it isn't as the runner last read it, the runner writes nothing, and treats it as a change on disk (§9). It sends that `document/changed` first, then answers `outOfDate`. The client can save again by itself, up to 3 times, if that brought no conflict. For a file it doesn't have open, it asks `documents/listUnsaved` for the new version first.
+- **With `"ifPresent": true`** beside the `version`, a file that's gone isn't made again, and that document gets `outOfDate`. It's for a save that no person asked for, since another program may have deleted the file a moment before. The client doesn't save it again by itself while `state.file` is `missing`.
 - **A document with a conflict** can't be saved until it's settled, and gets `hasConflicts`.
 - **Text the file's encoding can't hold** gets `cannotEncode`, with the `offset` of the first such code point.
 - **A save is answered once it's flushed to disk.** One that fails leaves the file and the unsaved edits as they were.

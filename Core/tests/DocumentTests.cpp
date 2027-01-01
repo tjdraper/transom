@@ -63,6 +63,7 @@ void checkFragments(const DocumentView& view) {
         previousRow = fragment.row;
         check(view.offsetInFragment(index, fragment.textLength) == fragment.end, "a fragment's end");
         check(view.utf16InFragment(index, fragment.start) == 0, "a fragment's start");
+        check(view.utf16InFragment(index, fragment.end) == fragment.textLength, "a fragment's end, the other way");
     }
 }
 
@@ -261,6 +262,12 @@ void testIndentation() {
     const Opened plain = documentWith("a\nb\n");
     check(!plain.document->indentation().usesTabs && plain.document->indentation().columns == 4,
           "four spaces without a clue");
+}
+
+void testFragmentsThatEndInALongCharacter() {
+    const Opened document = documentWith("caf\u00E9\n\u00E9 x\n日\none👩\n");
+    document.view->layoutViewport(0, 10, 0, 500);
+    checkFragments(*document.view);
 }
 
 void testCursorsAndMarkedText() {
@@ -534,6 +541,7 @@ void testDocuments() {
     testATextThatArrivesInPieces();
     testLineEndings();
     testIndentation();
+    testFragmentsThatEndInALongCharacter();
     testCursorsAndMarkedText();
     testViewsShareTheirText();
     testACursorStaysPutWhileAnotherViewIsTypedIn();

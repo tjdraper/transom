@@ -542,9 +542,9 @@ void testSaving() {
     const SaveRules rules{.trimsLineEnds = true, .convertsLineEndings = true};
     const SaveScan scan = SaveScan::of(scanned.document->text(), rules);
     scanned.type("!");
-    check(!scanned.document->prepareToSave(scan) && scanned.marked() == "one  \r\ntwo !¦\n",
+    check(!scanned.document->prepareToSave(scan, SaveReason::Asked) && scanned.marked() == "one  \r\ntwo !¦\n",
           "an old scan does nothing");
-    check(scanned.document->prepareToSave(SaveScan::of(scanned.document->text(), rules)) &&
+    check(scanned.document->prepareToSave(SaveScan::of(scanned.document->text(), rules), SaveReason::Asked) &&
               scanned.marked() == "one\ntwo !¦\n",
           "a new one does all of it");
     const Editor editor("", "one¦\n");
@@ -556,6 +556,55 @@ void testSaving() {
     check(editor.document->string() == "one\n", "typing after a save is a step of its own");
     editor.view->undo();
     check(editor.marked() == "one¦\n" && !editor.document->canUndo(), "what saving did goes with the edit before it");
+}
+
+void testSavingAutomatically() {
+    const auto save = [](SaveReason reason) {
+        return [reason](const Editor& editor) {
+            const SaveRules rules{.trimsLineEnds = true, .endsWithNewline = true};
+            check(editor.document->prepareToSave(SaveScan::of(editor.document->text(), rules), reason), "it's ready");
+        };
+    };
+    expect("", "one  \ntwo  ¦\nthree\t\n", save(SaveReason::Paused), "one\ntwo  ¦\nthree\n");
+    expect("", "one  \ntwo  ¦\nthree\t\n", save(SaveReason::Left), "one\ntwo¦\nthree\n");
+    expect("", "one ¦ \ntwo  \nthr«ee  \nfo»ur  \n", save(SaveReason::Paused), "one ¦ \ntwo\nthr«ee  \nfo»ur  \n");
+    expect("", "one  \n  ¦", save(SaveReason::Paused), "one\n  ¦");
+    expect("", "o¦ne  \ntwo  ", save(SaveReason::Paused), "o¦ne  \ntwo\n");
+    expect("", "one  \ntwo ¦", save(SaveReason::Left), "one\ntwo¦\n");
+
+    const Editor mixed("", "one  \r\ntwo  ¦\nthree  \n");
+    const SaveRules rules{.trimsLineEnds = true, .convertsLineEndings = true};
+    mixed.document->prepareToSave(SaveScan::of(mixed.document->text(), rules), SaveReason::Paused);
+    check(mixed.marked() == "one\ntwo  ¦\nthree\n", "line endings are converted around the cursor");
+
+    const Editor split("", "one  ¦\ntwo  \nthree  \n");
+    const std::unique_ptr<DocumentView, Editor::Release> other(DocumentView::create(split.document.get()));
+    other->setSelection(split.document->startOf({1}), split.document->startOf({1}));
+    save(SaveReason::Paused)(split);
+    check(split.document->string() == "one  \ntwo  \nthree\n", "every view's cursors count");
+
+    const Editor undone("", "one  ¦\ntwo  \n");
+    undone.type("!");
+    undone.view->undo();
+    save(SaveReason::Paused)(undone);
+    save(SaveReason::Left)(undone);
+    check(undone.document->string() == "one  \ntwo  \n" && undone.document->canRedo(), "redo is kept");
+    undone.view->redo();
+    check(undone.document->string() == "one  !\ntwo  \n", "and does what it did");
+
+    const Editor typing("", "¦\n");
+    typing.type("one");
+    save(SaveReason::Paused)(typing);
+    typing.type(" two");
+    typing.view->undo();
+    check(typing.marked() == "¦\n", "a save that changes nothing doesn't split what's typed in two");
+
+    const Editor composing("", "one  \n¦\n");
+    composing.view->setMarkedText("に", 0, 1);
+    const std::string before = composing.document->string();
+    check(!composing.document->prepareToSave(SaveScan::of(composing.document->text(), rules), SaveReason::Paused) &&
+              composing.document->string() == before && composing.document->isComposing(),
+          "nothing happens while text is being composed");
 }
 
 // Every command, at random, on code that's often broken. Whatever they do, what's sent on makes the same text, and
@@ -636,7 +685,10 @@ void testCommandsAtRandom() {
             const std::string before = editor.marked();
             commands.at(command)(*editor.view);
             if (step % 11 == 10) {
-                editor.document->prepareToSave({.trimsLineEnds = true, .endsWithNewline = true});
+                static constexpr std::array kReasons = {SaveReason::Asked, SaveReason::Paused, SaveReason::Left};
+                const SaveRules rules{.trimsLineEnds = true, .endsWithNewline = true};
+                editor.document->prepareToSave(SaveScan::of(editor.document->text(), rules),
+                                               kReasons.at(seed % kReasons.size()));
             }
             for (std::int32_t index = 0; index < editor.document->pendingChangeCount(); ++index) {
                 const TextChange change = editor.document->pendingChange(index);
@@ -693,6 +745,7 @@ void testEditing() {
     testAccents();
     testUndoGroups();
     testSaving();
+    testSavingAutomatically();
     testCommandsAtRandom();
 }
 
