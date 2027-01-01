@@ -3,7 +3,7 @@ import Testing
 @testable import Transom
 import TransomCore
 
-/// What's edited as its code in a Markdown preview, and footnotes, which show in another order than they're written in.
+/// What's edited as its code in a Markdown preview, and footnotes.
 @MainActor
 struct MarkdownWrittenTests {
     private func shown(_ markdown: String, at place: String? = nil, isBlockAsCode: Bool = false) -> String {
@@ -67,7 +67,28 @@ struct MarkdownWrittenTests {
             #expect(screen.parts.source(at: place, in: screen.string) == source + 1, "\(word)")
         }
         let screen = MarkdownScreen(markdown)
-        #expect(screen.string.range(of: "three").location < screen.string.range(of: "note").location)
+        #expect(screen.string.range(of: "three").location > screen.string.range(of: "note").location)
+    }
+
+    @Test func theStartOfALineIsNotTheLineAbove() throws {
+        for (markdown, word) in [("a[^b]\n\n[^b]: one\n\nc", "one"), ("- a\n- two", "two")] {
+            // Arrange
+            let source = MarkdownScreen.offset(of: word, in: markdown)
+            let screen = MarkdownScreen(markdown, cursor: source + 3)
+            let end = screen.parts.place(ofSource: source + 3, in: screen.string)
+            let line = screen.string.paragraphRange(for: NSRange(location: end, length: 0))
+
+            // Act
+            let start = try #require(screen.parts.arrowPlace(
+                near: line.location, from: end, isForward: false, in: screen.string
+            ))
+            let above = try #require(screen.parts.arrowPlace(
+                near: line.location, from: start, isForward: false, in: screen.string
+            ))
+
+            // Assert
+            #expect(NSLocationInRange(start, line) && above < line.location, "\(word)")
+        }
     }
 
     @Test func theWayBackFromAFootnoteIsPartOfItsEnd() throws {
@@ -83,7 +104,31 @@ struct MarkdownWrittenTests {
             // Assert
             #expect(screen.parts.source(at: near, in: screen.string) == end)
         }
-        #expect(screen.parts.place(ofSource: end, in: screen.string) == screen.string.range(of: "one").upperBound)
+        let text = screen.string.range(of: "one").upperBound
+        #expect(screen.parts.place(ofSource: end, in: screen.string) == text)
+        let atEnd = screen.parts.arrowPlace(near: NSMaxRange(line) - 1, from: text, isForward: true, in: screen.string)
+        #expect(atEnd == text)
+        let next = try #require(screen.parts.arrowPlace(near: text + 1, from: text, isForward: true, in: screen.string))
+        #expect(next >= NSMaxRange(line))
+    }
+
+    @Test func theArrowsGoThroughWhatRefersToAFootnote() throws {
+        for markdown in ["a[^bc] d\n\n[^bc]: e", "[^bc]\n\n[^bc]: e"] {
+            // Arrange
+            let reference = MarkdownScreen.offset(of: "[^bc]", in: markdown)
+            let screen = MarkdownScreen(markdown, cursor: reference)
+            var place = screen.parts.place(ofSource: reference, in: screen.string)
+
+            for source in reference + 1 ... reference + 5 {
+                // Act
+                place = try #require(screen.parts.arrowPlace(
+                    near: place + 1, from: place, isForward: true, in: screen.string
+                ))
+
+                // Assert
+                #expect(screen.parts.source(at: place, in: screen.string) == source, "\(markdown)")
+            }
+        }
     }
 
     @Test func typingInAFootnoteMovesWhatsBelowItInTheFile() throws {

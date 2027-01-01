@@ -220,8 +220,8 @@ public:
     // Takes off the innermost mark in front of a line's text: a task's box, an item's marker, or a quote's `>`. False
     // when there is none.
     bool removeBlockMark(ByteOffset textStart);
-    // What Backspace does at the start of a footnote's text: one that's empty goes, and the cursor goes to what refers
-    // to it. False when there's text in it.
+    // What Backspace does at the start of a footnote's text: one that's empty goes, and the cursor goes to the end
+    // of what's above. False when there's text in it.
     bool removeEmptyFootnote(ByteOffset textStart);
     // Checks a task's box, or clears it. False when there's no box there.
     bool toggleTask(ByteOffset box);

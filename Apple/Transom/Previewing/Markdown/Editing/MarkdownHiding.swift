@@ -6,7 +6,7 @@ nonisolated extension NSAttributedString.Key {
     static let markdownHidden = NSAttributedString.Key("transom.markdownHidden")
     /// On what an item or a quote starts with, its bullet included, up to its text.
     static let markdownBlockMark = NSAttributedString.Key("transom.markdownBlockMark")
-    /// On a bullet that's only there while the mark it stands for is hidden.
+    /// On a bullet, or a footnote's number, that's only there while the mark it stands for is hidden.
     static let markdownBullet = NSAttributedString.Key("transom.markdownBullet")
     /// On the space after a mark, which shows when it does.
     static let markdownWithMark = NSAttributedString.Key("transom.markdownWithMark")

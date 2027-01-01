@@ -14,7 +14,7 @@
 #include <vector>
 
 // What's edited as its code in the preview: HTML, what doesn't show, and a file's settings. And footnotes, which are
-// edited where they show.
+// edited where they're written.
 
 namespace transom::checks {
 
@@ -78,9 +78,14 @@ void testWhatIsWritten() {
         {"> [a]: b\n> c", "links 1 [[a]: b]/c/"},
         {"- a\n- <!-- b -->\n- c", "/a/comment 1 [<!-- b -->]/c/"},
         {"a\n\n[^b]: c\n    d\n\ne", "/a/footnote 1 [[^b]: c\n    d]/e/"},
-        // One that something refers to shows at the end.
-        {"a[^b]\n\n[^b]: c\n\nd", "/a1//d//c ↩\xEF\xB8\x8E/"},
-        {"a[^b]\n\n[^b]:\n\nd", "/a1//d//↩\xEF\xB8\x8E/"},
+        // One that something refers to is where it's written.
+        {"a[^b]\n\n[^b]: c\n\nd", "/a1[^b]//c ↩\xEF\xB8\x8E//d/"},
+        {"a[^b]\n\n[^b]:\n\nd", "/a1[^b]//↩\xEF\xB8\x8E//d/"},
+        {"[^b]: c\n\n    d\n\na[^b]\n\n[e]: f", "/c//d ↩\xEF\xB8\x8E//a1[^b]/links 1 [[e]: f]"},
+        // After something else than text, there's no way back.
+        {"a[^b]\n\n[^b]: c\n\n    - d", "/a1[^b]//c//d/"},
+        {"> a[^b]\n>\n> [^b]: c\n\nd", "/a1[^b]//c ↩\xEF\xB8\x8E//d/"},
+        {"<div>\n\n[^b]: c\n\n</div>\n\na[^b]", "[<div>\n\n[^b]: c\n\n</div>]/a1[^b]/"},
     };
     for (const auto& [text, shown] : cases) {
         const auto cursor = static_cast<std::int64_t>(text.size());
@@ -182,6 +187,7 @@ void testFootnotes() {
             {"a[^b]\n\n[^b]: c¦\n\nd", "e", "a[^b]\n\n[^b]: ce¦\n\nd"},
             {"a[^b]\n\n[^b]: c¦\n\nd", "⏎e", "a[^b]\n\n[^b]: c\n\n    e¦\n\nd"},
             {"a[^b]\n\n[^b]: c\n\n    d¦\n\ne", "⏎f", "a[^b]\n\n[^b]: c\n\n    d\n\n    f¦\n\ne"},
+            {"a[^b]\n\n[^b]: c¦\n\nd", "⏎⏎e", "a[^b]\n\n[^b]: c\n\ne¦\n\nd"},
             {"a[^b]\n\n[^b]: c¦\n\nd", "⇧e", "a[^b]\n\n[^b]: c\\\n    e¦\n\nd"},
             {"a[^b]\n\n[^b]: - c¦\n\nd", "⏎e", "a[^b]\n\n[^b]: - c\n    - e¦\n\nd"},
         },
@@ -193,9 +199,9 @@ void testFootnotes() {
         };
         expect("markdown", before, act, after, where);
     };
-    removes("a[^b] c\n\n[^b]: ¦\n\nd", "a[^b]¦ c\n\nd");
-    removes("a\n\n[^b]: ¦\n\nd [^b]", "a\n\nd [^b]¦");
-    removes("a[^b]\n\n[^b]: ¦", "a[^b]¦\n\n");
+    removes("a[^b] c\n\n[^b]: ¦\n\nd", "a[^b] c¦\n\nd");
+    removes("[^b]: ¦\n\nd [^b]", "¦\n\nd [^b]");
+    removes("a[^b]\n\n[^b]: ¦", "a[^b]¦");
     removes("a[^b]\n\n[^b]: ¦c", "a[^b]\n\n[^b]: ¦c");
 }
 

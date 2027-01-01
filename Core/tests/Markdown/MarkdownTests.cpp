@@ -362,6 +362,7 @@ void testWhatEditingShows() {
         {"a <kbd>b</kbd>", "a {<kbd>}b{</kbd>}/"},
         {"<p><b>a</b></p>", "a/"},
         {"a <!-- b -->", "a {<!-- b -->}/"},
+        {"a[^b]*c*\n\n[^b]: d", "a1{[^b]}{*}c{*}/d ↩\xEF\xB8\x8E/"},
         {"a<!-- b --> c\n\n- d</i>", "a{<!-- b -->} c/d{</i>}/"},
         {"d<!-- b -->\ne", "d{<!-- b -->} e/"},
     };
@@ -508,8 +509,8 @@ void testEditingLeavesNothingOut() {
         checkPlaces(text, *editingOf(text, cursor), "editing with the cursor at " + std::to_string(cursor) + text);
         const Preview preview = editingOf(text);
         checkPlaces(text, *preview, "editing " + text);
-        // Tags can put blocks in the middle of a paragraph, and footnotes show below where they are.
-        if (text.find('<') != std::string::npos || text.find("[^") != std::string::npos) {
+        // Tags can put blocks in the middle of a paragraph.
+        if (text.find('<') != std::string::npos) {
             return;
         }
         ByteOffset end{0};
@@ -521,7 +522,9 @@ void testEditingLeavesNothingOut() {
             check(preview->runs()[block.firstRun].source.start >= end, "blocks in order in " + text);
             const bool isText = block.kind == PreviewBlockKind::Paragraph || block.kind == PreviewBlockKind::Heading;
             for (std::int32_t run = block.firstRun; run < block.firstRun + block.runCount; ++run) {
-                if (preview->runs()[run].kind == PreviewRunKind::ImageCode) {
+                // These are from the same place as the one beside them.
+                const PreviewRunKind kind = preview->runs()[run].kind;
+                if (kind == PreviewRunKind::ImageCode || kind == PreviewRunKind::Reference) {
                     continue;
                 }
                 check(!isText || run == block.firstRun || preview->runs()[run].source.start == end,

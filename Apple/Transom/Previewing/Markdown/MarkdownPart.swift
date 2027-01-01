@@ -37,10 +37,6 @@ nonisolated struct MarkdownPart: @unchecked Sendable {
     var leaves: [Leaf]
     /// What has fences or code that only shows while the cursor is in it, and which of that does.
     let written: Written
-    /// How far it goes in the file.
-    var sourceLength: Int
-    /// Footnotes come last, wherever they're written.
-    let isFootnote: Bool
 
     struct Written: Equatable {
         var sources: [Range<Int>] = []
@@ -62,8 +58,6 @@ nonisolated struct MarkdownPart: @unchecked Sendable {
         written: Written = Written()
     ) {
         self.written = written
-        sourceLength = Int(part.source.end.value - part.source.start.value)
-        isFootnote = part.isFootnote
         fingerprint = part.fingerprint
         self.text = text
         length = text.length
@@ -103,11 +97,7 @@ struct MarkdownParts {
 
     /// The part that a place in the file is in, or the last one before it.
     func part(ofSource source: Int) -> Int {
-        let firstNote = parts.partitionPoint { !$0.isFootnote }
-        let note = parts.indices[firstNote...].first {
-            sources[$0] <= source && source <= sources[$0] + parts[$0].sourceLength
-        }
-        return note ?? max(sources[..<firstNote].partitionPoint { $0 <= source } - 1, 0)
+        max(sources.partitionPoint { $0 <= source } - 1, 0)
     }
 
     func part(at place: Int) -> Int? {

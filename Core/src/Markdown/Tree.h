@@ -147,6 +147,8 @@ public:
     void append(NodeId parent, NodeId child);
     void insertAfter(NodeId before, NodeId added);
     void remove(NodeId id);
+    // Puts the footnotes that something refers to back where they're written.
+    void putFootnotesBack();
     [[nodiscard]] std::size_t count() const { return nodes_.size(); }
 
     // Calls `visit(node, isEntering)` for all of it, in order, with each node with children visited again after them.

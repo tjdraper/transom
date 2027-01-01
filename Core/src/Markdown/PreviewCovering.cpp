@@ -332,6 +332,14 @@ void PreviewBuilder::coverLeaf(std::int32_t index) {
             run.source.start = character;
             run.isVerbatim = true;
         }
+        const bool isReference = run.kind == PreviewRunKind::Text && !run.isVerbatim && run.link >= 0 &&
+                                 textOf(file_, run.source).starts_with("[^");
+        if (isReference) {
+            run.kind = PreviewRunKind::Reference;
+            runs.push_back(run);
+            runs.push_back(markRun(run.source, run.source));
+            continue;
+        }
         runs.push_back(run);
         if (run.kind == PreviewRunKind::Image) {
             PreviewRun code = markRun(run.source, run.source);
@@ -408,12 +416,9 @@ void PreviewBuilder::addEmptyLines() {
     };
     ByteOffset below{0};
     bool isAtStart = true;
-    bool hasFootnotes = false;
     for (std::size_t first = 0; first < blocks.size(); first = static_cast<std::size_t>(blocks[first].end)) {
         const ByteRange source = blocks[first].source;
-        if (blocks[first].kind == PreviewBlockKind::Footnotes) {
-            hasFootnotes = true;
-        } else if (source.start >= below) {
+        if (source.start >= below) {
             const std::size_t newline = file_.substr(0, index(source.start)).rfind('\n');
             const std::size_t line = newline == std::string_view::npos ? 0 : newline + 1;
             add({.start = below, .end = offsetOf(line)}, isAtStart, false);
@@ -437,7 +442,7 @@ void PreviewBuilder::addEmptyLines() {
         below = std::max(below, isLast ? offsetOf(file_.size() + 1) : offsetOf(next));
         isAtStart = false;
     }
-    if (!hasFootnotes && index(below) <= file_.size()) {
+    if (index(below) <= file_.size()) {
         add({.start = below, .end = offsetOf(file_.size())}, isAtStart, true);
     }
     for (auto& [name, block] : preview_.names_) {
@@ -445,7 +450,7 @@ void PreviewBuilder::addEmptyLines() {
     }
 }
 
-// Takes note of what an item or a quote starts with.
+// Takes note of what an item, a footnote, or a quote starts with.
 void PreviewBuilder::noteMark(std::int32_t index, const Element& element) {
     PreviewBlock& added = block(index);
     const std::size_t start = transom::index(element.source.start);
@@ -456,6 +461,8 @@ void PreviewBuilder::noteMark(std::int32_t index, const Element& element) {
     std::string_view between = kSpaces;
     if (added.kind == PreviewBlockKind::Item) {
         end = std::min(file_.find_first_not_of("0123456789", start), file_.size() - 1) + 1;
+    } else if (added.kind == PreviewBlockKind::Footnote) {
+        end = std::min(file_.find("]:", start), file_.size() - 2) + 2;
     } else if (added.kind == PreviewBlockKind::Quote && file_[start] == '>') {
         between = " \t>";
     } else {

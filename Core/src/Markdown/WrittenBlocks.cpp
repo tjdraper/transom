@@ -60,7 +60,7 @@ public:
     std::vector<WrittenBlock> find(std::optional<ByteOffset> chosen) {
         visit(Tree::kRoot);
         for (const OutOfSight& definition : tree_.outOfSight) {
-            if (definition.footnote != kNoNode) {
+            if (definition.footnote != kNoNode && tree_[definition.footnote].parent == kNoNode) {
                 visit(definition.footnote);
             }
         }
@@ -290,13 +290,6 @@ private:
     void choose(ByteOffset place) {
         const auto has = [&](ByteRange source) { return source.start <= place && place <= source.end; };
         NodeId chosen = kNoNode;
-        NodeId container = Tree::kRoot;
-        for (const OutOfSight& definition : tree_.outOfSight) {
-            if (definition.footnote != kNoNode && has(tree_[definition.footnote].source)) {
-                chosen = definition.footnote;
-                container = kNoNode;
-            }
-        }
         for (NodeId child = tree_[Tree::kRoot].firstChild; child != kNoNode && chosen == kNoNode;
              child = tree_[child].next) {
             chosen = has(tree_[child].source) ? child : kNoNode;
@@ -305,9 +298,8 @@ private:
         const bool isCode =
             chosen != kNoNode && (tree_[chosen].kind == NodeKind::FrontMatter ||
                                   (tree_[chosen].kind == NodeKind::CodeBlock && tree_[chosen].isFenced));
-        const bool isWritten = std::ranges::any_of(found_, [&](const WrittenBlock& block) {
-            return has(block.source) && (block.container == Tree::kRoot || chosen == kNoNode);
-        });
+        const bool isWritten = std::ranges::any_of(
+            found_, [&](const WrittenBlock& block) { return has(block.source) && block.container == Tree::kRoot; });
         if (chosen == kNoNode || isCode || isWritten) {
             return;
         }
@@ -317,8 +309,12 @@ private:
         std::erase_if(found_, [&](const WrittenBlock& block) {
             return source.start <= block.source.start && block.source.end <= source.end;
         });
-        found_.push_back(
-            {.source = source, .container = container, .first = chosen, .last = chosen, .ends = {}, .isChosen = true});
+        found_.push_back({.source = source,
+                          .container = Tree::kRoot,
+                          .first = chosen,
+                          .last = chosen,
+                          .ends = {},
+                          .isChosen = true});
         sort();
     }
 

@@ -125,12 +125,11 @@ public:
     std::vector<Element> build() {
         add(Tree::kRoot);
         open_.resize(1);
-        if (!tree_.usedFootnotes.empty()) {
+        // For editing, each is where it's written.
+        if (file_.empty() && !tree_.usedFootnotes.empty()) {
             open(Tag::Footnotes, "", {});
             for (const NodeId id : tree_.usedFootnotes) {
-                startWritten(id);
                 addFootnote(id);
-                endWritten(id);
             }
         }
         return std::move(elements_);
@@ -251,14 +250,27 @@ private:
             if (isEntering) {
                 openNode(id, name);
             } else {
+                if (node.kind == NodeKind::Paragraph && node.next == kNoNode && node.parent != kNoNode &&
+                    tree_[node.parent].kind == NodeKind::Footnote) {
+                    addWaysBack(tree_[node.parent]);
+                }
                 close(name, node.source.end);
             }
             return;
         }
         if (!isEntering) {
+            if (node.kind == NodeKind::Footnote) {
+                if (node.firstChild == kNoNode) {
+                    addWaysBack(node);
+                }
+                closeFootnote();
+            }
             return;
         }
         switch (node.kind) {
+        case NodeKind::Footnote:
+            openFootnote(node);
+            break;
         case NodeKind::Text:
             addText(node.literal, node.source, node.isVerbatim);
             break;
@@ -380,26 +392,23 @@ private:
         close("sup", node.source.end);
     }
 
-    void addFootnote(NodeId id) {
-        const Node& note = tree_[id];
+    void openFootnote(const Node& note) {
         HtmlTag tag{.name = "", .isClosing = false, .attributes = {{"id", "fn-" + note.label}}};
         const std::int32_t element = open(Tag::Footnote, "", note.source, std::move(tag));
         elements_[static_cast<std::size_t>(element)].level = note.number;
-        const std::size_t depth = open_.size();
-        for (NodeId child = note.firstChild; child != kNoNode; child = tree_[child].next) {
-            // The ways back are part of the last paragraph.
-            const bool isLast = tree_[child].next == kNoNode && tree_[child].kind == NodeKind::Paragraph;
-            if (isLast) {
-                startWritten(child);
-                openNamed("p", tree_[child].source, {});
-                for (NodeId inside = tree_[child].firstChild; inside != kNoNode; inside = tree_[inside].next) {
-                    add(inside);
-                }
-            } else {
-                add(child);
+    }
+
+    void closeFootnote() {
+        while (open_.size() > 1) {
+            const bool isIt = opened(open_.size() - 1).tag == Tag::Footnote;
+            open_.pop_back();
+            if (isIt) {
+                return;
             }
         }
-        addRest(id);
+    }
+
+    void addWaysBack(const Node& note) {
         const ByteRange end{.start = note.source.end, .end = note.source.end};
         for (int index = 1; index <= note.referenceNumber; ++index) {
             const std::string suffix = index > 1 ? "-" + std::to_string(index) : "";
@@ -410,6 +419,25 @@ private:
             addText("↩\uFE0E", end, false);
             close("a", end.end);
         }
+    }
+
+    void addFootnote(NodeId id) {
+        const Node& note = tree_[id];
+        openFootnote(note);
+        const std::size_t depth = open_.size();
+        for (NodeId child = note.firstChild; child != kNoNode; child = tree_[child].next) {
+            // The ways back are part of the last paragraph.
+            const bool isLast = tree_[child].next == kNoNode && tree_[child].kind == NodeKind::Paragraph;
+            if (isLast) {
+                openNamed("p", tree_[child].source, {});
+                for (NodeId inside = tree_[child].firstChild; inside != kNoNode; inside = tree_[inside].next) {
+                    add(inside);
+                }
+            } else {
+                add(child);
+            }
+        }
+        addWaysBack(note);
         open_.resize(std::min(open_.size(), depth - 1));
     }
 

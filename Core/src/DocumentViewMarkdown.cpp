@@ -8,6 +8,7 @@
 #include "Editing/MarkdownSpans.h"
 #include "Editing/MarkdownTables.h"
 #include "Editing/MarkdownWritten.h"
+#include "Markdown/BlockReader.h"
 #include "Markdown/Tree.h"
 #include "Markdown/TypingPlace.h"
 #include "TransomCore/Characters.h"
@@ -91,7 +92,7 @@ bool DocumentView::removeBlockMark(ByteOffset textStart) {
 
 bool DocumentView::removeEmptyFootnote(ByteOffset textStart) {
     const std::string file = rope().string();
-    const markdown::Tree tree = markdown::readMarkdown(file, markdown::Extensions::forEditing());
+    const markdown::Tree tree = markdown::BlockReader(file, markdown::Extensions::forEditing()).read();
     for (const markdown::OutOfSight& definition : tree.outOfSight) {
         const auto start = static_cast<std::size_t>(definition.source.start.value);
         if (definition.footnote == markdown::kNoNode || definition.source.start > textStart ||
@@ -103,24 +104,11 @@ bool DocumentView::removeEmptyFootnote(ByteOffset textStart) {
         if (file.find_first_not_of(" \t\r\n>", mark) < end) {
             return false;
         }
-        // With its line, and the empty one that kept it apart.
-        const auto after = [&](std::size_t from) { return std::min(file.find('\n', from), file.size() - 1) + 1; };
-        const std::size_t lineStart = start == 0 ? 0 : file.rfind('\n', start - 1) + 1;
-        std::size_t until = after(end);
-        if (until < file.size() && file.find_first_not_of(" \t\r", until) == file.find('\n', until)) {
-            until = after(until);
-        }
-        const ByteRange range{.start = {static_cast<std::int64_t>(lineStart)},
-                              .end = {static_cast<std::int64_t>(until)}};
-        ByteOffset cursor = range.start;
-        bool isFound = false;
-        for (std::size_t node = 0; node < tree.count() && !isFound; ++node) {
-            const markdown::Node& found = tree[static_cast<markdown::NodeId>(node)];
-            isFound =
-                found.kind == markdown::NodeKind::FootnoteReference && found.label == tree[definition.footnote].label;
-            cursor = isFound ? found.source.end : cursor;
-        }
-        cursor = cursor > range.start ? cursor + -range.length() : cursor;
+        // With the empty line that kept it apart from what's above.
+        const std::size_t above = file.find_last_not_of(" \t\r\n>", start == 0 ? 0 : start - 1);
+        const bool isFirst = start == 0 || above == std::string::npos;
+        const ByteOffset cursor{isFirst ? 0 : static_cast<std::int64_t>(above) + 1};
+        const ByteRange range{.start = cursor, .end = definition.source.end};
         applyEdits({{.range = range, .text = Rope()}}, {Selection{.anchor = cursor, .head = cursor, .goalX = {}}},
                    Document::EditKind::Other);
         return true;
@@ -601,7 +589,7 @@ void DocumentView::joinInPreview(ByteRange between) {
     const bool isBelow = endsShape(file, range.start) || written.endsAt(range.start);
     const bool isAbove = written.startsAt(range.end);
     const bool canJoin =
-        // Something that shows somewhere else, such as a footnote, can be between them.
+        // Something that doesn't show can be between them.
         text.find('\n') >= blank && (!isBelow || isEmpty(range.end)) && (!isAbove || isEmpty(range.start)) &&
         keepsShapes(file, {{.range = range, .text = {}}});
     if (canJoin) {

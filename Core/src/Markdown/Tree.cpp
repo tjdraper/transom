@@ -3,6 +3,11 @@
 #include "BlockReader.h"
 #include "InlineReader.h"
 
+#include <algorithm>
+#include <iterator>
+#include <map>
+#include <set>
+
 namespace transom::markdown {
 
 NodeId Tree::add(NodeKind kind) {
@@ -54,6 +59,29 @@ void Tree::remove(NodeId id) {
     node.parent = kNoNode;
     node.previous = kNoNode;
     node.next = kNoNode;
+}
+
+void Tree::putFootnotesBack() {
+    const std::set<NodeId> used(usedFootnotes.begin(), usedFootnotes.end());
+    std::map<NodeId, std::vector<NodeId>> written;
+    for (const OutOfSight& each : outOfSight) {
+        if (each.footnote != kNoNode && each.parent != kNoNode && used.contains(each.footnote)) {
+            written[each.parent].push_back(each.footnote);
+        }
+    }
+    const auto start = [&](NodeId id) { return (*this)[id].source.start; };
+    for (auto& [parent, footnotes] : written) {
+        std::vector<NodeId> children;
+        for (NodeId child = (*this)[parent].firstChild; child != kNoNode; child = (*this)[child].next) {
+            children.push_back(child);
+        }
+        std::ranges::sort(footnotes, {}, start);
+        std::vector<NodeId> all;
+        std::ranges::merge(children, footnotes, std::back_inserter(all), {}, start, start);
+        for (const NodeId child : all) {
+            append(parent, child);
+        }
+    }
 }
 
 Tree readMarkdown(std::string_view text, const Extensions& extensions) {

@@ -99,8 +99,9 @@ struct PreviewBlock {
 
 // These are only there for editing, apart from the first three, and only show while the cursor is in what they belong
 // to: a mark, such as `**`, the fences of a block of code or of front matter, and what an image is written with. The
-// last comes right after its image, and is from the same place in the file.
-enum class PreviewRunKind : std::uint8_t { Text, Break, Image, Mark, Fence, ImageCode };
+// last comes right after its image, and is from the same place in the file. A `Reference` is the number of a footnote,
+// and only shows while the mark right after it, which is what it's written with, doesn't.
+enum class PreviewRunKind : std::uint8_t { Text, Break, Image, Mark, Fence, ImageCode, Reference };
 
 // What a run's `styles` are made of.
 enum class PreviewStyle : std::uint16_t {
@@ -157,14 +158,12 @@ struct PreviewImage {
     PreviewLength height;
 };
 
-// One of the blocks that aren't in any other. For editing, a footnote is one too, and those come last, in the order
-// that they're referred to and not in the one they're written in. They can also be inside another part's source.
+// One of the blocks that aren't in any other.
 struct PreviewPart {
     std::int32_t block = 0;
     ByteRange source;
     // The same for two that look the same and have the same text in the same places, wherever each starts.
     std::uint64_t fingerprint = 0;
-    bool isFootnote = false;
 };
 
 // What a Markdown file looks like: its blocks, each with the text inside it, and where each is from. HTML in it is
@@ -187,7 +186,8 @@ public:
     // only between two blocks are paragraphs. So is one with the cursor, which is read as if something was typed there.
     //
     // A whole block of HTML is a `Written` block, with any Markdown inside it, and so is what doesn't show at all. So
-    // is the block with the cursor, when `isBlockAsCode`. Each footnote is a part, in the place it has on screen.
+    // is the block with the cursor, when `isBlockAsCode`. A footnote that something refers to
+    // is where it's written, and not at the end.
     static MarkdownPreview* readForEditing(const MarkdownPreview* earlier, const Rope& text, ByteOffset cursor,
                                            bool isBlockAsCode) TRANSOM_RETURNS_RETAINED;
     // Whether the text is read another way because the cursor is there.

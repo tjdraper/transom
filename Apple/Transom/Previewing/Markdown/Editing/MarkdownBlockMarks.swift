@@ -16,8 +16,11 @@ nonisolated extension MarkdownDraft {
     /// edited.
     func addMarker(_ marker: NSAttributedString, of item: transom.PreviewBlock?, before block: transom.PreviewBlock?) {
         let tab = NSAttributedString(string: "\t", attributes: [.font: plainFont])
+        // What a footnote is written with starts at the edge of the text, without the tab.
+        let isFootnote = item?.kind == .Footnote
+        let start = length
         text.append(tab)
-        let from = length
+        let from = isFootnote ? start : length
         text.append(marker)
         // A task has its box whether the cursor is there or not.
         guard let block, let item, item.markLength > 0, item.task == .None else {

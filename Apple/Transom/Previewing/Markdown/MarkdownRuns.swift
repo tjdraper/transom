@@ -89,8 +89,10 @@ nonisolated struct MarkdownRuns {
         }
         let link = preview.link(run.link)
         let address = String(link.address), title = String(link.title)
-        // A click in text that's being edited only puts the cursor there.
-        attributes[look.isEditing ? .markdownLink : .link] = MarkdownTarget(.address(address))
+        // A click in text that's being edited only puts the cursor there. The way back from a footnote isn't in the
+        // file, so that's still a link.
+        let isAdded = !run.isVerbatim && run.source.start == run.source.end
+        attributes[look.isEditing && !isAdded ? .markdownLink : .link] = MarkdownTarget(.address(address))
         attributes[.foregroundColor] = look.link
         attributes[.toolTip] = title.isEmpty ? address : "\(title)\n\(address)"
     }

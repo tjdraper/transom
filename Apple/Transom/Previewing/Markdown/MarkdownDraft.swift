@@ -61,6 +61,11 @@ nonisolated final class MarkdownDraft {
             if hasBox, length > from {
                 text.addAttribute(.kern, value: 4, range: NSRange(location: length - 1, length: 1))
             }
+            if run.kind == .Reference {
+                // The mark after it has its place in the file, and takes its place on screen.
+                text.addAttribute(.markdownBullet, value: true, range: NSRange(location: from, length: length - from))
+                continue
+            }
             pieces.append(MarkdownPart.Piece(
                 place: NSRange(location: from, length: length - from), source: source(run.source),
                 isVerbatim: run.isVerbatim, span: run.kind == .Mark ? source(run.span) : nil

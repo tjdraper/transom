@@ -66,6 +66,17 @@ extension MarkdownParts {
     /// further.
     func arrowPlace(near place: Int, from last: Int, isForward: Bool, in text: NSString) -> Int? {
         var found = cursorPlace(near: place, isForward: isForward)
+        // A bullet or a number in front of a line's text is part of that line, until the cursor is at the line's start.
+        let line = text.paragraphRange(for: NSRange(location: last, length: 0))
+        if let above = found, above < line.location, place >= line.location,
+           let start = cursorPlace(near: place, isForward: true), start < last {
+            found = start
+        }
+        // To the end of a line that the cursor is at the end of already, apart from what isn't in the file.
+        if isForward, place > last + 1, NSLocationInRange(place, line), isAfterAdded(place),
+           source(at: place, in: text) == source(at: last, in: text) {
+            return last
+        }
         while let next = found, next != last, let source = source(at: next, in: text),
               self.place(ofSource: source, in: text) == last {
             guard isForward ? next < text.length : next > 0 else {
@@ -78,6 +89,13 @@ extension MarkdownParts {
             }
         }
         return found
+    }
+
+    private func isAfterAdded(_ place: Int) -> Bool {
+        guard let index = part(at: place) else {
+            return false
+        }
+        return parts[index].pieces.contains { $0.isAdded && NSMaxRange($0.place) + places[index] == place }
     }
 
     struct Found {
@@ -109,9 +127,8 @@ extension MarkdownParts {
     /// Returns the text it replaces there, or nil when it takes a reading to know what the change does.
     mutating func take(_ change: Range<Int>, with added: String, in text: NSString) -> (part: Int, place: NSRange)? {
         let index = part(ofSource: change.lowerBound)
-        // A footnote can be written inside of another part, which then has to be read again too.
-        guard parts.indices.contains(index), sources[index] <= change.lowerBound, !added.contains(where: \.isNewline),
-              !parts[index].isFootnote || !isInOther(change.lowerBound) else {
+        guard parts.indices.contains(index), sources[index] <= change.lowerBound, !added.contains(where: \.isNewline)
+        else {
             return nil
         }
         let start = change.lowerBound - sources[index], end = change.upperBound - sources[index]
@@ -138,17 +155,11 @@ extension MarkdownParts {
         }
         return (index, NSRange(location: place.location + places[index], length: place.length))
     }
-
-    private func isInOther(_ source: Int) -> Bool {
-        let index = sources[..<parts.partitionPoint { !$0.isFootnote }].partitionPoint { $0 <= source } - 1
-        return index >= 0 && source < sources[index] + parts[index].sourceLength
-    }
 }
 
 private extension MarkdownPart {
     mutating func grow(piece number: Int, at byte: Int, bytes: Int, units: Int) {
         length += units
-        sourceLength += bytes
         let grown = pieces[number]
         for index in pieces.indices {
             if index == number {

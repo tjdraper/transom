@@ -30,7 +30,8 @@ MarkdownPreview* MarkdownPreview::readForEditing(const MarkdownPreview* earlier,
         place.reset();
     }
     const std::string& read = place ? place->text() : file;
-    const markdown::Tree tree = markdown::readMarkdown(read, markdown::Extensions::forEditing());
+    markdown::Tree tree = markdown::readMarkdown(read, markdown::Extensions::forEditing());
+    tree.putFootnotesBack();
     const auto chosen = isBlockAsCode ? std::optional(cursor) : std::nullopt;
     const std::vector<markdown::WrittenBlock> written = markdown::writtenBlocks(read, tree, chosen);
     return PreviewBuilder::makeForEditing(markdown::elementsOf(tree, read, written), earlier, read,

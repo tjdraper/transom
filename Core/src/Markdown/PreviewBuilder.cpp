@@ -293,7 +293,8 @@ void PreviewBuilder::addBlock(PreviewBlockKind kind, const Element& element, con
     addInside(element, inside);
     closeLeaf();
     // An item always has a line for its bullet.
-    if (preview_.blocks_.size() == before && (kind == PreviewBlockKind::Item || kind == PreviewBlockKind::Summary)) {
+    if (preview_.blocks_.size() == before &&
+        (kind == PreviewBlockKind::Item || kind == PreviewBlockKind::Summary || kind == PreviewBlockKind::Footnote)) {
         addEmptyLeaf(element.source.end, inside);
         closeLeaf();
     }
@@ -925,20 +926,9 @@ std::uint64_t PreviewBuilder::fingerprint(const PreviewBlock& first, std::int32_
 
 void PreviewBuilder::addParts() {
     const auto count = static_cast<std::int32_t>(preview_.blocks_.size());
-    bool isFootnote = false;
     for (std::int32_t index = 0; index < count;) {
         const PreviewBlock& first = block(index);
-        if (isForEditing_ && first.kind == PreviewBlockKind::Footnotes) {
-            isFootnote = true;
-            ++index;
-            continue;
-        }
-        // The first footnote has a line above it.
-        const bool isFirst = isFootnote && (preview_.parts_.empty() || !preview_.parts_.back().isFootnote);
-        preview_.parts_.push_back({.block = index,
-                                   .source = first.source,
-                                   .fingerprint = fingerprint(first, index) + (isFirst ? 1 : 0),
-                                   .isFootnote = isFootnote});
+        preview_.parts_.push_back({.block = index, .source = first.source, .fingerprint = fingerprint(first, index)});
         index = first.end;
     }
 }

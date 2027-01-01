@@ -205,6 +205,17 @@ MarkdownBlocks::Changes MarkdownBlocks::withoutQuote(NodeId quote, std::size_t p
 
 // MARK: Return
 
+// Whether a line is the last of a footnote, and below its first.
+bool MarkdownBlocks::endsFootnote(const Line& line) const {
+    bool isLast = false;
+    visitAll([&](NodeId id) {
+        const Node& node = tree_[id];
+        isLast = isLast || (node.kind == NodeKind::Footnote && startOf(node) < line.start &&
+                            lineAt(endOf(node)).start == line.start);
+    });
+    return isLast;
+}
+
 MarkdownBlocks::Changes MarkdownBlocks::nextLine(ByteRange selection) const {
     const auto start = static_cast<std::size_t>(selection.start.value);
     const auto end = static_cast<std::size_t>(selection.end.value);
@@ -212,6 +223,10 @@ MarkdownBlocks::Changes MarkdownBlocks::nextLine(ByteRange selection) const {
     const std::string_view prefix = slice(line.start, line.text);
     if (isEmptyFrom(line.text, line)) {
         const std::size_t mark = prefix.rfind('>');
+        if (selection.isEmpty() && endsFootnote(line) && prefix.ends_with(std::string(kTab, ' '))) {
+            // Out of the footnote, and below it.
+            return {{.range = bytes(line.text - kTab, line.text), .text = {}}};
+        }
         if (mark == std::string_view::npos || !selection.isEmpty()) {
             return {};
         }

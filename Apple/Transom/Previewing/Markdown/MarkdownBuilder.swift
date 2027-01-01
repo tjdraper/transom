@@ -33,13 +33,8 @@ nonisolated final class MarkdownBuilder {
         _ index: Int32, of preview: transom.MarkdownPreview, look: MarkdownLook, toggled: Set<Int>, cursors: [Int] = []
     ) -> MarkdownPart {
         let part = preview.part(index)
-        let isFirstNote = part.isFootnote && (index == 0 || !preview.part(index - 1).isFootnote)
         let builder = MarkdownBuilder(part, of: preview, look: look, toggled: toggled, cursors: cursors)
         var context = Context()
-        context.isQuiet = part.isFootnote
-        if isFirstNote {
-            builder.addLineAcross(context)
-        }
         builder.add(part.block, &context)
         return MarkdownPart(
             part, text: builder.draft.text, pieces: builder.draft.pieces, leaves: builder.draft.leaves,
@@ -135,9 +130,12 @@ nonisolated final class MarkdownBuilder {
             box.addAttribute(.link, value: target, range: NSRange(location: 0, length: box.length))
             context.marker = box
         }
+        let isQuiet = context.isQuiet
+        context.isQuiet = isQuiet || block(index).kind == .Footnote
         context.indent += indent
         addInside(index, &context)
         context.indent -= indent
+        context.isQuiet = isQuiet
         context.marker = nil
     }
 
@@ -356,6 +354,10 @@ nonisolated extension MarkdownBuilder {
                 NSTextTab(textAlignment: .right, location: context.indent - look.scaled(7)),
                 NSTextTab(textAlignment: .left, location: context.indent),
             ]
+        }
+        if context.item?.kind == .Footnote {
+            // What it's written with is wider than the room there is, and moves the text over.
+            style.defaultTabInterval = look.scaled(7)
         }
         return style
     }

@@ -66,6 +66,7 @@ References like §3 point to [00-Info.md](00-Info.md).
   - [x] Trying those
   - [x] HTML as its code, footnotes where they're written, what doesn't show at all, several cursors, and Find and Replace in the file's text
   - [ ] Trying those
+    - [x] Most of it is good. Footnotes should be where they're written, and not at the end, but look the same
 
 ## Measured
 
@@ -150,10 +151,11 @@ What a key does in the core, before that, for a file of 200 KB and one of 1 MB: 
 
 **Footnotes:**
 
-- **They're edited at the end, where they show,** and the change goes to where they're written.
-- **Return makes another paragraph of the footnote,** and its number never becomes its `[^1]:`, which has no room there. Edit Block as Code shows that.
-- **Backspace in one that's empty removes it,** and the cursor goes after what referred to it.
-- **A selection ends at the edge of a footnote,** unless it's everything, since what's above it on screen is somewhere else in the file.
+- **They show where they're written,** and not at the end. Otherwise, they look as in the preview, with their number and the ↩, which goes to what refers to them, but without the line above. They were at the end at first, and going back and forth was more than it was worth.
+- **The number turns into its `[^1]:` with the cursor in it,** as a heading's `#` shows, and can be edited there.
+- **The number in the text turns into its `[^1]` too,** while the cursor is beside it, so that it can be edited or removed.
+- **Return makes another paragraph of the footnote,** and Return again in that one, while it's empty, goes out of it.
+- **Backspace in one that's empty removes it.**
 
 **Several cursors:**
 
@@ -227,7 +229,7 @@ What a key does in the core, before that, for a file of 200 KB and one of 1 MB: 
 - **F2, F3:** `MarkdownLink`, `MarkdownParts`, and `MarkdownFollowing.bands` have the rules, and use little or nothing of AppKit's. The boxes and tables that `MarkdownBuilder` makes have to be drawn another way.
 - **G3:** the core's `MarkdownPreview` has everything to draw, down to each cell's place in its table.
 - **F2, F3, G3:** `DocumentView::curlTypedQuotes` is called after a quote is typed, when the setting is on.
-- **F2, F3, G3:** The core has what each key does in the preview: `typeInPreview`, `removeInPreview`, `joinInPreview`, `insertParagraph`, `insertLineBreak`, `goToCell`, `indentCode`, and `removeEmptyFootnote`. An app says whether the cursor is in text, code, a cell, or something that's edited as its code. The runs of kind `Fence` and `ImageCode` are for it to show while the cursor is in them.
-- **F2, F3, G3:** A `Written` block holds what it looks like, and its own runs are its code, to show in place of that while a cursor is in it. One with a `hidden` kind has nothing to look like, and gets a line that says what it is. Footnotes are parts of their own, which come last, wherever they're written.
+- **F2, F3, G3:** The core has what each key does in the preview: `typeInPreview`, `removeInPreview`, `joinInPreview`, `insertParagraph`, `insertLineBreak`, `goToCell`, `indentCode`, and `removeEmptyFootnote`. An app says whether the cursor is in text, code, a cell, or something that's edited as its code. The runs of kind `Fence` and `ImageCode` are for it to show while the cursor is in them, and a `Reference` while the mark after it is hidden.
+- **F2, F3, G3:** A `Written` block holds what it looks like, and its own runs are its code, to show in place of that while a cursor is in it. One with a `hidden` kind has nothing to look like, and gets a line that says what it is. A footnote that something refers to is a block where it's written.
 - **F2, F3, G3:** With several cursors, `typeAtEachCursor` types, and every other key goes between `startEachCursor` and `finishEachCursor`, the last cursor first. Adding a cursor above or below goes by the lines on screen, so each app does that.
 - **F2, F3, G3:** `DocumentView::formatMarkdown` does all of the Format menu. An app only has to say which command it was.

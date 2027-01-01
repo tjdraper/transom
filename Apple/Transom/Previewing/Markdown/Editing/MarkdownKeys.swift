@@ -190,11 +190,17 @@ extension MarkdownEditingView {
         }
         if !isHeadingMark(at: place - 1), let start = blockTextStart(around: place) {
             let start = transom.ByteOffset(value: Int64(start))
-            return { $0.removeBlockMark(start) || $0.removeEmptyFootnote(start) }
+            let isInMark = parts.piece(beside: place, isBefore: true)?.isMark == true
+            return { textView in
+                if textView.removeBlockMark(start) || textView.removeEmptyFootnote(start) {
+                    return true
+                }
+                // The name of a footnote.
+                return isInMark && textView.removeInPreview(.Text)
+            }
         }
         if isAtLineStart {
-            guard place > 0, let before = parts.source(at: place - 1, in: shownText),
-                  parts.part(at: place - 1).map({ parts.parts[$0].isFootnote }) != true else {
+            guard place > 0, let before = parts.source(at: place - 1, in: shownText) else {
                 return { _ in true }
             }
             // What's between two paragraphs goes as one, since none of it shows.

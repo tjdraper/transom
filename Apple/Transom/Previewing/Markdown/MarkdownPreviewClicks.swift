@@ -18,6 +18,9 @@ extension MarkdownFilePreview {
 
     // MARK: Clicks
 
+    /// What the addresses of what refers to a footnote start with.
+    private static let wayBack = "#fnref-"
+
     func goToCode(at place: Int) {
         if let source = parts.source(at: place, in: markdown.textView.string as NSString) {
             following.goToCode(at: source)
@@ -29,6 +32,8 @@ extension MarkdownFilePreview {
         case let .loadImage(address): images.load(address)
         case let .details(index): toggle(index, at: place)
         case let .task(box): check(box, at: place)
+        case let .address(address) where editing != nil && address.hasPrefix(Self.wayBack):
+            go(to: String(address.dropFirst()), isAtTop: false)
         case .address where editing != nil && !NSEvent.modifierFlags.contains(.command):
             markdown.textView.setSelectedRange(NSRange(location: place, length: 0))
         case let .address(address): open(address)
@@ -81,7 +86,7 @@ extension MarkdownFilePreview {
     }
 
     /// Goes to a heading, or to something else that has a name.
-    func go(to name: String) {
+    func go(to name: String, isAtTop: Bool = true) {
         guard let shown else {
             waitingName = name
             return
@@ -98,7 +103,7 @@ extension MarkdownFilePreview {
             NSSound.beep()
             return
         }
-        markdown.reveal(place, isAtTop: true)
+        markdown.reveal(place, isAtTop: isAtTop)
         following.previewScrolled()
     }
 }

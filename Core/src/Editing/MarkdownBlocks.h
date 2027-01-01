@@ -26,6 +26,7 @@ public:
     [[nodiscard]] Changes nextLine(ByteRange selection) const;
 
 private:
+    [[nodiscard]] bool endsFootnote(const Line& line) const;
     [[nodiscard]] std::vector<NodeId> itemsIn(ByteRange selection) const;
     [[nodiscard]] NodeId itemAbove(NodeId item) const;
     // Moves items by some columns, to go on with another list when there is one.
