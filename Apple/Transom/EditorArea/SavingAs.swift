@@ -11,7 +11,8 @@ extension EditorWindowController {
         }
         guard workspace.runner.isThisMac else {
             let purpose = RemoteFolderPicker.Purpose.saving(
-                name: file.path.lastPathComponent, folder: file.path.parentPath
+                name: file.path.lastPathComponent,
+                folder: folderToSave(file) ?? workspace.runner.setup?.home ?? "/"
             )
             let picker = RemoteFolderPicker(runner: workspace.runner, purpose: purpose) { [weak self] chosen in
                 window.attachedSheet.map(window.endSheet)
@@ -24,7 +25,8 @@ extension EditorWindowController {
         }
         let panel = NSSavePanel()
         panel.nameFieldStringValue = file.path.lastPathComponent
-        panel.directoryURL = URL(filePath: file.path.parentPath)
+        // Without one, it starts where something was saved last.
+        panel.directoryURL = folderToSave(file).map { URL(filePath: $0) }
         // The runner writes the file, and knows nothing of tags.
         panel.showsTagField = false
         panel.showsHiddenFiles = file.path.lastPathComponent.hasPrefix(".")
@@ -34,6 +36,11 @@ extension EditorWindowController {
                 self?.save(file, as: url.path(percentEncoded: false), mayReplace: true)
             }
         }
+    }
+
+    /// Where the file is, or the project's folder for a scratch file, if it's in a project's window.
+    private func folderToSave(_ file: OpenFile) -> String? {
+        file.isScratch ? workspace.openProject?.project.path : file.path.parentPath
     }
 
     private func save(_ file: OpenFile, as path: String, mayReplace: Bool) {

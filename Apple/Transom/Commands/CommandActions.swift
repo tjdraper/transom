@@ -25,6 +25,8 @@ enum CommandActions {
     private static let file: [String: Selector] = [
         "newFile": #selector(FileTreePane.newFile(_:)),
         "newFolder": #selector(FileTreePane.newFolder(_:)),
+        "newScratchFile": #selector(EditorWindowController.newScratchFile(_:)),
+        "deleteScratchFile": #selector(EditorWindowController.deleteScratchFile(_:)),
         "openFolder": #selector(AppDelegate.openFolder(_:)),
         "showProjects": #selector(AppDelegate.showProjects(_:)),
         "openProjectInTab": #selector(AppDelegate.openProjectInTab(_:)),

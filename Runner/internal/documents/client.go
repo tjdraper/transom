@@ -138,9 +138,11 @@ func (c *Client) Close(id string, answer Answer[protocol.Empty]) {
 		answer(protocol.Empty{}, noDocument())
 		return
 	}
+	defer c.store.tellOfList()
 	f.document.mu.Lock()
 	f.stop()
 	answer(protocol.Empty{}, nil)
+	c.store.dropIfEmptyScratch(f.document)
 	c.store.release(f.document)
 }
 
@@ -152,7 +154,10 @@ func (d *document) state(f *following, room *int) protocol.DocumentState {
 		Path: image.Path, File: "present", Writable: d.isWritable, Encoding: image.Encoding, Unsaved: image.isUnsaved(),
 		Conflicts: []protocol.Conflict{},
 	}
-	if image.IsMissing {
+	switch {
+	case image.IsScratch:
+		state.File = "scratch"
+	case image.IsMissing:
 		state.File = "missing"
 	}
 	*room -= conflictRoom * len(image.Conflicts)

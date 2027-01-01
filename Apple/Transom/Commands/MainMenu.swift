@@ -8,7 +8,7 @@ enum MainMenu {
     /// shortcut, since an item can only have one.
     private static var items: [String: [NSMenuItem]] = [:]
 
-    static func install(recentProjects: any NSMenuDelegate) {
+    static func install(recentProjects: any NSMenuDelegate, scratchFiles: any NSMenuDelegate) {
         let main = NSMenu()
         for listed in Command.menus {
             let item = NSMenuItem(title: listed.title, action: nil, keyEquivalent: "")
@@ -18,6 +18,7 @@ enum MainMenu {
         NSApp.servicesMenu = submenu(.services, in: main)
         NSApp.registerServicesMenuSendTypes([.string], returnTypes: [.string])
         submenu(.openRecent, in: main)?.delegate = recentProjects
+        submenu(.scratchFiles, in: main)?.delegate = scratchFiles
         submenu(.theme, in: main)?.delegate = ThemeMenu.shared
         submenu(.imageDomains, in: main)?.delegate = ImageDomainMenu.shared
         NSApp.windowsMenu = main.items.first { $0.submenu?.identifier?.rawValue == "window" }?.submenu

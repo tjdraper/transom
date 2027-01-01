@@ -59,6 +59,32 @@ struct FinishingTests {
         await client.stop()
     }
 
+    @Test func aScratchFileIsClosedBeforeItIsDeleted() async throws {
+        // Arrange
+        let link = try await typed()
+
+        // Act
+        try await client.deleteScratch(link)
+
+        // Assert
+        #expect(runner.text == "Add a cart\n# Please write a message\n")
+        #expect(runner.methods.suffix(2) == ["document/close", "documents/deleteScratch"])
+        await client.stop()
+    }
+
+    @Test func aScratchFileThatIsGoneAlreadyIsDeleted() async throws {
+        runner.refuse("documents/deleteScratch", with: .notFound)
+        try await client.deleteScratch(try await typed())
+        await client.stop()
+    }
+
+    @Test func aScratchFileOpenElsewhereIsNotDeleted() async throws {
+        runner.refuse("documents/deleteScratch", with: .isOpen)
+        let link = try await typed()
+        await #expect(throws: RunnerError.self) { try await client.deleteScratch(link) }
+        await client.stop()
+    }
+
     @Test func aRefusedSaveSaysWhy() async throws {
         // Arrange
         let link = try await typed()

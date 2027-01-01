@@ -33,6 +33,7 @@ var playable = map[string]string{
 	"18-many-files-at-once":                        "",
 	"32-saving-as-another-file":                    "one\ntwo\nthree\n",
 	"25-one-file-under-two-paths":                  "one\ntwo\nthree\n",
+	"34-a-scratch-file":                            "one\ntwo\nthree\n",
 }
 
 // neverArrive are the steps whose message the runner never gets, since the connection is lost first.
@@ -339,6 +340,11 @@ func (p *player) difference(key string, want, got any) string {
 	case string:
 		if known, ok := p.real[key+" "+want]; ok {
 			want = fmt.Sprint(known)
+		}
+		if key == "path" && strings.Contains(want, "/Scratch/") && filepath.Base(want) == filepath.Base(fmt.Sprint(got)) {
+			// The runner chose it.
+			p.real[key+" "+want] = got
+			return ""
 		}
 		if (key == "path" && got == p.realPath(want)) || (key == "name" && got == filepath.Base(p.folder)) || got == want {
 			return ""

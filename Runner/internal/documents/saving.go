@@ -77,6 +77,9 @@ func (s *Store) save(ctx context.Context, d *document, isInPlace func(string) bo
 	if !image.HasText {
 		return noDocument()
 	}
+	if image.IsScratch {
+		return protocol.IsScratch()
+	}
 	if !image.isUnsaved() && !image.IsMissing {
 		return nil
 	}
@@ -115,7 +118,7 @@ func (s *Store) wrote(d *document, path string, written saving.Identity, forgott
 			return protocol.Failed()
 		}
 	}
-	next.HasBase, next.IsUnsaved, next.IsMissing, next.Partial = true, false, false, ""
+	next.HasBase, next.IsUnsaved, next.IsMissing, next.IsScratch, next.Partial = true, false, false, false, ""
 	next.FileEncoding, next.Identity, next.Revision, next.HasSeveralNames = next.Encoding, written, "", false
 	// Another program can have written to it since, which having no revision brings to light.
 	if info, err := os.Lstat(next.Path); err == nil && saving.IdentityOf(info) == written {

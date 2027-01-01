@@ -51,6 +51,7 @@ On an M4 Mac with a 60 Hz display, in a Release build, in a PHP file of 25,000 l
 - **EditorConfig applies on saving only to a file with unsaved edits.** Encodings and line endings are changed then too, but never to an encoding that can't hold the text.
 - **An indentation or encoding chosen by hand** wins over EditorConfig until the file is closed.
 - **`insert_final_newline = false` leaves the end of the file alone,** instead of taking a newline away.
+- **Return in a YAML list starts the next item,** with its dash. After a key in an item, it lines up with the key instead, since another key is more likely, and on an item with nothing in it, it ends the list. Added later, in `Editing/YamlLists.cpp`.
 - **A comment goes at the code's own indentation.** HTML in a Twig file gets Twig's comments, and what's between JSX tags gets `{/* */}`.
 - **A line that's moved keeps its indentation,** also into and out of a block, as PHPStorm's does.
 - **Saving never trims the end of a line inside a string,** since that would change its value. PHPStorm doesn't either.

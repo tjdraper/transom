@@ -9,6 +9,7 @@ References like §3 point to [00-Info.md](00-Info.md).
 - **File tabs** have the thin lines between them from C2, and their shortcuts while a keyboard is attached, with the setting to turn those off.
 - **The palette and Save As,** as in C10. The sheet for Save As lists files to save over, and makes new folders.
 - **Go to File, recent files, and finding and replacing in files,** as in C12. In a narrow window or on iPhone, the results fill the screen, and the file opens over them in place of the preview.
+- **Scratch files,** as in C2, on iPhone too, from any runner.
 - **Files in no project,** as in C15: Open takes a file or a folder on any runner, and a file whose project isn't open gets a window without a tree. On iPhone, it opens over the tree. There's no `transom` command, and nothing opens from the Files app, since iPadOS keeps those files from every runner.
 - **Touch:** selecting, dragging the cursor, and tapping gutter marks big enough to hit. A long press offers the definition, callers, and rename.
 - **The pointer** works as on the Mac, ⌘-click included.

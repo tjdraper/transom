@@ -33,10 +33,13 @@ final class FileTab {
     fileprivate var wantsFocus = false
     // Whether it came back with its window, so whoever opened it has said to already.
     private let isReturning: Bool
+    // What was recorded of a scratch file, until the runner says what it is.
+    let returningScratch: EditorAreaRecord.ScratchRecord?
 
     init(
         _ path: String, in workspace: Workspace, at position: EditorPosition? = nil, isPinned: Bool = false,
-        showing previewMode: PreviewMode = .code, isReturning: Bool = false
+        showing previewMode: PreviewMode = .code, isReturning: Bool = false,
+        scratch: EditorAreaRecord.ScratchRecord? = nil
     ) {
         self.workspace = workspace
         waitingPath = path
@@ -44,6 +47,7 @@ final class FileTab {
         self.isPinned = isPinned
         self.previewMode = previewMode
         self.isReturning = isReturning
+        returningScratch = scratch
     }
 
     var path: String {
@@ -111,6 +115,7 @@ final class FileTab {
             waitingPath, for: self, on: workspace.runner, isAsked: isReturning
         )
         self.file = file
+        restoreScratchLanguage(of: file)
         if file.hasText {
             makeEditor()
         } else {

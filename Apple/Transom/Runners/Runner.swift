@@ -20,6 +20,8 @@ final class Runner: Identifiable {
     /// The most recently opened first.
     private(set) var projects: [Project] = []
     private(set) var setup: RunnerStatus?
+    /// The paths of its scratch files, open or not.
+    private(set) var scratchFiles: [String] = []
     /// The last device that paired in a window opened here.
     private(set) var lastPairing: PairingCompleted?
     /// False when this Mac's disk can't take what's typed before the runner has it.
@@ -140,9 +142,26 @@ final class Runner: Identifiable {
         }
     }
 
+    /// Makes an empty scratch file, and gives its path.
+    func makeScratch() async throws -> String {
+        let path = try await client.makeScratch()
+        if !scratchFiles.contains(path) {
+            scratchFiles.append(path)
+        }
+        return path
+    }
+
+    /// `listed` is the unsaved files in no project, which scratch files come with.
+    private func takeScratchFiles(from listed: [UnsavedDocument]) {
+        scratchFiles = listed.filter(\.isScratch).map(\.path)
+    }
+
     private func show(_ unsaved: UnsavedDocuments) {
+        if unsaved.projectID == nil {
+            takeScratchFiles(from: unsaved.documents)
+        }
         for workspace in workspaces where workspace.projectID == unsaved.projectID {
-            workspace.unsaved = unsaved.documents
+            workspace.unsaved = unsaved.documents.filter { !$0.isScratch }
         }
     }
 
@@ -180,6 +199,7 @@ final class Runner: Identifiable {
             let list: ProjectList = try await client.request("projects/list", Nothing())
             projects = list.projects
             try await readSetup()
+            takeScratchFiles(from: try await client.looseUnsaved())
         } catch {
             // The connection was lost again, and the next one asks again.
             Self.logger.info("a runner went away while saying how it is")

@@ -7,13 +7,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var projects = ProjectsWindow(runners: runners)
     private lazy var runnersWindow = RunnersWindow(runners: runners)
     private lazy var recentProjects = RecentProjectsMenu(runners: runners)
+    private lazy var scratchFiles = ScratchFilesMenu(runners: runners)
     private(set) lazy var outside = OutsideOpening(runners: runners)
     private lazy var palette = CommandPalette()
     private lazy var settingsWindow = SettingsWindow(runners: runners)
     private var fontWatching: Task<Void, Never>?
 
     func applicationWillFinishLaunching(_: Notification) {
-        MainMenu.install(recentProjects: recentProjects)
+        MainMenu.install(recentProjects: recentProjects, scratchFiles: scratchFiles)
         outside.listen()
         Settings.shared.onDisplayChange = {
             ProjectWindows.shared.displayChanged()

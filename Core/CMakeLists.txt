@@ -48,6 +48,7 @@ add_library(TransomCore STATIC
     src/Editing/MarkdownText.cpp
     src/Editing/MarkdownWritten.cpp
     src/Editing/Surroundings.cpp
+    src/Editing/YamlLists.cpp
     src/Finding/MatchList.cpp
     src/Finding/NameQuery.cpp
     src/Finding/SearchPattern.cpp

@@ -51,10 +51,12 @@ type Store struct {
 	watcher *watching.Watcher
 	log     *slog.Logger
 	folder  string
-	name    string
-	sockets []string
-	memory  int64
-	small   int64
+	// scratches is where the paths of scratch files are. Nothing is ever there.
+	scratches string
+	name      string
+	sockets   []string
+	memory    int64
+	small     int64
 
 	// keeping is for the journal, the groups, and putting a new image in a document.
 	keeping sync.Mutex
@@ -102,6 +104,7 @@ func Load(options Options) (*Store, error) {
 		sockets: options.ContainerSockets, name: options.Name, memory: options.Memory, small: cmp.Or(options.SmallAtMost, smallAtMost), listChanged: func() {},
 		byID: map[string]*document{}, byPath: map[string]*document{},
 	}
+	s.scratches = whereMissing(filepath.Join(options.DataFolder, "Scratch"))
 	started := time.Now()
 	histories := map[string]history{}
 	opened, isDamaged, err := journal.Open(filepath.Join(options.DataFolder, "documents.journal"), func(body []byte) error {
@@ -182,8 +185,17 @@ func isListed(i *image) bool {
 	return i.isUnsaved() || len(i.Conflicts) > 0
 }
 
-// Unsaved lists the files with unsaved edits whose paths are wanted.
+// Unsaved lists the files with unsaved edits whose paths are wanted, and no scratch files.
 func (s *Store) Unsaved(isWanted func(path string) bool) []protocol.UnsavedDocument {
+	return s.listed(func(i *image) bool { return !i.IsScratch && isWanted(i.Path) })
+}
+
+// UnsavedAndScratch is the same, with every scratch file.
+func (s *Store) UnsavedAndScratch(isWanted func(path string) bool) []protocol.UnsavedDocument {
+	return s.listed(func(i *image) bool { return i.IsScratch || isWanted(i.Path) })
+}
+
+func (s *Store) listed(isWanted func(*image) bool) []protocol.UnsavedDocument {
 	s.keeping.Lock()
 	defer s.keeping.Unlock()
 	s.mu.Lock()
@@ -191,11 +203,12 @@ func (s *Store) Unsaved(isWanted func(path string) bool) []protocol.UnsavedDocum
 	listed := []protocol.UnsavedDocument{}
 	for _, document := range s.byID {
 		image := &document.image
-		if !isListed(image) || !isWanted(image.Path) {
+		if !isListed(image) || !isWanted(image) {
 			continue
 		}
 		listed = append(listed, protocol.UnsavedDocument{
 			Path: image.Path, DocumentID: image.ID, Version: image.Version, Conflicts: len(image.Conflicts), ChangedAt: image.ChangedAt,
+			Scratch: image.IsScratch,
 		})
 	}
 	slices.SortFunc(listed, func(a, b protocol.UnsavedDocument) int { return cmp.Compare(a.Path, b.Path) })
@@ -332,7 +345,8 @@ func (s *Store) at(path string, isThere bool) *document {
 			}
 		}
 	}
-	added := newDocument(image{details: details{ID: newID(), Path: path}})
+	// A client can give back one that the runner has lost.
+	added := newDocument(image{details: details{ID: newID(), Path: path, IsScratch: s.isForScratch(path)}})
 	s.byID[added.image.ID], s.byPath[path] = added, added
 	return added
 }

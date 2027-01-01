@@ -179,7 +179,7 @@ func (s *Store) commit(steps []step, forgotten []string, groups ...group) error 
 	}
 	for _, step := range steps {
 		before, after := &step.document.image, &step.draft.image
-		if isListed(before) != isListed(after) || (isListed(after) && (before.Path != after.Path || len(before.Conflicts) != len(after.Conflicts))) {
+		if isListed(before) != isListed(after) || (isListed(after) && (before.Path != after.Path || before.IsScratch != after.IsScratch || len(before.Conflicts) != len(after.Conflicts))) {
 			s.isListStale.Store(true)
 		}
 		step.document.image = *after

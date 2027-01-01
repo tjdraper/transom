@@ -108,6 +108,10 @@ On an M4 Mac with a 60 Hz display, in a Release build.
 - **C12:** open a file with `EditorArea.open`, in the window being used.
 - **F2:** `EditorArea` and its tabs are AppKit's. `EditorAreaRecord` isn't.
 
+## Added later: the size of a new window
+
+- [x] **A file tab that gets a window of its own keeps the size of the editor it was in,** without the file tree or other splits that were beside it, whether it's dragged out or moved by the command. It's moved over where the screen has no room for it, and made smaller only when the screen is.
+
 ## Added later: shortcuts and lines on file tabs
 
 - [x] **Each file tab shows its shortcut,** dimmed, at its right end, such as `⌥⌘1`. The close button and the unsaved dot stay on the left.
@@ -130,3 +134,22 @@ On an M4 Mac with a 60 Hz display, in a Release build.
 - **A name moves over for its shortcut,** so it isn't always in the middle of a narrow tab. Only when that isn't enough is it cut short.
 - **The shortcut is never left out for want of room,** since a long name is cut short anyway.
 - **A pin goes before the shortcut.**
+
+## Added later: scratch files
+
+- [x] **New Scratch File,** on ⌥⌘N, opens an empty one in the window in front, or in a window of its own when there's none. It's on that window's runner.
+- [x] **File > Scratch Files** lists all of them, open or not, on every runner.
+- [x] **Closing one keeps it,** without a question, and an empty one goes away. Delete Scratch File… asks first, and is refused while another device has it open.
+- [x] **⌘S asks where to save it,** starting in the project's folder. Save All leaves scratch files alone.
+- [x] **The language chosen for one** comes back with its tab, since its name doesn't say what it is.
+- [x] Tried in the app: typing, quitting, a runner that was killed, saving as a file, closing, and deleting
+
+**Decisions:**
+
+- **The runner holds them,** as documents whose path nothing is ever at (§9 of the protocol's spec). Nothing but Save As writes one to a file.
+- **They're in no project's list of unsaved files,** and not in its search or its recent files.
+
+**Limits:**
+
+- **The language is kept only with the tab,** so one that's closed and opened from the menu is plain text again.
+- **A name is used again** once the scratch file that had it was saved or deleted.

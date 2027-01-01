@@ -72,6 +72,35 @@ void testSurrounding() {
     types("php", "<?php\n$a «>=» 1;\n", "<", "<?php\n$a <¦ 1;\n");
 }
 
+void testNewlinesInYamlLists() {
+    types("yaml", "a:\n  - one¦\n", "\ntwo\nthree", "a:\n  - one\n  - two\n  - three¦\n");
+    types("yaml", "a:\n  - ¦\n", "one\n", "a:\n  - one\n  - ¦\n");
+    types("yaml", "- 1¦\n", "\n", "- 1\n- ¦\n");
+    types("yaml", "-   one¦\n", "\n", "-   one\n-   ¦\n");
+    types("yaml", "- - a¦\n", "\n", "- - a\n  - ¦\n");
+    types("yaml", "- one ¦two\n", "\n", "- one \n- ¦two\n");
+    types("yaml", "- one¦\n- two¦\n", "\n", "- one\n- ¦\n- two\n- ¦\n");
+    types("yaml", "- \"80:80\"¦\n", "\n", "- \"80:80\"\n- ¦\n");
+    types("yaml", "- http://a.b:80/c¦\n", "\n", "- http://a.b:80/c\n- ¦\n");
+    types("yaml", "- [a, b]¦\n", "\n", "- [a, b]\n- ¦\n");
+    types("yaml", "- {a: 1}¦\n", "\n", "- {a: 1}\n- ¦\n");
+    types("yaml", "- one # note¦\n", "\n", "- one # note\n- ¦\n");
+    // An item with nothing in it ends the list.
+    types("yaml", "a:\n  - one¦\n", "\n\n", "a:\n  - one\n  ¦\n");
+    types("yaml", "- - ¦\n", "\n", "- ¦\n");
+    // Another key of the same item.
+    types("yaml", "a:\n  - b: one¦\n", "\nc", "a:\n  - b: one\n    c¦\n");
+    types("yaml", "- \"b\": 'one'¦\n", "\n", "- \"b\": 'one'\n  ¦\n");
+    types("yaml", "a:\n  - b:¦\n", "\n", "a:\n  - b:\n        ¦\n");
+    types("yaml", "a:\n  - b: |¦\n", "\n", "a:\n  - b: |\n        ¦\n");
+    types("yaml", "- |¦\n", "\n", "- |\n  ¦\n");
+    // Where a dash would be text.
+    types("yaml", "- \"one ¦two\"\n", "\n", "- \"one \n¦two\"\n");
+    types("yaml", "a: |\n  - one¦\n", "\n", "a: |\n  - one\n  ¦\n");
+    types("yaml", "# - one¦\n", "\n", "# - one\n¦\n");
+    types("yaml", "---¦\n", "\n", "---\n¦\n");
+}
+
 void testNewlines() {
     types("php", "<?php\nfunction a()\n{¦}\n", "\n", "<?php\nfunction a()\n{\n    ¦\n}\n");
     types("php", "<?php\nif ($a) {¦\n", "\n", "<?php\nif ($a) {\n    ¦\n}\n");
@@ -647,6 +676,7 @@ void testEditing() {
     testTypingAtSeveralCursors();
     testSurrounding();
     testNewlines();
+    testNewlinesInYamlLists();
     testMarkdownPreviewKeys();
     testMarkdownItems();
     testTypingTasks();

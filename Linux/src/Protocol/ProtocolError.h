@@ -35,6 +35,7 @@ enum class ErrorCode : std::int64_t {
     NoTrash = 1023,
     WriteFailed = 1024,
     IsOpen = 1025,
+    IsScratch = 1026,
     OutOfDate = 1030,
     VersionGone = 1031,
     HasConflicts = 1032,

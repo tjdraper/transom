@@ -1,0 +1,33 @@
+{
+  "description": "A scratch file is made, typed in, and can't be saved until it's given a path. Then it's that file, and the name is free for another, which is thrown away.",
+  "connections": {
+    "mac": {"transport": "local", "client": {"kind": "app", "version": "1.0", "platform": "macOS"}, "interactive": true}
+  },
+  "steps": [
+    {"on": "mac", "client": {"id": 1, "method": "hello", "params": {"protocol": {"version": 1, "oldest": 1}, "features": [], "client": {"kind": "app", "version": "1.0", "platform": "macOS"}, "interactive": true}}},
+    {"on": "mac", "runner": {"id": 1, "result": {"protocol": {"version": 1, "oldest": 1}, "features": [], "signedIn": true, "runner": {"name": "Desk", "version": "1.0", "platform": "linux"}}}},
+    {"on": "mac", "client": {"id": 2, "method": "documents/makeScratch", "params": {}}},
+    {"on": "mac", "runner": {"id": 2, "result": {"path": "/home/sam/.local/state/transom/runner/Scratch/Scratch 1"}}},
+    {"on": "mac", "runner": {"method": "documents/unsaved", "params": {"projectId": null, "documents": [{"path": "/home/sam/.local/state/transom/runner/Scratch/Scratch 1", "documentId": "doc_4", "version": 1, "conflicts": 0, "changedAt": "2026-12-11T15:04:05Z", "scratch": true}]}}},
+    {"on": "mac", "client": {"id": 3, "method": "document/open", "params": {"path": "/home/sam/.local/state/transom/runner/Scratch/Scratch 1"}}},
+    {"on": "mac", "runner": {"id": 3, "result": {"documentId": "doc_4", "version": 1, "size": 0, "lines": 1, "text": "", "state": {"path": "/home/sam/.local/state/transom/runner/Scratch/Scratch 1", "file": "scratch", "writable": true, "encoding": "utf-8", "unsaved": true, "conflicts": []}}}},
+    {"on": "mac", "types": {"documentId": "doc_4", "changes": [{"start": 0, "end": 0, "text": "milk\n"}]}},
+    {"on": "mac", "client": {"id": 4, "method": "document/edit", "params": {"documentId": "doc_4", "version": 1, "editId": {"$": "edit1"}, "changes": [{"start": 0, "end": 0, "text": "milk\n"}]}}},
+    {"on": "mac", "runner": {"id": 4, "result": {"version": 2, "state": {"path": "/home/sam/.local/state/transom/runner/Scratch/Scratch 1", "file": "scratch", "writable": true, "encoding": "utf-8", "unsaved": true, "conflicts": []}}}},
+    {"on": "mac", "shows": {"documentId": "doc_4", "text": "milk\n", "unsaved": true, "conflicts": []}},
+    {"on": "mac", "saves": {"documentIds": ["doc_4"]}},
+    {"on": "mac", "client": {"id": 5, "method": "documents/save", "params": {"documents": [{"documentId": "doc_4", "version": 2}]}}},
+    {"on": "mac", "runner": {"id": 5, "result": {"documents": [{"error": {"code": 1026, "message": "A scratch file has to be saved as a file first."}}]}}},
+    {"on": "mac", "client": {"id": 6, "method": "document/saveAs", "params": {"documentId": "doc_4", "version": 2, "path": "/home/sam/shop/todo.txt"}}},
+    {"on": "mac", "runner": {"id": 6, "result": {}}},
+    {"on": "mac", "runner": {"method": "document/changed", "params": {"documentId": "doc_4", "from": 2, "version": 2, "changes": [], "by": {"kind": "device", "name": "Desk"}, "state": {"path": "/home/sam/shop/todo.txt", "file": "present", "writable": true, "encoding": "utf-8", "unsaved": false, "conflicts": []}}}},
+    {"on": "mac", "runner": {"method": "documents/unsaved", "params": {"projectId": null, "documents": []}}},
+    {"on": "mac", "shows": {"documentId": "doc_4", "text": "milk\n", "unsaved": false, "conflicts": []}},
+    {"on": "mac", "client": {"id": 7, "method": "documents/makeScratch", "params": {}}},
+    {"on": "mac", "runner": {"id": 7, "result": {"path": "/home/sam/.local/state/transom/runner/Scratch/Scratch 1"}}},
+    {"on": "mac", "runner": {"method": "documents/unsaved", "params": {"projectId": null, "documents": [{"path": "/home/sam/.local/state/transom/runner/Scratch/Scratch 1", "documentId": "doc_5", "version": 1, "conflicts": 0, "changedAt": "2026-12-11T15:04:05Z", "scratch": true}]}}},
+    {"on": "mac", "client": {"id": 8, "method": "documents/deleteScratch", "params": {"documentId": "doc_5", "version": 1}}},
+    {"on": "mac", "runner": {"id": 8, "result": {}}},
+    {"on": "mac", "runner": {"method": "documents/unsaved", "params": {"projectId": null, "documents": []}}}
+  ]
+}

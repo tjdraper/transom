@@ -67,8 +67,7 @@ final class FileTabView: NSView {
 
     func show(_ name: String, isFront: Bool, isInUse: Bool, shortcut: String?) {
         self.name = name
-        let path = tab.workspace.shownPath(of: tab.path)
-        toolTip = tab.isDeleted ? String(localized: "\(path) was deleted") : path
+        toolTip = tab.toolTip
         self.isFront = isFront
         self.isInUse = isInUse
         endMarks.show(isPinned: tab.isPinned, shortcut: shortcut)

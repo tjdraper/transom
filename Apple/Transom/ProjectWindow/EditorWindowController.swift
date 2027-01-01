@@ -102,8 +102,14 @@ class EditorWindowController: NSWindowController, EditorAreaOwner, NSWindowDeleg
     func frontChanged() {
         showStatus()
         statusBar.update()
-        area.front.map { workspace.recentFiles.add($0.path) }
+        noteRecent()
         showTitle()
+    }
+
+    private func noteRecent() {
+        if let front = area.front, !front.isScratch {
+            workspace.recentFiles.add(front.path)
+        }
     }
 
     func changed(_ tab: FileTab) {
@@ -131,7 +137,7 @@ class EditorWindowController: NSWindowController, EditorAreaOwner, NSWindowDeleg
 
     func windowDidBecomeKey(_: Notification) {
         MainMenu.showShortcuts(in: .active)
-        area.front.map { workspace.recentFiles.add($0.path) }
+        noteRecent()
         refreshEditors()
         statusBar.update()
     }

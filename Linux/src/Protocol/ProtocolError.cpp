@@ -50,6 +50,8 @@ QString errorName(ErrorCode code) {
         return QStringLiteral("writeFailed");
     case ErrorCode::IsOpen:
         return QStringLiteral("isOpen");
+    case ErrorCode::IsScratch:
+        return QStringLiteral("isScratch");
     case ErrorCode::OutOfDate:
         return QStringLiteral("outOfDate");
     case ErrorCode::VersionGone:

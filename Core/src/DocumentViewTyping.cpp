@@ -4,6 +4,7 @@
 
 #include "Editing/Indenter.h"
 #include "Editing/Surroundings.h"
+#include "Editing/YamlLists.h"
 
 #include <algorithm>
 #include <array>
@@ -402,6 +403,16 @@ DocumentView::Typed DocumentView::newlineAt(Surroundings& around, const Selectio
             const std::string spacing(content.substr(0, content.size() - withoutLeadingSpaces(content).size()));
             const bool isAlone = start == line.indent();
             return withBelow(ending + leading + marker + (isAlone ? spacing : " "), {});
+        }
+    }
+    if (info->id == "yaml" && line.kinds[line.indent()] == TextKind::Code) {
+        const auto newline = newlineInYamlList(trimmed, rest.empty(), document_->indentation().columns);
+        if (newline && newline->endsList) {
+            const auto removed = static_cast<std::int64_t>(trimmed.size());
+            return Typed::plain({.start = range.start - removed, .end = replaced.end}, newline->start);
+        }
+        if (newline) {
+            return withBelow(ending + leading + newline->start, {});
         }
     }
     if (around.kindAt(range.start) != TextKind::Code) {

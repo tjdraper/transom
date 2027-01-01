@@ -82,6 +82,14 @@ var documentHandlers = map[string]aboutDocuments{
 		func(ctx context.Context, c *connection, p *protocol.GroupID, answer func(protocol.ChangeTogetherResult, *protocol.Error)) {
 			c.documents.UndoTogether(context.WithoutCancel(ctx), p.GroupID, answer)
 		}),
+	"documents/makeScratch": about(func(*protocol.Empty) []string { return nil },
+		func(ctx context.Context, c *connection, _ *protocol.Empty, answer func(protocol.Path, *protocol.Error)) {
+			c.documents.MakeScratch(context.WithoutCancel(ctx), answer)
+		}),
+	"documents/deleteScratch": about(func(p *protocol.DeleteScratch) []string { return []string{p.DocumentID} },
+		func(_ context.Context, c *connection, p *protocol.DeleteScratch, answer func(protocol.Empty, *protocol.Error)) {
+			c.documents.DeleteScratch(*p, answer)
+		}),
 	"documents/listUnsaved": about(func(*protocol.ListUnsaved) []string { return nil }, listUnsaved),
 	"files/send": about(func(p *protocol.SendFile) []string { return []string{p.UploadID} },
 		func(ctx context.Context, c *connection, p *protocol.SendFile, answer func(protocol.Empty, *protocol.Error)) {
@@ -137,13 +145,13 @@ func listUnsaved(
 }
 
 // unsavedIn lists the files with unsaved edits in a project's folder, or, without one, those in no
-// project.
+// project and every scratch file.
 func (s *Server) unsavedIn(folder *string) []protocol.UnsavedDocument {
 	if folder != nil {
 		return s.Documents.Unsaved(func(path string) bool { return watching.IsWithin(*folder, path) })
 	}
 	folders := s.Projects.Folders()
-	return s.Documents.Unsaved(func(path string) bool {
+	return s.Documents.UnsavedAndScratch(func(path string) bool {
 		return !slices.ContainsFunc(folders, func(folder string) bool { return watching.IsWithin(folder, path) })
 	})
 }

@@ -76,6 +76,11 @@ public struct DocumentState: Codable, Equatable, Sendable {
     public var unsaved: Bool
     public var conflicts: [Conflict]
 
+    /// Whether it's in no file until it's saved as one.
+    public var isScratch: Bool {
+        file == "scratch"
+    }
+
     public init(
         path: String = "",
         file: String = "",

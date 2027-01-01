@@ -31,7 +31,7 @@ final class FileWindowController: EditorWindowController {
             return
         }
         window.title = [tab.path.lastPathComponent, workspace.title].compactMap(\.self).joined(separator: " — ")
-        window.representedURL = workspace.runner.isThisMac ? URL(filePath: tab.path) : nil
+        window.representedURL = workspace.runner.isThisMac && !tab.isScratch ? URL(filePath: tab.path) : nil
     }
 
     override func showUnsaved() {
@@ -48,6 +48,31 @@ final class FileWindowController: EditorWindowController {
         if let front {
             window.setFrameTopLeftPoint(front.cascadeTopLeft(from: NSPoint(x: front.frame.minX, y: front.frame.maxY)))
         }
+    }
+
+    /// Gives its editor the size of the one its first tab came from, whatever was around that, with the window's
+    /// corner as near to `corner` as the screen has room for.
+    func placeNewWindow(editorSize: NSSize, at corner: NSPoint, from source: NSWindow) {
+        guard let window else {
+            return
+        }
+        let content = NSRect(
+            x: 0, y: 0, width: max(editorSize.width, window.contentMinSize.width),
+            height: max(editorSize.height + statusBar.fittingSize.height, window.contentMinSize.height)
+        )
+        let screen = NSScreen.screens.first { $0.frame.contains(corner) } ?? source.screen ?? NSScreen.main
+        let size = window.frameRect(forContentRect: content).size
+        window.setFrame(Self.frame(of: size, at: corner, in: screen?.visibleFrame ?? source.frame), display: false)
+    }
+
+    /// A window in full screen is larger than the part of the screen that others can have.
+    static func frame(of size: NSSize, at corner: NSPoint, in room: NSRect) -> NSRect {
+        let width = min(size.width, room.width)
+        let height = min(size.height, room.height)
+        return NSRect(
+            x: min(max(corner.x, room.minX), room.maxX - width),
+            y: min(max(corner.y - height, room.minY), room.maxY - height), width: width, height: height
+        )
     }
 
     override func areaEmptied() {

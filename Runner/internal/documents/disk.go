@@ -231,9 +231,12 @@ func (s *Store) refreshWithin(ctx context.Context, d *document, limit sizeLimit)
 	if refusal := s.finishWriting(ctx, d); refusal != nil {
 		return refusal
 	}
-	found, refusal := s.read(ctx, d.image.details, limit)
-	if refusal != nil {
-		return refusal
+	found := reading{path: d.image.Path, isMissing: true, isWritable: true}
+	if !d.image.IsScratch {
+		var refusal *protocol.Error
+		if found, refusal = s.read(ctx, d.image.details, limit); refusal != nil {
+			return refusal
+		}
 	}
 	d.isWritable = found.isWritable
 	if found.path != d.image.Path && !s.relocate(d, found.path) {
@@ -339,6 +342,11 @@ func isTold(before, after *image) bool {
 func (s *Store) follow(d *document) {
 	if d.unwatch != nil {
 		d.unwatch()
+	}
+	if d.image.IsScratch {
+		// Saving it as a file is what gives it something to watch.
+		d.unwatch = func() {}
+		return
 	}
 	path := d.image.Path
 	d.unwatch = s.watcher.File(path, func() {

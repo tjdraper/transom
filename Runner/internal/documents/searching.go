@@ -21,7 +21,7 @@ type Edited struct {
 func (s *Store) Edited(isWanted func(path string) bool) []Edited {
 	var edited []Edited
 	s.eachImage(func(i *image) {
-		if isListed(i) && i.HasText && isWanted(i.Path) {
+		if isListed(i) && !i.IsScratch && i.HasText && isWanted(i.Path) {
 			edited = append(edited, Edited{Path: i.Path, DocumentID: i.ID, Version: i.Version, Text: i.Text})
 		}
 	})

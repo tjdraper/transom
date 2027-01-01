@@ -386,6 +386,17 @@ For each document it has open or has unanswered edits in, the client keeps the l
 
 **An edit to a version the runner no longer has** gets `versionGone`, and the client opens the document again in the same way.
 
+### Scratch files
+
+A scratch file is a document that's in no file, until it's saved as one.
+
+- **`documents/makeScratch`** makes an empty one, and answers with its `path`. The client opens that as any other. Nothing is ever at the path, which is in the runner's own folder. Its last part is the scratch file's name.
+- **Its `state.file` is `scratch`,** and it's always `unsaved`. It's kept as unsaved edits are, so it survives restarts and crashes, and every device can open it.
+- **Every scratch file is in the list of unsaved files in no project** (§10), with `"scratch": true`. It's never in a project's list, or in a search.
+- **Saving it** is refused with `isScratch`. `document/saveAs` makes it an ordinary file, and its `state.file` is then `present`. Nothing can be saved as the path of a scratch file.
+- **An empty one goes away** once `document/close` leaves nobody with it open. One that's open when its connection is lost stays.
+- **`documents/deleteScratch`,** with `documentId` and `version`, throws one away for good. Only a person asks for it. It's refused with `isOpen` while anyone has it open, this connection included, and with `outOfDate` when that isn't its version any more.
+
 ### Encoding
 
 `document/setEncoding`, with `documentId`, `version`, and `encoding`, saves the file in that encoding from then on, and counts as an unsaved edit. With `"reread": true`, it instead reads the file again as that encoding, and is refused with `hasUnsavedEdits` when there are any. It answers like an edit.
@@ -410,7 +421,7 @@ For each document it has open or has unanswered edits in, the client keeps the l
 
 - **`documents/listUnsaved`,** with `projectId`, answers with `documents`. A client that wants to save them all asks for this first, since versions aren't sent as they change.
 - **`documents/unsaved`** sends a project's connections the whole list, with its `projectId`, when a file joins it, leaves it, or gets or loses a conflict.
-- **Files in no project** have a list of their own, with `projectId` as `null`, which goes to every signed-in connection.
+- **Files in no project** have a list of their own, with `projectId` as `null`, which goes to every signed-in connection. Scratch files are in it too (§9).
 
 **Nothing else writes to a project's files,** apart from §8's file operations, `document/saveAs`, and `documents/changeTogether` and `documents/undoTogether` with `save`.
 
@@ -554,7 +565,8 @@ An error has a `code`, a `message`, and sometimes `data`. Clients act on the `co
 | 1022 | `alreadyExists` | Something is already at that path |
 | 1023 | `noTrash` | There's no trash, so deleting would be permanent |
 | 1024 | `writeFailed` | `data.reason` is `denied`, `readOnly`, `full`, or `other` |
-| 1025 | `isOpen` | The file to replace is open, or has unsaved edits |
+| 1025 | `isOpen` | The file to replace is open, or has unsaved edits, or the scratch file to delete is open |
+| 1026 | `isScratch` | A scratch file is in no file to save it to |
 | 1030 | `outOfDate` | It changed since the version or revision given |
 | 1031 | `versionGone` | The runner no longer has that version |
 | 1032 | `hasConflicts` | A conflict has to be settled first |
@@ -625,6 +637,7 @@ Names, keys, and paths in fixtures are made up.
 | `document/open`, `document/read`, `document/close`, `document/upload` | |
 | `document/edit`, `document/resolve`, `document/revert`, `document/setEncoding` | |
 | `document/saveAs`, `documents/save`, `documents/listUnsaved`, `documents/changeTogether`, `documents/undoTogether` | |
+| `documents/makeScratch`, `documents/deleteScratch` | |
 | `search/files`, `search/text` | |
 | `git/committed` | |
 | `editorConfig/read` | |

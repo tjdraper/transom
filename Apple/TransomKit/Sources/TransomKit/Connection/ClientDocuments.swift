@@ -64,7 +64,7 @@ extension RunnerClient {
         return Set(waiting + listed.documents.map(\.path))
     }
 
-    /// The files with unsaved edits that are in no project.
+    /// The files with unsaved edits that are in no project, and every scratch file.
     public func looseUnsaved() async throws -> [UnsavedDocument] {
         let listed: DocumentList = try await request("documents/listUnsaved", ProjectReference(id: nil))
         return listed.documents
@@ -83,7 +83,8 @@ extension RunnerClient {
             let listed: DocumentList = try await request("documents/listUnsaved", ProjectReference(id: projectID))
             let retried = Set(refused.map(\.path))
             let unsaved = listed.documents.filter {
-                !open.contains($0.id) && (retried.isEmpty || retried.contains($0.path))
+                // A scratch file has nowhere to be saved.
+                !$0.isScratch && !open.contains($0.id) && (retried.isEmpty || retried.contains($0.path))
             }
             guard !unsaved.isEmpty else {
                 return []

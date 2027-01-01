@@ -36,6 +36,37 @@ struct EditorAreaTests {
         names.map { area.open("/shop/" + $0) }.last
     }
 
+    // MARK: Scratch files
+
+    @Test func aScratchFileIsNeverUnsavedAndComesBackAsOne() throws {
+        // Arrange
+        let scratch = EditorAreaRecord.ScratchRecord(language: "json")
+        let record = EditorAreaRecord.part(.init(
+            tabs: [.init(path: "/data/Scratch/Scratch 1", scratch: scratch), .init(path: "/shop/a")], front: 1
+        ))
+
+        // Act
+        area.restore(record)
+
+        // Assert
+        #expect(area.tabs.map(\.isScratch) == [true, false])
+        #expect(area.tabs.map(\.isUnsaved) == [false, false])
+        guard case let .part(again) = area.record else {
+            Issue.record("it has splits")
+            return
+        }
+        #expect(again.tabs.map(\.scratch) == [scratch, nil])
+        area.active.show(area.tabs[0])
+        #expect(area.tabs[0].scratchRecord == scratch)
+    }
+
+    @Test func aDiscardedTabCannotBeOpenedAgain() throws {
+        open("a", "b")
+        area.discard(try tab("b"))
+        #expect(shown == [["*a"]])
+        #expect(!ProjectWindows.shared.canReopenTab(in: project))
+    }
+
     // MARK: Tabs
 
     @Test func aFileHasOneTabInAPart() throws {

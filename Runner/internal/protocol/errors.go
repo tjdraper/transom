@@ -29,6 +29,7 @@ const (
 	CodeNoTrash         Code = 1023
 	CodeWriteFailed     Code = 1024
 	CodeIsOpen          Code = 1025
+	CodeIsScratch       Code = 1026
 	CodeOutOfDate       Code = 1030
 	CodeVersionGone     Code = 1031
 	CodeHasConflicts    Code = 1032
@@ -60,6 +61,7 @@ var codeNames = map[Code]string{
 	CodeNoTrash:         "noTrash",
 	CodeWriteFailed:     "writeFailed",
 	CodeIsOpen:          "isOpen",
+	CodeIsScratch:       "isScratch",
 	CodeOutOfDate:       "outOfDate",
 	CodeVersionGone:     "versionGone",
 	CodeHasConflicts:    "hasConflicts",

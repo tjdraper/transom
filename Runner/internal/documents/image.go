@@ -40,6 +40,8 @@ type details struct {
 	HasUnknownHash bool `json:"hasUnknownHash,omitempty"`
 
 	IsMissing bool `json:"isMissing,omitempty"`
+	// IsScratch is for a document that's in no file until it's saved as one. It's always missing.
+	IsScratch bool `json:"isScratch,omitempty"`
 
 	Encoding     string `json:"encoding"`
 	FileEncoding string `json:"fileEncoding"`
@@ -128,6 +130,8 @@ func (i *image) isUnsaved() bool {
 	switch {
 	case !i.HasText:
 		return false
+	case i.IsScratch:
+		return true
 	case !i.HasBase:
 		return i.IsUnsaved
 	default:

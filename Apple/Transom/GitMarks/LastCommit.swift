@@ -87,7 +87,7 @@ extension OpenFile {
 
     /// Marks what's changed since the last commit, once all of the text is here.
     func readLastCommit() {
-        if isReady {
+        if isReady, !isScratch {
             lastCommit.read(path, from: runner.client) { [weak self] in
                 self?.showText()
             }

@@ -74,6 +74,8 @@ var Messages = []Message{
 	request[SaveDocumentAs, Empty]("document/saveAs"),
 	request[SaveDocuments, SaveDocumentsResult]("documents/save"),
 	request[ListUnsaved, ListUnsavedResult]("documents/listUnsaved"),
+	request[Empty, Path]("documents/makeScratch"),
+	request[DeleteScratch, Empty]("documents/deleteScratch"),
 	request[ChangeTogether, ChangeTogetherResult]("documents/changeTogether"),
 	request[GroupID, ChangeTogetherResult]("documents/undoTogether"),
 	request[SearchFiles, SearchFilesResult]("search/files"),

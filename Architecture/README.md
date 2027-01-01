@@ -129,6 +129,12 @@ A file with a preview opens as text. `FilePreview` shows what it looks like, bes
 
 The runner writes the text to the new path, and moves the document there, in `documents/savingas.go`. The app only hears that its file has another path, as after a rename.
 
+## Scratch files
+
+1. **The runner** has each as a document that's in no file, in `documents/scratch.go`. It's always something to lose, so the journal keeps it.
+2. **`Runner.scratchFiles`,** in the app, lists them, from the same message as the unsaved files in no project.
+3. **`ScratchFiles`** makes, shows, and deletes them, and `ScratchCommands` has their commands. Saving one goes through Save As, which makes it an ordinary file.
+
 ## Settings
 
 1. **`Settings`** has how the app looks and behaves, and the shortcuts that were changed. Changing one tells every window. A project's own settings are its runner's, and never go there.

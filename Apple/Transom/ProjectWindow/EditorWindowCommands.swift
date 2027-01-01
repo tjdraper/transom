@@ -47,6 +47,9 @@ extension EditorWindowController: NSMenuItemValidation {
         if let isPossible = canSettle(item) ?? canView(item, tab) ?? canUseProject(action, tab) {
             return isPossible
         }
+        if let isPossible = canUseScratch(action, tab) {
+            return isPossible
+        }
         if Self.needingAReadyFile.contains(action) {
             return tab?.file?.isReady == true
         }
@@ -123,6 +126,10 @@ extension EditorWindowController: NSMenuItemValidation {
     /// Saves the file being edited, and no other.
     @objc func save(_: Any?) {
         guard let file, canSave() else {
+            return
+        }
+        guard !file.isScratch else {
+            saveAs(nil)
             return
         }
         guard file.settling == nil else {
@@ -312,6 +319,7 @@ extension EditorWindowController: NSMenuItemValidation {
         }
         file.highlight(as: .withId(std.string(value)))
         statusBar.update()
+        recordSoon()
     }
 
     @objc func setIndentation(_ sender: NSMenuItem) {

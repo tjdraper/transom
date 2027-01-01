@@ -7,7 +7,7 @@ import TransomCore
 /// from `Command.all`.
 struct Command {
     enum Submenu: String {
-        case services, openRecent, showFileTab, language, indentation, encoding, rereadAs, lineEndings
+        case services, openRecent, scratchFiles, showFileTab, language, indentation, encoding, rereadAs, lineEndings
         case find, folding, invisibles, picture, preview, conflict, font, theme, imageDomains
     }
 

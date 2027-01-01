@@ -24,7 +24,9 @@
     {"id": "file", "title": "File", "groups": [
       [
         {"id": "newFile", "title": "New File…", "apple": ["cmd+n"], "in": ["fileTree"]},
-        {"id": "newFolder", "title": "New Folder…", "apple": ["shift+cmd+n"], "in": ["fileTree"]}
+        {"id": "newFolder", "title": "New Folder…", "apple": ["shift+cmd+n"], "in": ["fileTree"]},
+        {"id": "newScratchFile", "title": "New Scratch File", "apple": ["alt+cmd+n"]},
+        {"submenu": "scratchFiles", "title": "Scratch Files"}
       ],
       [
         {"id": "openFolder", "title": "Open…", "apple": ["cmd+o"]},
@@ -66,7 +68,8 @@
       [
         {"id": "renameFile", "title": "Rename", "where": "tree", "apple": ["alt+r", "shift+f6"], "in": ["fileTree"]},
         {"id": "duplicateFile", "title": "Duplicate", "where": "tree", "apple": ["f5"], "in": ["fileTree"]},
-        {"id": "moveToTrash", "title": "Move to Trash", "where": "tree", "apple": ["cmd+delete"], "in": ["fileTree"]}
+        {"id": "moveToTrash", "title": "Move to Trash", "where": "tree", "apple": ["cmd+delete"], "in": ["fileTree"]},
+        {"id": "deleteScratchFile", "title": "Delete Scratch File…", "in": ["fileTab"]}
       ],
       [
         {"id": "showInFinder", "title": "Show in Finder", "where": "tree", "in": ["fileTree"]},

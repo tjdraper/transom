@@ -189,6 +189,12 @@ type DocumentVersion struct {
 	Version    Version `json:"version"`
 }
 
+// DeleteScratch throws away a scratch file, as it is in one version.
+type DeleteScratch struct {
+	DocumentID string  `json:"documentId"`
+	Version    Version `json:"version"`
+}
+
 // SetEncoding changes the encoding a file is saved in, or read as.
 type SetEncoding struct {
 	DocumentID string  `json:"documentId"`
@@ -239,6 +245,8 @@ type UnsavedDocument struct {
 	Version    Version   `json:"version"`
 	Conflicts  int       `json:"conflicts"`
 	ChangedAt  time.Time `json:"changedAt"`
+	// Scratch is for one that's in no file.
+	Scratch bool `json:"scratch,omitempty"`
 }
 
 // ListUnsaved asks for a project's files with unsaved edits, or, with no project, those in none.

@@ -158,6 +158,7 @@ TLS 1.3 only, a pinned runner key, no listen addresses by default, a QR code or 
 - **Edits made on two devices while one was disconnected** follow the same rules: merged, or shown as a conflict. Neither is ever dropped silently.
 - **You save, not the editor.** Saving automatically is a setting, off by default (C17). Keeping unsaved edits (above) never touches the project's file.
 - **⌘S saves only the file being edited,** as in other Mac apps. ⌥⌘S is Save All, for every unsaved file of the project, open or not. The status bar counts them, lists the ones that aren't open, and can save them all. ⇧⌘S is Save As.
+- **Scratch files** are text in no file. The runner keeps them as it keeps unsaved edits, so they come back after quitting, a restart, or a crash, on every device. Closing one keeps it, unless it's empty. ⌘S asks where to save it, and it's an ordinary file from then on. It never counts as unsaved.
 - **Changes across many files** follow PHPStorm. Rename and Move leave every file they change unsaved, open or not, until each is saved, or all of them with ⌥⌘S. Replace in Files saves the files it changes straight away. Each is previewed first, applied to every file or none, and undone as one step.
 - **Saving never overwrites a change you haven't seen.** The runner refuses a save based on an old version of the file.
 
@@ -226,6 +227,7 @@ First choices for language servers: PHPantom for PHP, Transom's own copy of Type
 - **Shortcuts start from PHPStorm's,** from its macOS keymap on Apple devices and its Linux keymap on Linux, and can be changed. These differ:
   - The system's own always win: ⌘Q, ⌘H, ⌘M, and ⌘O for Open. Go to Class has no shortcut of its own.
   - ⌘S saves the file being edited, ⌥⌘S saves all, and ⇧⌘S is Save As.
+  - ⌥⌘N is New Scratch File, since ⇧⌘N, which PHPStorm has for it, is New Folder.
   - ⌘P is the palette, so Parameter Info has no shortcut, and shows by itself while typing a call.
   - Your own PHPStorm changes are the defaults here: ⌥R for Rename, with ⇧F6 also working, ⇧⌥⌘M for Move, ⇧⌥⌘↑ and ⇧⌥⌘↓ to add a cursor above or below, and ⇧⌥⌘O for recent projects.
 - **iPhone and narrow iPad windows:** the file tree is the first screen, a file opens over it, and open files are in a switcher in the title. A row above the keyboard has Tab, arrows, brackets, and undo. A long press offers the definition and callers.

@@ -380,7 +380,7 @@ extension EditorArea {
                 part.insert(
                     FileTab(
                         tab.path, in: workspace, at: tab.position, isPinned: tab.isPinned,
-                        showing: tab.preview ?? .code, isReturning: true
+                        showing: tab.preview ?? .code, isReturning: true, scratch: tab.scratch
                     ), at: part.tabs.count
                 )
             }

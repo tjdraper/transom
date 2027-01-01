@@ -134,6 +134,11 @@ func IsOpen() *Error {
 	return &Error{Code: CodeIsOpen, Message: "That file is open, or has unsaved edits."}
 }
 
+// IsScratch is for saving a document that's in no file.
+func IsScratch() *Error {
+	return &Error{Code: CodeIsScratch, Message: "A scratch file has to be saved as a file first."}
+}
+
 // OutOfDate is for something that has changed since the version or revision given.
 func OutOfDate() *Error {
 	return &Error{Code: CodeOutOfDate, Message: "It has changed since."}

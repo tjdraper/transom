@@ -69,7 +69,9 @@ final class BreadcrumbBar: NSView {
             layOutParts()
         }
         let project = part.workspace.openProject?.project
-        let parts = Breadcrumb.parts(of: tab.path, inProject: project?.name ?? "/", at: project?.path ?? "/")
+        let parts = tab.isScratch
+            ? [Breadcrumb(name: tab.path.lastPathComponent, path: tab.path)]
+            : Breadcrumb.parts(of: tab.path, inProject: project?.name ?? "/", at: project?.path ?? "/")
         guard parts != shown else {
             return
         }
@@ -162,6 +164,10 @@ final class BreadcrumbBar: NSView {
     // MARK: Lists
 
     func open(_ button: BreadcrumbButton) {
+        // Nothing is beside a scratch file.
+        guard part?.front?.isScratch == false else {
+            return
+        }
         if button === overflow {
             openHidden()
         } else if let index = buttons.firstIndex(of: button) {

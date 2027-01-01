@@ -30,7 +30,7 @@ struct CommandListTests {
 
     @Test func everyCommandIsInTheMenuBarAndThePalette() throws {
         // Act
-        MainMenu.install(recentProjects: NoRecentProjects())
+        MainMenu.install(recentProjects: NoRecentProjects(), scratchFiles: NoRecentProjects())
         MainMenu.update()
 
         // Assert
@@ -46,7 +46,7 @@ struct CommandListTests {
 
     @Test func aSharedShortcutIsShownWhereItWorks() throws {
         // Arrange
-        MainMenu.install(recentProjects: NoRecentProjects())
+        MainMenu.install(recentProjects: NoRecentProjects(), scratchFiles: NoRecentProjects())
         let inEditor = try #require(Self.item("removeLines"))
         let inTree = try #require(Self.item("moveToTrash"))
 
@@ -61,7 +61,7 @@ struct CommandListTests {
 
     @Test func everyShortcutOfACommandIsInTheMenuBar() throws {
         // Arrange
-        MainMenu.install(recentProjects: NoRecentProjects())
+        MainMenu.install(recentProjects: NoRecentProjects(), scratchFiles: NoRecentProjects())
         let command = try #require(Command.withID("showPalette"))
 
         // Act

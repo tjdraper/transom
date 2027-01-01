@@ -236,11 +236,10 @@ final class ProjectWindows: NSObject {
             return
         }
         let controller = addFileWindow(to: tab.workspace)
-        if let point {
-            controller.window?.setFrameTopLeftPoint(Self.corner(for: point))
-        } else if let source {
-            let corner = source.cascadeTopLeft(from: NSPoint(x: source.frame.minX, y: source.frame.maxY))
-            controller.window?.setFrameTopLeftPoint(corner)
+        if let source, let part = tab.part {
+            let corner = point.map(Self.corner(for:))
+                ?? source.cascadeTopLeft(from: NSPoint(x: source.frame.minX, y: source.frame.maxY))
+            controller.placeNewWindow(editorSize: part.bounds.size, at: corner, from: source)
         }
         tab.part?.take(tab)
         controller.area.active.insert(tab)
@@ -256,11 +255,19 @@ final class ProjectWindows: NSObject {
 
     /// Keeps where a tab was, so it can be opened again.
     func remember(_ tab: FileTab) {
-        guard let index = index(of: tab.workspace) else {
+        // An empty scratch file is gone once it's closed.
+        guard let index = index(of: tab.workspace), !(tab.isScratch && tab.file?.size == 0) else {
             return
         }
         entries[index].closedTabs.append(ClosedTab(path: tab.path, position: tab.position, isPinned: tab.isPinned))
         entries[index].closedTabs = entries[index].closedTabs.suffix(Self.closedTabsKept)
+    }
+
+    /// Has a file that's gone for good not be opened again.
+    func forgetClosed(_ path: String, on runner: Runner) {
+        for index in entries.indices where entries[index].workspace.runner === runner {
+            entries[index].closedTabs.removeAll { $0.path == path }
+        }
     }
 
     func canReopenTab(in workspace: Workspace) -> Bool {

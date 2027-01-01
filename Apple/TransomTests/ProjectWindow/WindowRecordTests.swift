@@ -15,6 +15,7 @@ struct WindowRecordTests {
                         isPinned: true
                     ),
                     .init(path: "/shop/a.php"),
+                    .init(path: "/data/Scratch/Scratch 1", scratch: .init(language: "json")),
                 ],
                 front: 1
             )),
@@ -64,6 +65,18 @@ struct WindowRecordTests {
 
         // Assert
         #expect(FileWindowRecord(from: unarchiver) == record)
+    }
+
+    @Test func aNewWindowKeepsItsSizeAndStaysOnTheScreen() {
+        let screen = NSRect(x: 0, y: 50, width: 1600, height: 900)
+        let size = NSSize(width: 1000, height: 700)
+        func frame(_ size: NSSize, _ x: CGFloat, _ y: CGFloat) -> NSRect {
+            FileWindowController.frame(of: size, at: NSPoint(x: x, y: y), in: screen)
+        }
+        #expect(frame(size, 200, 900) == NSRect(x: 200, y: 200, width: 1000, height: 700))
+        #expect(frame(size, 1500, 300) == NSRect(x: 600, y: 50, width: 1000, height: 700))
+        #expect(frame(size, -50, 2000) == NSRect(x: 0, y: 250, width: 1000, height: 700))
+        #expect(frame(NSSize(width: 1600, height: 1000), 200, 900) == screen)
     }
 
     @Test func damagedStateIsRefused() throws {

@@ -10,6 +10,13 @@ indirect enum EditorAreaRecord: Codable, Equatable {
         var isPinned = false
         /// Nil for a file that only has code.
         var preview: PreviewMode?
+        /// Nil for a file on disk.
+        var scratch: ScratchRecord?
+    }
+
+    struct ScratchRecord: Codable, Equatable {
+        /// Its name says nothing of its language, so one chosen by hand comes back.
+        var language: String?
     }
 
     struct PartRecord: Codable, Equatable {
@@ -39,7 +46,8 @@ indirect enum EditorAreaRecord: Codable, Equatable {
 extension FileTab {
     var record: EditorAreaRecord.TabRecord {
         .init(
-            path: path, position: position, isPinned: isPinned, preview: previewMode == .code ? nil : previewMode
+            path: path, position: position, isPinned: isPinned, preview: previewMode == .code ? nil : previewMode,
+            scratch: isScratch ? scratchRecord : nil
         )
     }
 }

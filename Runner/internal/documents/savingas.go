@@ -29,6 +29,10 @@ func (c *Client) SaveAs(ctx context.Context, asked protocol.SaveDocumentAs, answ
 		answer(protocol.Empty{}, refusal)
 		return
 	}
+	if s.isForScratch(path) {
+		answer(protocol.Empty{}, protocol.InvalidParams())
+		return
+	}
 	locked, other := s.lockWithWhatIsAt(d, path)
 	defer s.tellOfList()
 	defer s.releaseAll(locked)

@@ -45,7 +45,7 @@ final class OpenFile {
     private let parsing: BackgroundParsing
     let lastCommit: LastCommit
     // What its language was set to by hand, which its name then has no say in.
-    private var chosenLanguage: transom.Language?
+    private(set) var chosenLanguage: transom.Language?
     private var editorConfig = transom.EditorConfigSettings()
     // What the text itself uses, for whatever its `.editorconfig` files don't say.
     private var foundIndentation = transom.Indentation()
@@ -94,8 +94,9 @@ final class OpenFile {
         status.path
     }
 
+    /// Never for a scratch file, which is kept as it is without being saved.
     var isUnsaved: Bool {
-        status.state.unsaved || status.isWaiting
+        !isScratch && (status.state.unsaved || status.isWaiting)
     }
 
     func join(_ tab: FileTab) {
@@ -178,7 +179,7 @@ final class OpenFile {
         guard let link else {
             return nil
         }
-        guard isReady, isUnsaved || hasTyped else {
+        guard isReady, isUnsaved || isScratch || hasTyped else {
             return DocumentToSave(link)
         }
         var encoding = ""

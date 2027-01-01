@@ -73,7 +73,7 @@ final class FakeRunner: Sendable {
         }
     }
 
-    private let contents: Mutex<Contents>
+    fileprivate let contents: Mutex<Contents>
 
     /// Gives texts in pieces of at most `piece` bytes, if there's a limit.
     init(text: String, piece: Int = .max) {
@@ -349,5 +349,11 @@ extension FakeRunner {
         try connection?.give(Envelope(method: "search/found", params: try JSONValue(encoding: found)))
         let result = TextSearchResult(files: 1, matches: 1, limited: false)
         return Envelope(id: id, result: try JSONValue(encoding: result))
+    }
+}
+
+extension FakeRunner {
+    func refuse(_ method: String, with code: ErrorCode) {
+        contents.withLock { $0.refusals[method] = code }
     }
 }

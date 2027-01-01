@@ -56,13 +56,19 @@ public struct AddedProject: Codable, Equatable, Sendable {
 public struct UnsavedDocument: Codable, Equatable, Sendable, Identifiable {
     private enum CodingKeys: String, CodingKey {
         case id = "documentId"
-        case path, version, conflicts
+        case path, version, conflicts, scratch
     }
 
     public let id: String
     public let path: String
     public let version: Version
     public let conflicts: Int
+    /// True for one that's in no file.
+    public let scratch: Bool?
+
+    public var isScratch: Bool {
+        scratch == true
+    }
 }
 
 public struct OpenedProject: Codable, Equatable, Sendable {

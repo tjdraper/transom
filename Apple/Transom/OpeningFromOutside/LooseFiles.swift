@@ -15,7 +15,7 @@ final class LooseFiles: Workspace {
     override func connected() {
         Task {
             if let listed = try? await runner.client.looseUnsaved() {
-                unsaved = listed
+                unsaved = listed.filter { !$0.isScratch }
             }
         }
     }

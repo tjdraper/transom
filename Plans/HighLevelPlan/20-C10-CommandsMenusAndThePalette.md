@@ -54,7 +54,7 @@ References like §3 point to [00-Info.md](00-Info.md).
 PHPStorm has none for these either, or they're Transom's own. Any can be given one in the settings.
 
 - **Transom:** About Transom, and Show All
-- **File:** Open Project in New Tab, Open Project in New Window, Close File Tabs to the Right, Close Project, Show in Finder, Open in Its Own App, Save a Copy, and every choice of a language, indentation, line ending, and encoding
+- **File:** Open Project in New Tab, Open Project in New Window, Close File Tabs to the Right, Close Project, Show in Finder, Open in Its Own App, Save a Copy, Delete Scratch File, and every choice of a language, indentation, line ending, and encoding
 - **Edit:** Use Selection for Find, Select All Found, Replace and Find Next, Replace All, and the four options for finding
 - **View:** Always Select Open File, Show Project Tab Bar, everything about how files look, and Zoom to Fit. The choices of a preview got theirs in C16
 - **Go:** Show Lines from Last Commit
