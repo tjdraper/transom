@@ -38,6 +38,26 @@ final class ProjectWindowController: EditorWindowController {
         showTitle()
     }
 
+    // MARK: The file tree
+
+    // Not the system's `toggleSidebar`, which works only with the system's own sidebars.
+    @objc func toggleFileTree(_: Any?) {
+        let hadKeyboard = split.treeHasKeyboard
+        split.toggleTree()
+        if hadKeyboard, split.isTreeHidden {
+            area.front?.focus()
+        }
+    }
+
+    override func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        guard item.action == #selector(toggleFileTree(_:)) else {
+            return super.validateMenuItem(item)
+        }
+        item.title = split.isTreeHidden
+            ? String(localized: "Show File Tree") : String(localized: "Hide File Tree")
+        return true
+    }
+
     // MARK: Finding in files
 
     override var editors: NSView {
@@ -212,10 +232,11 @@ final class ProjectWindowController: EditorWindowController {
 }
 
 extension ProjectWindowController: NSToolbarDelegate {
+    private static let fileTreeItemID = NSToolbarItem.Identifier("fileTree")
     private static let projectItemID = NSToolbarItem.Identifier("projectMenu")
 
     func toolbarDefaultItemIdentifiers(_: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [.toggleSidebar, Self.projectItemID, .flexibleSpace]
+        [Self.fileTreeItemID, Self.projectItemID, .flexibleSpace]
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -225,10 +246,26 @@ extension ProjectWindowController: NSToolbarDelegate {
     func toolbar(
         _: NSToolbar, itemForItemIdentifier identifier: NSToolbarItem.Identifier, willBeInsertedIntoToolbar _: Bool
     ) -> NSToolbarItem? {
-        guard identifier == Self.projectItemID else {
-            return nil
+        switch identifier {
+        case Self.fileTreeItemID: makeFileTreeItem()
+        case Self.projectItemID: makeProjectItem()
+        default: nil
         }
-        let item = NSMenuToolbarItem(itemIdentifier: identifier)
+    }
+
+    private func makeFileTreeItem() -> NSToolbarItem {
+        let item = NSToolbarItem(itemIdentifier: Self.fileTreeItemID)
+        item.label = String(localized: "File Tree")
+        item.toolTip = String(localized: "Hide or show the file tree")
+        item.image = NSImage(systemSymbolName: "sidebar.leading", accessibilityDescription: item.label)
+        item.isBordered = true
+        item.target = self
+        item.action = #selector(toggleFileTree(_:))
+        return item
+    }
+
+    private func makeProjectItem() -> NSToolbarItem {
+        let item = NSMenuToolbarItem(itemIdentifier: Self.projectItemID)
         item.title = title
         item.label = String(localized: "Project")
         item.toolTip = String(localized: "Show another project")

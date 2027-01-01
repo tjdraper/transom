@@ -111,7 +111,7 @@ enum CommandActions {
 
     private static let view: [String: Selector] = [
         "showPalette": #selector(AppDelegate.showPalette(_:)),
-        "toggleFileTree": #selector(NSSplitViewController.toggleSidebar(_:)),
+        "toggleFileTree": #selector(ProjectWindowController.toggleFileTree(_:)),
         "focusFileTree": #selector(EditorWindowController.focusFileTree(_:)),
         "revealOpenFile": #selector(EditorWindowController.revealOpenFile(_:)),
         "followOpenFile": #selector(AppDelegate.toggleFollowingOpenFile(_:)),

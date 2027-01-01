@@ -43,14 +43,13 @@ final class ProjectSplitViewController: NSSplitViewController {
         }
     }
 
+    // A hidden tree gets its width first too, or it would come back at its narrowest.
     private func placeTree() {
+        let state = pane.state
+        view.layoutSubtreeIfNeeded()
+        splitView.setPosition(state.width, ofDividerAt: 0)
+        treeItem.isCollapsed = state.isCollapsed
         isPlaced = true
-        let width = pane.state.width
-        treeItem.isCollapsed = pane.state.isCollapsed
-        if !pane.state.isCollapsed {
-            view.layoutSubtreeIfNeeded()
-            splitView.setPosition(width, ofDividerAt: 0)
-        }
     }
 
     override func splitViewDidResizeSubviews(_ notification: Notification) {
@@ -65,17 +64,16 @@ final class ProjectSplitViewController: NSSplitViewController {
         onTreeChange?()
     }
 
-    override func toggleSidebar(_: Any?) {
-        treeItem.animator().isCollapsed.toggle()
+    var isTreeHidden: Bool {
+        treeItem.isCollapsed
     }
 
-    override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
-        guard item.action == #selector(toggleSidebar(_:)) else {
-            return super.validateUserInterfaceItem(item)
-        }
-        (item as? NSMenuItem)?.title = treeItem.isCollapsed
-            ? String(localized: "Show File Tree") : String(localized: "Hide File Tree")
-        return true
+    var treeHasKeyboard: Bool {
+        (view.window?.firstResponder as? NSView)?.isDescendant(of: pane.view) == true
+    }
+
+    func toggleTree() {
+        treeItem.animator().isCollapsed.toggle()
     }
 
     func focusTree() {
