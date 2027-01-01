@@ -84,7 +84,7 @@ final class EditorArea: NSViewController {
     @discardableResult
     func open(_ path: String, at position: EditorPosition? = nil, isPinned: Bool = false) -> FileTab {
         let tab = active.tab(showing: path) ?? {
-            let tab = FileTab(path, in: workspace, at: position, isPinned: isPinned)
+            let tab = FileTab.opening(path, in: workspace, at: position, isPinned: isPinned)
             active.insert(tab)
             return tab
         }()
@@ -235,11 +235,11 @@ extension EditorArea {
         var part = part
         var files = files[...]
         if let edge, let first = files.popFirst() {
-            part = split(part, to: edge, showing: FileTab(first, in: workspace))
+            part = split(part, to: edge, showing: FileTab.opening(first, in: workspace))
         }
         for (offset, path) in files.enumerated() {
             let tab = part.tab(showing: path) ?? {
-                let tab = FileTab(path, in: workspace)
+                let tab = FileTab.opening(path, in: workspace)
                 part.insert(tab, at: index.map { $0 + offset })
                 return tab
             }()

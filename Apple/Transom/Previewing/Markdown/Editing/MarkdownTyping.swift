@@ -27,6 +27,7 @@ extension MarkdownEditingView {
                 // What was composed is typed again, as a whole.
                 textView.cancelMarkedText()
                 isDone = textView.typeInPreview(text, place)
+                textView.curlQuotes(typed: text)
             }
         }
         if !isDone {

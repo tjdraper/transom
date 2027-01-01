@@ -3,6 +3,17 @@ import AppKit
 import TransomCore
 
 extension FileTab {
+    /// One that's newly opened, which shows what the settings say that files of its kind open in.
+    static func opening(
+        _ path: String, in workspace: Workspace, at position: EditorPosition? = nil, isPinned: Bool = false
+    ) -> FileTab {
+        let tab = FileTab(
+            path, in: workspace, at: position, isPinned: isPinned, showing: FilePreview.firstMode(for: path)
+        )
+        tab.isInFirstMode = true
+        return tab
+    }
+
     var canPreview: Bool {
         file?.hasText == true && FilePreview.isPossible(path)
     }
@@ -34,11 +45,28 @@ extension FileTab {
         (preview as? MarkdownFilePreview)?.go(to: name)
     }
 
+    /// For a place in the code, which a preview by itself has no lines for.
+    func showCode() {
+        guard !previewMode.hasCode else {
+            return
+        }
+        if editor == nil {
+            previewMode = .code
+        } else {
+            switchPreview(to: .code)
+            if isInFront, part?.isActive == true {
+                focus()
+            }
+        }
+        part?.tabChanged(self)
+    }
+
     func switchPreview(to mode: PreviewMode) {
         content?.removeFromSuperview()
         let wasEditing = previewMode == .editing
         let top = previewMode == .code ? editor.map(\.topSource) : (preview as? MarkdownFilePreview)?.topSource
         previewMode = mode
+        isInFirstMode = false
         if wasEditing != (mode == .editing) {
             preview = nil
         }
@@ -90,6 +118,7 @@ extension EditorArea {
             return
         }
         if let line = MarkdownLink.line(name) {
+            tab.showCode()
             tab.go(to: EditorPosition(anchor: .init(line: line), head: .init(line: line), topLine: max(line - 8, 0)))
         } else {
             tab.showPreview(at: name)

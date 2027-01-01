@@ -11,12 +11,14 @@ struct PreviewSettingsTests {
         settings.preview.width = .full
         settings.preview.lineSpacing = 1.6
         settings.preview.imageDomains.add("img.shields.io")
+        settings.preview.opensAs = .editing
+        settings.preview.curlsQuotes = true
 
         // Act and assert
         #expect(DisplaySettings(settings.values).preview == settings.preview)
         #expect(Set(settings.changes(since: DisplaySettings()).keys) == [
             "previewFont", "previewFontSize", "previewWidth", "previewImageDomains",
-            "previewLineSpacing",
+            "previewLineSpacing", "markdownOpensAs", "markdownCurlyQuotes",
         ])
         #expect(DisplaySettings(DisplaySettings().values).preview == PreviewSettings())
     }
@@ -25,9 +27,10 @@ struct PreviewSettingsTests {
         let settings = PreviewSettings([
             "previewFont": 3, "previewFontSize": 400.0, "previewLineSpacing": 0.2,
             "previewWidth": "huge", "previewImageDomains": ["com", "a.b"],
+            "markdownOpensAs": "html", "markdownCurlyQuotes": "yes",
         ])
         #expect(settings.fontName == nil && settings.size == 14 && settings.width == .medium)
-        #expect(settings.lineSpacing == 1.25)
+        #expect(settings.lineSpacing == 1.25 && settings.opensAs == .code && !settings.curlsQuotes)
         #expect(settings.imageDomains.names == ["a.b"])
     }
 

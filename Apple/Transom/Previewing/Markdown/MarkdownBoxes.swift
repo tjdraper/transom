@@ -93,6 +93,10 @@ nonisolated extension NSAttributedString.Key {
 nonisolated final class MarkdownLayoutManager: NSLayoutManager {
     private static let radius: CGFloat = 4
 
+    /// The tables whose text has to have another size, with where each is. It can only change once the text is laid
+    /// out.
+    var tablesToScale: [(MarkdownTable, place: Int)] = []
+
     override func drawBackground(forGlyphRange glyphs: NSRange, at origin: NSPoint) {
         super.drawBackground(forGlyphRange: glyphs, at: origin)
         guard let textStorage else {

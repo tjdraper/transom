@@ -96,6 +96,10 @@ final class MarkdownFilePreview: FilePreview {
         guard isShort(text) else {
             clear()
             say(String(localized: "This file is too large to preview."))
+            if let tab, tab.isInFirstMode {
+                // Not right now, since that takes this view away.
+                Task { tab.showCode() }
+            }
             return
         }
         say(nil)
@@ -108,7 +112,7 @@ final class MarkdownFilePreview: FilePreview {
                 return
             }
             isReading = false
-            if editing != nil, !isStillWanted(text) {
+            if editing != nil, !isStillWanted(update, of: text, isAllNew: request.isAllNew) {
                 needsNewLook = needsNewLook || request.isAllNew
                 if !isUpToDate {
                     readText = nil
@@ -136,10 +140,12 @@ final class MarkdownFilePreview: FilePreview {
         )
     }
 
-    /// Whether a reading that has just ended is of the text there is now, and of nothing that's on screen already.
-    private func isStillWanted(_ text: transom.Rope) -> Bool {
+    /// Whether a reading that has just ended is of the text there is now, and of nothing that's on screen already. One
+    /// in a new look is wanted for the same text too, as long as it takes the place of all there is.
+    private func isStillWanted(_ update: MarkdownReading.Update, of text: transom.Rope, isAllNew: Bool) -> Bool {
         let isShown = shownText.map { $0.isSameTree(text) } == true && isUpToDate
-        return !isShown && file.document.currentText().isSameTree(text) && readEmptyPlace == emptyPlace
+        let isNew = isAllNew ? update.replaced == 0 ..< parts.parts.count : !isShown
+        return isNew && file.document.currentText().isSameTree(text) && readEmptyPlace == emptyPlace
     }
 
     private var isUpToDate = false
@@ -287,7 +293,7 @@ final class MarkdownFilePreview: FilePreview {
         images.isBeingTyped = editing?.hasTyped == true
         let text = NSMutableAttributedString()
         new.forEach { text.append($0.text) }
-        storage.replaceCharacters(in: replaced, with: text)
+        storage.exchange(replaced, for: text)
         // Only now, since what a click on one does is changed in the text on screen.
         text.enumerateAttribute(.attachment, in: NSRange(location: 0, length: text.length)) { value, _, _ in
             if let attachment = value as? MarkdownImageAttachment {

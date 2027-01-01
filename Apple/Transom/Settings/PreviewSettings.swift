@@ -2,7 +2,7 @@
 import CoreGraphics
 import Foundation
 
-/// How Markdown previews look, and which images they load by themselves.
+/// How Markdown files open and are typed in, how their previews look, and which images those load by themselves.
 struct PreviewSettings: Equatable {
     /// How wide the text can be. The names and the widths are the same on every platform.
     enum Width: String, CaseIterable {
@@ -29,6 +29,10 @@ struct PreviewSettings: Equatable {
     var lineSpacing: CGFloat = 1.25
     var width = Width.medium
     var imageDomains = ImageDomains()
+    /// What a Markdown file opens as. One that's open already stays as it is.
+    var opensAs = PreviewMode.code
+    /// Whether straight quotes become curly ones while a Markdown file is typed in.
+    var curlsQuotes = false
 }
 
 extension PreviewSettings {
@@ -37,6 +41,8 @@ extension PreviewSettings {
     static let lineSpacingName = "previewLineSpacing"
     static let widthName = "previewWidth"
     static let imageDomainsName = "previewImageDomains"
+    static let opensAsName = "markdownOpensAs"
+    static let curlsQuotesName = "markdownCurlyQuotes"
 
     /// A value that's missing, or isn't one, is as it is at first.
     init(_ values: [String: Any]) {
@@ -50,6 +56,8 @@ extension PreviewSettings {
         }
         width = (values[Self.widthName] as? String).flatMap(Width.init) ?? width
         imageDomains = ImageDomains(values[Self.imageDomainsName] as? [String] ?? [])
+        opensAs = (values[Self.opensAsName] as? String).flatMap(PreviewMode.init) ?? opensAs
+        curlsQuotes = values[Self.curlsQuotesName] as? Bool ?? curlsQuotes
     }
 
     var values: [String: Any] {
@@ -57,6 +65,7 @@ extension PreviewSettings {
             // Empty for the system's, since a missing one says nothing to a device that has another.
             Self.fontName: fontName ?? "", Self.sizeName: Double(size), Self.widthName: width.rawValue,
             Self.imageDomainsName: imageDomains.names, Self.lineSpacingName: Double(lineSpacing),
+            Self.opensAsName: opensAs.rawValue, Self.curlsQuotesName: curlsQuotes,
         ]
     }
 }

@@ -1,7 +1,7 @@
 #if os(macOS)
 import SwiftUI
 
-/// How Markdown previews look, and which images they load by themselves.
+/// How Markdown files open and are typed in, how their previews look, and which images those load by themselves.
 struct MarkdownSettingsView: View {
     @State private var newDomain = ""
     @State private var isWrong = false
@@ -12,6 +12,7 @@ struct MarkdownSettingsView: View {
 
     var body: some View {
         Form {
+            files
             Section {
                 row(PreviewSettings.fontName) {
                     Picker("Font", selection: value(\.fontName)) {
@@ -61,6 +62,30 @@ struct MarkdownSettingsView: View {
             domains
         }
         .formStyle(.grouped)
+    }
+
+    private var files: some View {
+        Section {
+            row(PreviewSettings.opensAsName) {
+                Picker("Open files in", selection: value(\.opensAs)) {
+                    Text("Code").tag(PreviewMode.code)
+                    Text("Code and Preview").tag(PreviewMode.both)
+                    Text("Preview").tag(PreviewMode.preview)
+                    Text("Editing Preview").tag(PreviewMode.editing)
+                }
+            }
+            row(PreviewSettings.curlsQuotesName) {
+                Toggle("Type curly quotes and apostrophes", isOn: value(\.curlsQuotes))
+            }
+        } header: {
+            Text("Markdown Files")
+        } footer: {
+            Text("""
+            A file that’s open already stays as it is, and a search result always opens in the code. Quotes in \
+            code, HTML tags, and links’ addresses stay straight. Undo brings back the straight quote.
+            """)
+            .foregroundStyle(.secondary)
+        }
     }
 
     private var domains: some View {

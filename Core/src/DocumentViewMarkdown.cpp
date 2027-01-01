@@ -3,6 +3,7 @@
 #include "Editing/MarkdownBlockFormat.h"
 #include "Editing/MarkdownBlocks.h"
 #include "Editing/MarkdownCode.h"
+#include "Editing/MarkdownQuotes.h"
 #include "Editing/MarkdownShapes.h"
 #include "Editing/MarkdownSpans.h"
 #include "Editing/MarkdownTables.h"
@@ -199,6 +200,43 @@ bool DocumentView::replaceInPreview(const std::string& text, PreviewPlace place,
     const ByteOffset cursor = whole.start + static_cast<std::int64_t>(added.size());
     applyEdits(edits, {Selection{.anchor = cursor, .head = cursor, .goalX = {}}}, kind);
     return true;
+}
+
+void DocumentView::curlTypedQuotes() {
+    if (document_->language() != Language::withId("markdown") || rope().byteCount() > kLongestToFormat ||
+        rope().isMissingIn({.start = {0}, .end = rope().endOffset()})) {
+        return;
+    }
+    const auto isQuote = [&](ByteOffset place) {
+        const std::string found = rope().string({.start = place, .end = place + 1});
+        return found == "\"" || found == "'";
+    };
+    std::vector<ByteOffset> places;
+    for (const Selection& selection : selections_) {
+        const ByteRange range = selection.range();
+        if (range.start.value > 0 && isQuote(range.start + -1)) {
+            places.push_back(range.start + -1);
+        }
+        // One of a pair goes on each side of what was selected.
+        if (!range.isEmpty() && isQuote(range.end)) {
+            places.push_back(range.end);
+        }
+    }
+    if (places.empty()) {
+        return;
+    }
+    const std::string text = rope().string();
+    std::vector<Edit> edits;
+    for (const ByteOffset place : places) {
+        // Reading the text inside a block changes what was read.
+        const std::string_view curled = MarkdownQuotes(text).curled(place);
+        if (!curled.empty()) {
+            edits.push_back({.range = {.start = place, .end = place + 1}, .text = Rope::fromText(std::string(curled))});
+        }
+    }
+    if (!edits.empty()) {
+        applyEdits(edits, Document::EditKind::Other);
+    }
 }
 
 bool DocumentView::typeInPreview(const std::string& text, PreviewPlace place) {

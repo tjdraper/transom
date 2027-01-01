@@ -12,6 +12,7 @@ extension EditorCanvas: @preconcurrency NSTextInputClient {
                 // One character at a time is someone typing. More is dictation, or an input method.
                 if text.size() == 1, !textView.hasMarkedText() {
                     textView.typeText(text)
+                    textView.curlQuotes(typed: text)
                 } else {
                     textView.insertText(text)
                 }

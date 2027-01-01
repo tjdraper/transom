@@ -40,6 +40,7 @@ add_library(TransomCore STATIC
     src/Editing/MarkdownBlocks.cpp
     src/Editing/MarkdownCode.cpp
     src/Editing/MarkdownEdits.cpp
+    src/Editing/MarkdownQuotes.cpp
     src/Editing/MarkdownShapes.cpp
     src/Editing/MarkdownSpans.cpp
     src/Editing/MarkdownSpansLinks.cpp

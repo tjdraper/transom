@@ -69,4 +69,85 @@ struct MarkdownDrawingTests {
             #expect((line.maxX > room * 0.9) == isWide)
         }
     }
+
+    /// Whether a line ends in the middle of a word.
+    private func breaksWords(_ pane: MarkdownPane) throws -> Bool {
+        let manager = try #require(pane.textView.layoutManager), text = pane.textView.string as NSString
+        var isBroken = false
+        manager.enumerateLineFragments(
+            forGlyphRange: NSRange(location: 0, length: manager.numberOfGlyphs)
+        ) { _, _, _, glyphs, _ in
+            let end = NSMaxRange(manager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil))
+            let last = text.substring(with: NSRange(location: end - 1, length: 1))
+            let isInWord = end < text.length && !" \n".contains(last)
+            isBroken = isBroken || isInWord
+        }
+        return isBroken
+    }
+
+    @Test func aNarrowTablesTextShrinksBeforeItsWordsBreak() async throws {
+        // Arrange
+        let table = """
+        | to the knowing | not | and even | riches | to the discerning | not | and even |
+        |---|---|---|---|---|---|---|
+        | 3045 | 3808 | 1571 | 6239 | 995 | 3808 | 1571 |
+        """
+        func size(_ pane: MarkdownPane) -> CGFloat? {
+            (pane.textView.textStorage?.attribute(.font, at: 0, effectiveRange: nil) as? NSFont)?.pointSize
+        }
+
+        // Act
+        let wide = await draw(table, width: 900), narrow = await draw(table, width: 440)
+
+        // Assert
+        let full = try #require(size(wide))
+        #expect(try size(narrow) ?? full < full && !breaksWords(narrow) && !breaksWords(wide))
+
+        // With room again, it's as large as it was.
+        narrow.frame.size.width = 900
+        narrow.layoutSubtreeIfNeeded()
+        #expect(size(narrow) == full)
+    }
+
+    /// A table can be replaced after it's laid out and before its text gets another size, as when all of the preview
+    /// gets another look.
+    @Test func aTableThatIsGoneIsLeftAlone() throws {
+        // Arrange
+        let view = MarkdownTextView(), font = NSFont.systemFont(ofSize: 14)
+        view.textStorage?.setAttributedString(NSAttributedString(string: "text", attributes: [.font: font]))
+        let gone = MarkdownTable(columns: 1)
+        gone.scale = 0.7
+
+        // Act
+        for place in [0, 2, 40] {
+            (view.layoutManager as? MarkdownLayoutManager)?.tablesToScale.append((gone, place))
+        }
+        view.scaleTables()
+
+        // Assert
+        var range = NSRange()
+        let attributes = try #require(view.textStorage).attributes(at: 0, effectiveRange: &range)
+        #expect(attributes[.font] as? NSFont == font && attributes[.markdownFullFont] == nil)
+        #expect(range == NSRange(location: 0, length: 4))
+    }
+
+    @Test func roomBetweenLinesIsOnBothSidesOfTheText() throws {
+        // Arrange
+        let view = MarkdownTextView(), style = NSMutableParagraphStyle()
+        view.fit(width: 400, room: 300)
+        func baseline(_ spacing: CGFloat) throws -> CGFloat {
+            style.lineSpacing = spacing
+            view.textStorage?.setAttributedString(NSAttributedString(string: "text", attributes: [
+                .font: NSFont.systemFont(ofSize: 14), .paragraphStyle: style.copy(),
+            ]))
+            view.settle()
+            return try #require(view.layoutManager).location(forGlyphAt: 0).y
+        }
+
+        // Act
+        let tight = try baseline(0), loose = try baseline(20)
+
+        // Assert
+        #expect(loose == tight + 10)
+    }
 }

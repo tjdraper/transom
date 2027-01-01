@@ -31,6 +31,8 @@ References like §3 point to [00-Info.md](00-Info.md).
   - **The font of the text, and its size.** Headings, code, and the room between things are all sized from that one. Code has the editor's font.
   - **Line spacing,** counted as the editor's is, from the font's own height. Blocks of code have the editor's.
   - **The widest that text gets:** Narrow, Medium, Wide, or Full Width. It's only in Settings.
+  - **What Markdown files open in:** the code, both, the preview, or the editing preview. It's the code at first.
+  - **Curly quotes and apostrophes,** typed in place of straight ones, in the code and the editing preview alike. It's off at first.
   - **Domains to always load images from.** They can also be chosen from an image's own menu, and in View > Preview.
 - **Speed:** §6's targets hold, with the preview worked out on another thread, and only the blocks that changed drawn again. Past a limit, a very long file's preview says that it's too large.
 
@@ -50,16 +52,18 @@ References like §3 point to [00-Info.md](00-Info.md).
 - [x] Checked by hand in a Debug build on a scratch project: a README with HTML, a file of tables and quotes, and a 200 KB plan. Typing, find, `<details>`, links to a heading in another file, and an edit that outlived the app
 - [x] Tried in an installed build, and it all works well
 - [x] After trying it: settings for the font, its size, line spacing, and the widest text, and domains that images are always loaded from
-- [ ] Trying those
+- [x] Trying those
+- [x] After using it: settings for what files open in, and for curly quotes
+- [x] Trying those two
 - [ ] Editing in the preview, in this order:
   - [x] A trial of what was least certain: hidden marks, tables, accents, and typing in a long file
   - [x] Trying the trial: it's good, and fast. A heading's marks shouldn't be outside of the text's edge
   - [x] Paragraphs, headings, lists, and quotes: Backspace at the start of an item or a quote, Tab in every list, and task boxes that can be clicked
   - [x] Trying those: all good, once a new task's text went after its box and not in its brackets
   - [x] The Format menu, with its commands in the code too
-  - [ ] Trying the Format menu
+  - [x] Trying the Format menu
   - [x] Tables, blocks of code, and images: a new row from the last cell, the lines around a block of code, and an image's code below it
-  - [ ] Trying those
+  - [x] Trying those
   - [ ] HTML as its code, footnotes where they're written, what doesn't show at all, several cursors, and Find and Replace in the file's text
 
 ## Measured
@@ -71,6 +75,8 @@ On an M4 Mac:
 | Reading it and making its text, on another thread | 69 ms | 329 ms |
 | Laying it out the first time, on the main thread | 98 ms | 463 ms |
 | Laying out one changed character | under 1 ms | 2 ms |
+
+Another theme, font, or size makes all of it again, which takes 2 to 3 seconds for 650 KB in a Debug build.
 
 The core's part of the first is 13 ms for 200 KB, and 8 ms once its code has been highlighted.
 
@@ -91,6 +97,8 @@ What a key does in the core, before that, for a file of 200 KB and one of 1 MB: 
 - **The Mac app draws it as one `NSTextView`,** so selecting, copying, find, and VoiceOver are the system's own. The newer TextKit 2 can't be used, since it has no tables.
 - **The preview has the theme's background, text, and links,** as the code beside it does.
 - **Tables have their own column widths,** since AppKit makes every column the same. It also ends the app when it joins the borders of a table that's in a box, so each cell draws its own.
+- **A table without room for its longest words** brings its cells closer together first, and then makes its text smaller, down to 70%. Only past that does a word break. It can't scroll sideways, since the whole preview is one text view.
+- **Half of the room between lines is above the text,** as in the code. AppKit puts all of it below, and the cursor then hung under the letters.
 - **An image from the internet** is a box that says which server it's on. A click loads it, with no cookies and nothing kept, and only the next click follows its link.
 - **A domain that's always allowed** includes those inside it. When it sends a request on to a server that isn't allowed, the request stops there, and the image's box names that server. The list is in the settings folder, and nothing in a project can add to it.
 - **Medium is 860 points wide,** Narrow 640, and Wide 1100. Medium is what it is at first.
@@ -100,6 +108,10 @@ What a key does in the core, before that, for a file of 200 KB and one of 1 MB: 
 - **A link can't leave the project.** One that would, or that's for an app other than a browser or mail, only says so. In a file with no project, its own folder is as far as links go.
 - **A link such as `file.php#L20`** goes to the line.
 - **Near the end,** the two sides are brought together over the last screenful, so that both reach their ends at once.
+
+- **What files open in is only for a file that's newly opened.** One that's open, or comes back with its window, stays as it was left. One that's opened at a line, such as from a search, shows its code, and so does one that's too large to preview.
+- **A straight quote is typed first, and then made curly,** as another undo step. So undoing once brings it back. Quotes stay straight in code, tags, links' addresses, and front matter, and after a `\`. Right after an address they do too, since a curly one would become part of it.
+- **They're the English ones,** whatever the system's language is.
 
 **Editing in the preview:**
 
@@ -176,5 +188,6 @@ What a key does in the core, before that, for a file of 200 KB and one of 1 MB: 
 
 - **F2, F3:** `MarkdownLink`, `MarkdownParts`, and `MarkdownFollowing.bands` have the rules, and use little or nothing of AppKit's. The boxes and tables that `MarkdownBuilder` makes have to be drawn another way.
 - **G3:** the core's `MarkdownPreview` has everything to draw, down to each cell's place in its table.
+- **F2, F3, G3:** `DocumentView::curlTypedQuotes` is called after a quote is typed, when the setting is on.
 - **F2, F3, G3:** The core has what each key does in the preview: `typeInPreview`, `removeInPreview`, `joinInPreview`, `insertParagraph`, `insertLineBreak`, `goToCell`, and `indentCode`. An app says whether the cursor is in text, code, or a cell. The runs of kind `Fence` and `ImageCode` are for it to show while the cursor is in them.
 - **F2, F3, G3:** `DocumentView::formatMarkdown` does all of the Format menu. An app only has to say which command it was.

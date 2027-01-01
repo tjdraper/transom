@@ -16,6 +16,8 @@ final class FileTab {
     /// For a file that has a preview, while that shows.
     var preview: FilePreview?
     var previewMode: PreviewMode
+    /// Whether it's shown as the settings say, and nobody has chosen that for it.
+    var isInFirstMode = false
     /// While both versions of a file with conflicts show, in place of its editor.
     var comparison: ComparisonView?
     var isPinned: Bool
@@ -226,6 +228,7 @@ final class FileTab {
 
     /// Goes to about a line, and selects something there once all of the text is here.
     func go(near line: Int64, _ select: @escaping (EditorCanvas) -> Void) {
+        showCode()
         arriving = select
         if file?.isReady == true, editor != nil {
             arrive()

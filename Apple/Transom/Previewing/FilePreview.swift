@@ -133,6 +133,11 @@ extension FilePreview {
         return isDrawing(path) ? [.code, .both, .preview] : PreviewMode.allCases
     }
 
+    /// What a file is shown as when it's opened, and nobody has chosen anything else for it.
+    static func firstMode(for path: String) -> PreviewMode {
+        isPossible(path) && !isDrawing(path) ? Settings.shared.display.preview.opensAs : .code
+    }
+
     private static func isDrawing(_ path: String) -> Bool {
         path.lowercased().hasSuffix(".svg")
     }

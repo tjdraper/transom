@@ -326,6 +326,56 @@ void testLeavingAnImage() {
     });
 }
 
+// As it's typed, one letter after another.
+void testCurlingQuotes() {
+    const auto curls = [](std::string_view before, std::string_view typed, std::string_view after,
+                          const std::source_location& where = std::source_location::current()) {
+        const auto type = [&](const Editor& editor) {
+            for (const char character : typed) {
+                editor.view->typeInPreview(std::string(1, character), placeOf(editor));
+                editor.view->curlTypedQuotes();
+                editor.parse();
+            }
+        };
+        expect("markdown", before, type, after, where);
+    };
+    curls("¦", R"("It's" 'so', he said ("yes").)", "“It’s” ‘so’, he said (“yes”).¦");
+    curls("- a\n- ¦", "\"b\"", "- a\n- “b”¦");
+    curls("> ¦", "\"'a' b\"", "> “‘a’ b”¦");
+    curls("# ¦", "the '90s\" ", "# the ‘90s” ¦");
+    curls("a **¦**", "\"b\"", "a **“b”¦**");
+    curls("**a**¦", "\"", "**a**”¦");
+    curls("one—¦", "\"two\"", "one—“two”¦");
+    curls("| ¦ |\n|---|", "\"a\"", "| “a”¦ |\n|---|");
+    curls("a «b» c", "\"", "a “«b»” c");
+    curls("¦ a ¦", "\"", "“¦ a “¦");
+    // These mean something as they are.
+    curls("a `b¦`", "\"'", "a `b\"'¦`");
+    curls("a `b¦", "\"", "a `b\"¦");
+    curls("```\n¦\n```", "\"a'", "```\n\"a'¦\n```");
+    curls("    a¦", "\"", "    a\"¦");
+    curls("---\ntitle: ¦\n---\n", "\"a\"", "---\ntitle: \"a\"¦\n---\n");
+    curls("a <b class=¦", "\"c\"", "a <b class=\"c\"¦");
+    curls("a <b title=¦>c</b>", "\"d\"", "a <b title=\"d\"¦>c</b>");
+    curls("<div>\n¦\n</div>", "\"", "<div>\n\"¦\"\n</div>");
+    curls("[a](b ¦", "\"c\"", "[a](b \"c\"¦");
+    curls("[a](b ¦)", "\"c\"", "[a](b \"c\"¦)");
+    curls("[a]: b ¦", "\"c\"", "[a]: b \"c\"¦");
+    curls("see https://a.b/c¦", "'", "see https://a.b/c'¦");
+    curls("a \\¦", "\"", "a \\\"¦");
+    curls("[a¦](b)", "'s", "[a’s¦](b)");
+    curls("[^1]\n\n[^1]: ¦a", "\"", "[^1]\n\n[^1]: “¦a");
+    const Editor editor("markdown", "don¦");
+    editor.view->typeText("'");
+    editor.view->curlTypedQuotes();
+    editor.view->undo();
+    check(editor.marked() == "don'¦", "undoing once brings the straight one back");
+    const Editor code("php", "<?php $a = ¦;");
+    code.view->typeText("\"");
+    code.view->curlTypedQuotes();
+    check(code.marked() == "<?php $a = \"¦\";", "only in Markdown");
+}
+
 void testPasting() {
     const auto pastes = [](std::string_view before, const std::string& text, std::string_view after) {
         expect(
@@ -554,6 +604,7 @@ void testMarkdownKeys() {
     testBackspaceInCode();
     testTabInCode();
     testLeavingAnImage();
+    testCurlingQuotes();
     testPasting();
     testKeysAtRandom();
 }

@@ -78,6 +78,7 @@ class MarkdownTextView: NSTextView {
             return
         }
         layoutManager.ensureLayout(for: textContainer)
+        scaleTables()
         setFrameSize(frame.size)
     }
 
@@ -156,6 +157,21 @@ class MarkdownTextView: NSTextView {
         }
         return (result as String).replacingOccurrences(of: "\u{2028}", with: "\n")
             .replacingOccurrences(of: "\u{FE0E}", with: "")
+    }
+}
+
+extension NSTextStorage {
+    /// Puts some text in place of other. Replacing all of a long one, as for another look, takes AppKit many seconds
+    /// when it's done in one step.
+    func exchange(_ range: NSRange, for text: NSAttributedString) {
+        guard NSMaxRange(range) == length else {
+            replaceCharacters(in: range, with: text)
+            return
+        }
+        beginEditing()
+        deleteCharacters(in: range)
+        append(text)
+        endEditing()
     }
 }
 

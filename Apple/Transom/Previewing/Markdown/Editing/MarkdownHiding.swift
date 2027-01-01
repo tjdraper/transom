@@ -73,6 +73,24 @@ nonisolated final class MarkdownHiding: NSObject, NSLayoutManagerDelegate {
         return range.length
     }
 
+    // AppKit puts all of the room between lines below the text, where the cursor and a selection take it in too. Half
+    // of it belongs above, as in the code.
+    // swiftlint:disable:next function_parameter_count
+    func layoutManager(
+        _ manager: NSLayoutManager, shouldSetLineFragmentRect _: UnsafeMutablePointer<NSRect>,
+        lineFragmentUsedRect _: UnsafeMutablePointer<NSRect>, baselineOffset: UnsafeMutablePointer<CGFloat>,
+        in _: NSTextContainer, forGlyphRange glyphs: NSRange
+    ) -> Bool {
+        let character = manager.characterIndexForGlyph(at: glyphs.location)
+        guard let text = manager.textStorage, character < text.length,
+              let style = text.attribute(.paragraphStyle, at: character, effectiveRange: nil) as? NSParagraphStyle,
+              style.lineSpacing > 0 else {
+            return false
+        }
+        baselineOffset.pointee += (style.lineSpacing / 2).rounded()
+        return true
+    }
+
     func layoutManager(
         _ manager: NSLayoutManager, shouldUse action: NSLayoutManager.ControlCharacterAction,
         forControlCharacterAt character: Int

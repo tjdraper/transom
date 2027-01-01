@@ -172,6 +172,9 @@ public:
     void insertText(const std::string& text);
     // One character from the keyboard, with what that brings along, such as a closing bracket.
     void typeText(const std::string& text);
+    // Makes curly quotes of the straight ones that were just typed in a Markdown file, apart from those in code, tags,
+    // and addresses. It's an undo step of its own, so undoing once brings the straight ones back.
+    void curlTypedQuotes();
     // Text in place of some that's by the main cursor, and of the same by the others, as for an accent.
     void replaceTyped(ByteRange range, const std::string& text);
     void replace(ByteRange range, const std::string& text);
