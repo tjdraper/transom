@@ -22,7 +22,7 @@ References like §3 point to [00-Info.md](00-Info.md).
 - [x] The licenses of everything that's shipped, in the About panel and the tarballs
 - [x] The update key, in the signing settings
 - [x] A rehearsal of two releases, with a made-up key. On a Mac, a copy of the first updated itself to the second, and refused a feed that was changed. In a Debian 13 container run by systemd, the runner updated with an unsaved edit kept, put the old one back when the new one couldn't start, and refused a changed feed
-- [ ] **Needs you:** GitHub Pages, and the first release
+- [x] GitHub Pages, and the first release, 2027.1
 - [ ] The first release on a Mac that has never run Transom
 - [ ] An update from the first release to the second, on a Mac, where its runner restarts, and on a headless server
 
