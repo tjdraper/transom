@@ -83,90 +83,98 @@ constexpr std::string_view kList70[] = {"case", "default"};
 constexpr std::string_view kList71[] = {"less"};
 constexpr Pair kList72[] = {{"(", ")"}, {"[", "]"}, {"{", "}"}};
 constexpr std::string_view kList73[] = {"'", "\""};
-constexpr std::string_view kList74[] = {"md", "markdown", "mdown", "mkd", "mdwn", "mdx"};
-constexpr Pair kList75[] = {{"(", ")"}, {"[", "]"}};
-constexpr std::string_view kList76[] = {"`"};
-constexpr std::string_view kList77[] = {"m", "mm"};
-constexpr std::string_view kList78[] = {"objc", "objectivec"};
-constexpr Pair kList79[] = {{"(", ")"}, {"[", "]"}, {"{", "}"}};
-constexpr std::string_view kList80[] = {"'", "\""};
-constexpr std::string_view kList81[] = {":"};
-constexpr std::string_view kList82[] = {"case", "default"};
-constexpr std::string_view kList83[] = {"php", "phtml", "inc", "php3", "php4", "php5", "php7", "php8", "phps", "ctp"};
-constexpr std::string_view kList84[] = {".php_cs"};
-constexpr std::string_view kList85[] = {"php"};
-constexpr Pair kList86[] = {{"(", ")"}, {"[", "]"}, {"{", "}"}};
-constexpr std::string_view kList87[] = {"'", "\"", "`"};
-constexpr std::string_view kList88[] = {":"};
-constexpr std::string_view kList89[] = {"case", "default", "else", "elseif", "endfor", "endforeach", "endif", "endswitch", "endwhile"};
-constexpr std::string_view kList90[] = {"pcss", "postcss"};
-constexpr Pair kList91[] = {{"(", ")"}, {"[", "]"}, {"{", "}"}};
-constexpr std::string_view kList92[] = {"'", "\""};
-constexpr std::string_view kList93[] = {"py", "pyi", "pyw"};
-constexpr std::string_view kList94[] = {"python"};
-constexpr Pair kList95[] = {{"(", ")"}, {"[", "]"}, {"{", "}"}};
-constexpr std::string_view kList96[] = {"'", "\"", "\"\"\"", "'''"};
-constexpr std::string_view kList97[] = {":"};
-constexpr std::string_view kList98[] = {"elif", "else", "except", "finally"};
-constexpr std::string_view kList99[] = {"qml", "qmltypes"};
-constexpr Pair kList100[] = {{"(", ")"}, {"[", "]"}, {"{", "}"}};
-constexpr std::string_view kList101[] = {"'", "\"", "`"};
-constexpr std::string_view kList102[] = {"=>"};
-constexpr std::string_view kList103[] = {"case", "default"};
-constexpr std::string_view kList104[] = {"scss"};
-constexpr Pair kList105[] = {{"(", ")"}, {"[", "]"}, {"{", "}"}};
-constexpr std::string_view kList106[] = {"'", "\""};
-constexpr std::string_view kList107[] = {"sh", "ksh"};
-constexpr std::string_view kList108[] = {".profile", ".xinitrc", ".xprofile"};
-constexpr std::string_view kList109[] = {"sh", "dash"};
-constexpr Pair kList110[] = {{"(", ")"}, {"[", "]"}, {"{", "}"}};
-constexpr std::string_view kList111[] = {"'", "\"", "`"};
-constexpr std::string_view kList112[] = {"then", "do", "else", "in"};
-constexpr std::string_view kList113[] = {"done", "elif", "else", "esac", "fi"};
-constexpr std::string_view kList114[] = {"sql", "pgsql", "psql", "mysql", "ddl", "dml"};
-constexpr std::string_view kList115[] = {"mysql", "postgresql", "postgres", "sqlite", "mariadb"};
-constexpr Pair kList116[] = {{"(", ")"}, {"[", "]"}};
-constexpr std::string_view kList117[] = {"'", "\"", "`"};
-constexpr std::string_view kList118[] = {"swift", "swiftinterface"};
-constexpr std::string_view kList119[] = {"swift"};
-constexpr Pair kList120[] = {{"(", ")"}, {"[", "]"}, {"{", "}"}};
-constexpr std::string_view kList121[] = {"\"", "\"\"\""};
-constexpr std::string_view kList122[] = {":"};
-constexpr std::string_view kList123[] = {"case", "default"};
-constexpr std::string_view kList124[] = {"toml"};
-constexpr std::string_view kList125[] = {"Cargo.lock", "poetry.lock", "uv.lock", "Pipfile", "pdm.lock"};
-constexpr Pair kList126[] = {{"[", "]"}, {"{", "}"}};
-constexpr std::string_view kList127[] = {"\"", "'", "\"\"\"", "'''"};
-constexpr std::string_view kList128[] = {"tsx"};
-constexpr Pair kList129[] = {{"(", ")"}, {"[", "]"}, {"{", "}"}};
-constexpr std::string_view kList130[] = {"'", "\"", "`"};
-constexpr std::string_view kList131[] = {"=>"};
-constexpr std::string_view kList132[] = {"case", "default"};
-constexpr std::string_view kList133[] = {"twig"};
-constexpr Pair kList134[] = {{"(", ")"}, {"[", "]"}, {"{", "}"}};
-constexpr std::string_view kList135[] = {"'", "\""};
-constexpr std::string_view kList136[] = {"apply", "autoescape", "block", "else", "elseif", "embed", "for", "if", "macro", "sandbox", "verbatim", "with"};
-constexpr std::string_view kList137[] = {"else", "elseif", "endapply", "endautoescape", "endblock", "endembed", "endfor", "endif", "endmacro", "endsandbox", "endverbatim", "endwith"};
-constexpr std::string_view kList138[] = {"ts", "mts", "cts"};
-constexpr std::string_view kList139[] = {"ts-node", "tsx", "deno"};
-constexpr Pair kList140[] = {{"(", ")"}, {"[", "]"}, {"{", "}"}};
-constexpr std::string_view kList141[] = {"'", "\"", "`"};
-constexpr std::string_view kList142[] = {"=>"};
-constexpr std::string_view kList143[] = {"case", "default"};
-constexpr std::string_view kList144[] = {"xml", "xsd", "xsl", "xslt", "svg", "plist", "rss", "atom", "qrc", "storyboard", "xib", "entitlements", "csproj", "iml", "xcscheme", "xcworkspacedata", "xcprivacy", "stringsdict", "wsdl", "xaml", "resx", "vcxproj", "props", "targets", "nuspec", "kml", "gpx", "opml", "xliff", "xlf"};
-constexpr std::string_view kList145[] = {"\"", "'"};
-constexpr std::string_view kList146[] = {"yml", "yaml", "neon", "sublime-syntax"};
-constexpr std::string_view kList147[] = {".clang-format", ".clang-tidy", ".clangd", ".yamllint", "pubspec.lock"};
-constexpr Pair kList148[] = {{"[", "]"}, {"{", "}"}};
-constexpr std::string_view kList149[] = {"\"", "'"};
-constexpr std::string_view kList150[] = {":", "|", ">", "|-", ">-"};
-constexpr std::string_view kList151[] = {"zsh", "zsh-theme"};
-constexpr std::string_view kList152[] = {".zshrc", ".zshenv", ".zprofile", ".zlogin", ".zlogout"};
-constexpr std::string_view kList153[] = {"zsh"};
-constexpr Pair kList154[] = {{"(", ")"}, {"[", "]"}, {"{", "}"}};
-constexpr std::string_view kList155[] = {"'", "\"", "`"};
-constexpr std::string_view kList156[] = {"then", "do", "else", "in"};
-constexpr std::string_view kList157[] = {"done", "elif", "else", "end", "esac", "fi"};
+constexpr std::string_view kList74[] = {"lua", "wlua", "rockspec", "nse"};
+constexpr std::string_view kList75[] = {".luacheckrc", ".luacov", ".busted"};
+constexpr std::string_view kList76[] = {"lua", "luajit", "texlua"};
+constexpr Pair kList77[] = {{"(", ")"}, {"[", "]"}, {"{", "}"}};
+constexpr std::string_view kList78[] = {"'", "\""};
+constexpr std::string_view kList79[] = {"do", "else", "elseif", "end", "then", "until"};
+constexpr std::string_view kList80[] = {"do", "else", "function", "repeat", "then"};
+constexpr std::string_view kList81[] = {"else", "elseif", "end", "until"};
+constexpr std::string_view kList82[] = {"md", "markdown", "mdown", "mkd", "mdwn", "mdx"};
+constexpr Pair kList83[] = {{"(", ")"}, {"[", "]"}};
+constexpr std::string_view kList84[] = {"`"};
+constexpr std::string_view kList85[] = {"m", "mm"};
+constexpr std::string_view kList86[] = {"objc", "objectivec"};
+constexpr Pair kList87[] = {{"(", ")"}, {"[", "]"}, {"{", "}"}};
+constexpr std::string_view kList88[] = {"'", "\""};
+constexpr std::string_view kList89[] = {":"};
+constexpr std::string_view kList90[] = {"case", "default"};
+constexpr std::string_view kList91[] = {"php", "phtml", "inc", "php3", "php4", "php5", "php7", "php8", "phps", "ctp"};
+constexpr std::string_view kList92[] = {".php_cs"};
+constexpr std::string_view kList93[] = {"php"};
+constexpr Pair kList94[] = {{"(", ")"}, {"[", "]"}, {"{", "}"}};
+constexpr std::string_view kList95[] = {"'", "\"", "`"};
+constexpr std::string_view kList96[] = {":"};
+constexpr std::string_view kList97[] = {"case", "default", "else", "elseif", "endfor", "endforeach", "endif", "endswitch", "endwhile"};
+constexpr std::string_view kList98[] = {"pcss", "postcss"};
+constexpr Pair kList99[] = {{"(", ")"}, {"[", "]"}, {"{", "}"}};
+constexpr std::string_view kList100[] = {"'", "\""};
+constexpr std::string_view kList101[] = {"py", "pyi", "pyw"};
+constexpr std::string_view kList102[] = {"python"};
+constexpr Pair kList103[] = {{"(", ")"}, {"[", "]"}, {"{", "}"}};
+constexpr std::string_view kList104[] = {"'", "\"", "\"\"\"", "'''"};
+constexpr std::string_view kList105[] = {":"};
+constexpr std::string_view kList106[] = {"elif", "else", "except", "finally"};
+constexpr std::string_view kList107[] = {"qml", "qmltypes"};
+constexpr Pair kList108[] = {{"(", ")"}, {"[", "]"}, {"{", "}"}};
+constexpr std::string_view kList109[] = {"'", "\"", "`"};
+constexpr std::string_view kList110[] = {"=>"};
+constexpr std::string_view kList111[] = {"case", "default"};
+constexpr std::string_view kList112[] = {"scss"};
+constexpr Pair kList113[] = {{"(", ")"}, {"[", "]"}, {"{", "}"}};
+constexpr std::string_view kList114[] = {"'", "\""};
+constexpr std::string_view kList115[] = {"sh", "ksh"};
+constexpr std::string_view kList116[] = {".profile", ".xinitrc", ".xprofile"};
+constexpr std::string_view kList117[] = {"sh", "dash"};
+constexpr Pair kList118[] = {{"(", ")"}, {"[", "]"}, {"{", "}"}};
+constexpr std::string_view kList119[] = {"'", "\"", "`"};
+constexpr std::string_view kList120[] = {"then", "do", "else", "in"};
+constexpr std::string_view kList121[] = {"done", "elif", "else", "esac", "fi"};
+constexpr std::string_view kList122[] = {"sql", "pgsql", "psql", "mysql", "ddl", "dml"};
+constexpr std::string_view kList123[] = {"mysql", "postgresql", "postgres", "sqlite", "mariadb"};
+constexpr Pair kList124[] = {{"(", ")"}, {"[", "]"}};
+constexpr std::string_view kList125[] = {"'", "\"", "`"};
+constexpr std::string_view kList126[] = {"swift", "swiftinterface"};
+constexpr std::string_view kList127[] = {"swift"};
+constexpr Pair kList128[] = {{"(", ")"}, {"[", "]"}, {"{", "}"}};
+constexpr std::string_view kList129[] = {"\"", "\"\"\""};
+constexpr std::string_view kList130[] = {":"};
+constexpr std::string_view kList131[] = {"case", "default"};
+constexpr std::string_view kList132[] = {"toml"};
+constexpr std::string_view kList133[] = {"Cargo.lock", "poetry.lock", "uv.lock", "Pipfile", "pdm.lock"};
+constexpr Pair kList134[] = {{"[", "]"}, {"{", "}"}};
+constexpr std::string_view kList135[] = {"\"", "'", "\"\"\"", "'''"};
+constexpr std::string_view kList136[] = {"tsx"};
+constexpr Pair kList137[] = {{"(", ")"}, {"[", "]"}, {"{", "}"}};
+constexpr std::string_view kList138[] = {"'", "\"", "`"};
+constexpr std::string_view kList139[] = {"=>"};
+constexpr std::string_view kList140[] = {"case", "default"};
+constexpr std::string_view kList141[] = {"twig"};
+constexpr Pair kList142[] = {{"(", ")"}, {"[", "]"}, {"{", "}"}};
+constexpr std::string_view kList143[] = {"'", "\""};
+constexpr std::string_view kList144[] = {"apply", "autoescape", "block", "else", "elseif", "embed", "for", "if", "macro", "sandbox", "verbatim", "with"};
+constexpr std::string_view kList145[] = {"else", "elseif", "endapply", "endautoescape", "endblock", "endembed", "endfor", "endif", "endmacro", "endsandbox", "endverbatim", "endwith"};
+constexpr std::string_view kList146[] = {"ts", "mts", "cts"};
+constexpr std::string_view kList147[] = {"ts-node", "tsx", "deno"};
+constexpr Pair kList148[] = {{"(", ")"}, {"[", "]"}, {"{", "}"}};
+constexpr std::string_view kList149[] = {"'", "\"", "`"};
+constexpr std::string_view kList150[] = {"=>"};
+constexpr std::string_view kList151[] = {"case", "default"};
+constexpr std::string_view kList152[] = {"xml", "xsd", "xsl", "xslt", "svg", "plist", "rss", "atom", "qrc", "storyboard", "xib", "entitlements", "csproj", "iml", "xcscheme", "xcworkspacedata", "xcprivacy", "stringsdict", "wsdl", "xaml", "resx", "vcxproj", "props", "targets", "nuspec", "kml", "gpx", "opml", "xliff", "xlf"};
+constexpr std::string_view kList153[] = {"\"", "'"};
+constexpr std::string_view kList154[] = {"yml", "yaml", "neon", "sublime-syntax"};
+constexpr std::string_view kList155[] = {".clang-format", ".clang-tidy", ".clangd", ".yamllint", "pubspec.lock"};
+constexpr Pair kList156[] = {{"[", "]"}, {"{", "}"}};
+constexpr std::string_view kList157[] = {"\"", "'"};
+constexpr std::string_view kList158[] = {":", "|", ">", "|-", ">-"};
+constexpr std::string_view kList159[] = {"zsh", "zsh-theme"};
+constexpr std::string_view kList160[] = {".zshrc", ".zshenv", ".zprofile", ".zlogin", ".zlogout"};
+constexpr std::string_view kList161[] = {"zsh"};
+constexpr Pair kList162[] = {{"(", ")"}, {"[", "]"}, {"{", "}"}};
+constexpr std::string_view kList163[] = {"'", "\"", "`"};
+constexpr std::string_view kList164[] = {"then", "do", "else", "in"};
+constexpr std::string_view kList165[] = {"done", "elif", "else", "end", "esac", "fi"};
 
 constexpr GrammarSource kGrammars[] = {
     {"bash",
@@ -1124,6 +1132,97 @@ constexpr GrammarSource kGrammars[] = {
   (#eq? @keyword "all")))scm",
      "",
      R"scm([(block) (arguments) (params) (comment)] @fold)scm"},
+    {"lua",
+     tree_sitter_lua,
+     R"scm((identifier) @variable
+"global" @variable
+(dot_index_expression field: (identifier) @property)
+(field name: (identifier) @property)
+(field "[" . name: (identifier) @variable)
+((identifier) @constant
+  (#match? @constant "^[A-Z][A-Z0-9_]+$"))
+(function_call name: [
+  (identifier) @function
+  (dot_index_expression field: (identifier) @function)
+  (method_index_expression method: (identifier) @function)
+])
+(function_declaration name: [
+  (identifier) @function
+  (dot_index_expression field: (identifier) @function)
+  (method_index_expression method: (identifier) @function)
+])
+(assignment_statement
+  (variable_list . name: [
+    (identifier) @function
+    (dot_index_expression field: (identifier) @function)
+  ] .)
+  (expression_list . value: (function_definition) .))
+(field name: (identifier) @function value: (function_definition))
+(parameters name: (identifier) @parameter)
+((identifier) @keyword
+  (#eq? @keyword "self"))
+(label_statement (identifier) @namespace)
+(goto_statement (identifier) @namespace)
+(attribute (identifier) @annotation)
+[(nil) (true) (false)] @keyword
+(number) @number
+(string) @string
+(escape_sequence) @escape
+[(comment) (hash_bang_line)] @comment
+(binary_expression operator: _ @operator)
+(unary_expression operator: _ @operator)
+(compound_assignment_statement operator: _ @operator)
+["=" "." "?." "->" (vararg_expression)] @operator
+(method_index_expression ":" @operator)
+(ternary_expression ["?" ":"] @operator)
+["," ";" "::" "(" ")" "[" "]" "{" "}"] @punctuation
+(attribute ["<" ">"] @punctuation)
+(parameters ["|" "||"] @punctuation)
+(implicit_variable_declaration "*" @operator)
+[
+  "and" "do" "else" "elseif" "end" "for" "function" "goto" "if" "in" "local" "not" "or" "repeat" "return" "then"
+  "until" "while" (break_statement) (continue_statement)
+] @keyword
+(function_declaration ["const" "global"] @keyword)
+(variable_declaration ["const" "global"] @keyword)
+(implicit_variable_declaration "global" @keyword))scm",
+     R"scm(((function_call
+  name: [
+    (identifier) @_name
+    (dot_index_expression field: (identifier) @_name)
+  ]
+  arguments: (arguments (string) @injection.content))
+  (#eq? @_name "cdef")
+  (#set! injection.language "c")
+  (#set! injection.only "string_content"))
+((comment) @injection.language
+  .
+  (variable_declaration (assignment_statement (expression_list . (string) @injection.content)))
+  (#match? @injection.language "language=")
+  (#set! injection.only "string_content"))
+((comment) @injection.language
+  .
+  (assignment_statement (expression_list . (string) @injection.content))
+  (#match? @injection.language "language=")
+  (#set! injection.only "string_content"))
+((comment) @injection.language
+  .
+  (block . (variable_declaration (assignment_statement (expression_list . (string) @injection.content))))
+  (#match? @injection.language "language=")
+  (#set! injection.only "string_content"))
+((comment) @injection.language
+  .
+  (string) @injection.content
+  (#match? @injection.language "language=")
+  (#set! injection.only "string_content")))scm",
+     R"scm((if_statement !alternative) @fold
+(if_statement consequence: (block) @fold.body alternative: (_))
+(elseif_statement consequence: (block) @fold.body)
+(else_statement body: (block) @fold.body)
+[
+  (function_declaration) (function_definition) (for_statement) (while_statement) (repeat_statement) (do_statement)
+  (table_constructor) (arguments) (parameters) (parenthesized_expression) (string) (comment)
+] @fold)scm"},
     {"markdown",
      tree_sitter_markdown,
      R"scm([(atx_heading) (setext_heading)] @heading
@@ -2592,38 +2691,39 @@ constexpr GrammarSource kGrammars[] = {
 };
 
 constexpr LanguageInfo kLanguages[] = {
-    {"bash", "Bash", kList0, kList1, kList2, kList3, "#", "", {"", ""}, kList4, kList5, kList6, {}, kList7, 0, false, false},
-    {"c", "C", kList8, {}, {}, {}, "//", "", {"/*", "*/"}, kList9, kList10, kList11, {}, kList12, 1, false, false},
-    {"cmake", "CMake", kList13, kList14, {}, {}, "#", "", {"#[[", "]]"}, kList15, kList16, {}, kList17, kList18, 2, false, false},
-    {"cpp", "C++", kList19, {}, {}, kList20, "//", "", {"/*", "*/"}, kList21, kList22, kList23, {}, kList24, 3, false, false},
-    {"css", "CSS", kList25, {}, {}, {}, "", "", {"/*", "*/"}, kList26, kList27, {}, {}, {}, 4, false, false},
-    {"dockerfile", "Dockerfile", kList28, kList29, {}, kList30, "#", "", {"", ""}, kList31, kList32, {}, {}, {}, 5, false, false},
-    {"dotenv", "Env", kList33, kList34, {}, {}, "#", "", {"", ""}, {}, kList35, {}, {}, {}, 6, false, false},
-    {"fish", "fish", kList36, {}, kList37, {}, "#", "", {"", ""}, kList38, kList39, kList40, kList41, kList42, 7, false, false},
-    {"go", "Go", kList43, {}, {}, kList44, "//", "", {"/*", "*/"}, kList45, kList46, kList47, {}, kList48, 8, false, false},
-    {"html", "HTML", kList49, {}, {}, {}, "", "", {"<!--", "-->"}, kList50, kList51, {}, {}, {}, 9, true, false},
-    {"ini", "INI", kList52, kList53, {}, {}, "#", "", {"", ""}, kList54, kList55, {}, {}, {}, 10, false, false},
-    {"javascript", "JavaScript", kList56, {}, kList57, {}, "//", "", {"/*", "*/"}, kList58, kList59, kList60, {}, kList61, 11, false, false},
-    {"json", "JSON", kList62, kList63, {}, {}, "//", "", {"/*", "*/"}, kList64, kList65, {}, {}, {}, 13, false, false},
-    {"jsx", "JSX", kList66, {}, {}, {}, "//", "", {"/*", "*/"}, kList67, kList68, kList69, {}, kList70, 14, true, false},
-    {"less", "Less", kList71, {}, {}, {}, "//", "", {"/*", "*/"}, kList72, kList73, {}, {}, {}, 15, false, false},
-    {"markdown", "Markdown", kList74, {}, {}, {}, "", "", {"<!--", "-->"}, kList75, kList76, {}, {}, {}, 16, false, false},
-    {"objective-c", "Objective-C", kList77, {}, {}, kList78, "//", "", {"/*", "*/"}, kList79, kList80, kList81, {}, kList82, 18, false, false},
-    {"php", "PHP", kList83, kList84, kList85, {}, "//", ";", {"/*", "*/"}, kList86, kList87, kList88, {}, kList89, 19, false, false},
-    {"postcss", "PostCSS", kList90, {}, {}, {}, "", "", {"/*", "*/"}, kList91, kList92, {}, {}, {}, 20, false, false},
-    {"python", "Python", kList93, {}, kList94, {}, "#", "", {"", ""}, kList95, kList96, kList97, {}, kList98, 21, false, true},
-    {"qml", "QML", kList99, {}, {}, {}, "//", "", {"/*", "*/"}, kList100, kList101, kList102, {}, kList103, 22, false, false},
-    {"scss", "SCSS", kList104, {}, {}, {}, "//", "", {"/*", "*/"}, kList105, kList106, {}, {}, {}, 23, false, false},
-    {"sh", "Shell", kList107, kList108, kList109, {}, "#", "", {"", ""}, kList110, kList111, kList112, {}, kList113, 24, false, false},
-    {"sql", "SQL", kList114, {}, {}, kList115, "--", "", {"/*", "*/"}, kList116, kList117, {}, {}, {}, 25, false, false},
-    {"swift", "Swift", kList118, {}, kList119, {}, "//", "", {"/*", "*/"}, kList120, kList121, kList122, {}, kList123, 26, false, false},
-    {"toml", "TOML", kList124, kList125, {}, {}, "#", "", {"", ""}, kList126, kList127, {}, {}, {}, 27, false, false},
-    {"tsx", "TSX", kList128, {}, {}, {}, "//", "", {"/*", "*/"}, kList129, kList130, kList131, {}, kList132, 28, true, false},
-    {"twig", "Twig", kList133, {}, {}, {}, "", "", {"{#", "#}"}, kList134, kList135, {}, kList136, kList137, 29, true, false},
-    {"typescript", "TypeScript", kList138, {}, kList139, {}, "//", "", {"/*", "*/"}, kList140, kList141, kList142, {}, kList143, 30, false, false},
-    {"xml", "XML", kList144, {}, {}, {}, "", "", {"<!--", "-->"}, {}, kList145, {}, {}, {}, 31, true, false},
-    {"yaml", "YAML", kList146, kList147, {}, {}, "#", "", {"", ""}, kList148, kList149, kList150, {}, {}, 32, false, true},
-    {"zsh", "Zsh", kList151, kList152, kList153, {}, "#", "", {"", ""}, kList154, kList155, kList156, {}, kList157, 33, false, false},
+    {"bash", "Bash", kList0, kList1, kList2, kList3, "#", "", {"", ""}, kList4, kList5, kList6, {}, kList7, {}, {}, 0, false, false},
+    {"c", "C", kList8, {}, {}, {}, "//", "", {"/*", "*/"}, kList9, kList10, kList11, {}, kList12, {}, {}, 1, false, false},
+    {"cmake", "CMake", kList13, kList14, {}, {}, "#", "", {"#[[", "]]"}, kList15, kList16, {}, kList17, kList18, {}, {}, 2, false, false},
+    {"cpp", "C++", kList19, {}, {}, kList20, "//", "", {"/*", "*/"}, kList21, kList22, kList23, {}, kList24, {}, {}, 3, false, false},
+    {"css", "CSS", kList25, {}, {}, {}, "", "", {"/*", "*/"}, kList26, kList27, {}, {}, {}, {}, {}, 4, false, false},
+    {"dockerfile", "Dockerfile", kList28, kList29, {}, kList30, "#", "", {"", ""}, kList31, kList32, {}, {}, {}, {}, {}, 5, false, false},
+    {"dotenv", "Env", kList33, kList34, {}, {}, "#", "", {"", ""}, {}, kList35, {}, {}, {}, {}, {}, 6, false, false},
+    {"fish", "fish", kList36, {}, kList37, {}, "#", "", {"", ""}, kList38, kList39, kList40, kList41, kList42, {}, {}, 7, false, false},
+    {"go", "Go", kList43, {}, {}, kList44, "//", "", {"/*", "*/"}, kList45, kList46, kList47, {}, kList48, {}, {}, 8, false, false},
+    {"html", "HTML", kList49, {}, {}, {}, "", "", {"<!--", "-->"}, kList50, kList51, {}, {}, {}, {}, {}, 9, true, false},
+    {"ini", "INI", kList52, kList53, {}, {}, "#", "", {"", ""}, kList54, kList55, {}, {}, {}, {}, {}, 10, false, false},
+    {"javascript", "JavaScript", kList56, {}, kList57, {}, "//", "", {"/*", "*/"}, kList58, kList59, kList60, {}, kList61, {}, {}, 11, false, false},
+    {"json", "JSON", kList62, kList63, {}, {}, "//", "", {"/*", "*/"}, kList64, kList65, {}, {}, {}, {}, {}, 13, false, false},
+    {"jsx", "JSX", kList66, {}, {}, {}, "//", "", {"/*", "*/"}, kList67, kList68, kList69, {}, kList70, {}, {}, 14, true, false},
+    {"less", "Less", kList71, {}, {}, {}, "//", "", {"/*", "*/"}, kList72, kList73, {}, {}, {}, {}, {}, 15, false, false},
+    {"lua", "Lua", kList74, kList75, kList76, {}, "--", "", {"--[[", "]]"}, kList77, kList78, {}, {}, kList79, kList80, kList81, 16, false, false},
+    {"markdown", "Markdown", kList82, {}, {}, {}, "", "", {"<!--", "-->"}, kList83, kList84, {}, {}, {}, {}, {}, 17, false, false},
+    {"objective-c", "Objective-C", kList85, {}, {}, kList86, "//", "", {"/*", "*/"}, kList87, kList88, kList89, {}, kList90, {}, {}, 19, false, false},
+    {"php", "PHP", kList91, kList92, kList93, {}, "//", ";", {"/*", "*/"}, kList94, kList95, kList96, {}, kList97, {}, {}, 20, false, false},
+    {"postcss", "PostCSS", kList98, {}, {}, {}, "", "", {"/*", "*/"}, kList99, kList100, {}, {}, {}, {}, {}, 21, false, false},
+    {"python", "Python", kList101, {}, kList102, {}, "#", "", {"", ""}, kList103, kList104, kList105, {}, kList106, {}, {}, 22, false, true},
+    {"qml", "QML", kList107, {}, {}, {}, "//", "", {"/*", "*/"}, kList108, kList109, kList110, {}, kList111, {}, {}, 23, false, false},
+    {"scss", "SCSS", kList112, {}, {}, {}, "//", "", {"/*", "*/"}, kList113, kList114, {}, {}, {}, {}, {}, 24, false, false},
+    {"sh", "Shell", kList115, kList116, kList117, {}, "#", "", {"", ""}, kList118, kList119, kList120, {}, kList121, {}, {}, 25, false, false},
+    {"sql", "SQL", kList122, {}, {}, kList123, "--", "", {"/*", "*/"}, kList124, kList125, {}, {}, {}, {}, {}, 26, false, false},
+    {"swift", "Swift", kList126, {}, kList127, {}, "//", "", {"/*", "*/"}, kList128, kList129, kList130, {}, kList131, {}, {}, 27, false, false},
+    {"toml", "TOML", kList132, kList133, {}, {}, "#", "", {"", ""}, kList134, kList135, {}, {}, {}, {}, {}, 28, false, false},
+    {"tsx", "TSX", kList136, {}, {}, {}, "//", "", {"/*", "*/"}, kList137, kList138, kList139, {}, kList140, {}, {}, 29, true, false},
+    {"twig", "Twig", kList141, {}, {}, {}, "", "", {"{#", "#}"}, kList142, kList143, {}, kList144, kList145, {}, {}, 30, true, false},
+    {"typescript", "TypeScript", kList146, {}, kList147, {}, "//", "", {"/*", "*/"}, kList148, kList149, kList150, {}, kList151, {}, {}, 31, false, false},
+    {"xml", "XML", kList152, {}, {}, {}, "", "", {"<!--", "-->"}, {}, kList153, {}, {}, {}, {}, {}, 32, true, false},
+    {"yaml", "YAML", kList154, kList155, {}, {}, "#", "", {"", ""}, kList156, kList157, kList158, {}, {}, {}, {}, 33, false, true},
+    {"zsh", "Zsh", kList159, kList160, kList161, {}, "#", "", {"", ""}, kList162, kList163, kList164, {}, kList165, {}, {}, 34, false, false},
 };
 
 } // namespace

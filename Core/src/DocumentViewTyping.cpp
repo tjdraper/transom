@@ -271,7 +271,11 @@ void DocumentView::indentTypedLines(Document::EditKind kind) {
             (!edits.empty() && edits.back().range.start == line.start)) {
             continue;
         }
-        const bool isWord = line.trimmed() == typed && contains(info->outdentWords, firstWord(typed)) &&
+        // What closes the brackets around a block comes after its end, as in `f(function() … end)`.
+        const std::string_view rest = withoutLeadingSpaces(std::string_view(line.text).substr(before.size()));
+        const std::optional<BracketKind> next = rest.empty() ? std::nullopt : bracketKind(rest.front());
+        const bool endsBlock = contains(info->blockEnds, typed) && next && !next->isOpening;
+        const bool isWord = (line.trimmed() == typed || endsBlock) && contains(info->outdentWords, firstWord(typed)) &&
                             (typed == firstWord(typed) || typed.ends_with(':') || typed.starts_with("{%"));
         const std::optional<BracketKind> kind = bracketKind(typed.front());
         const bool isCloser = typed.size() == 1 && kind && !kind->isOpening;
@@ -398,7 +402,8 @@ DocumentView::Typed DocumentView::newlineAt(Surroundings& around, const Selectio
     if (isInComment && !marker.empty() && !rest.empty()) {
         const auto comment = std::ranges::find(line.kinds, TextKind::Comment);
         const auto start = static_cast<std::size_t>(std::distance(line.kinds.begin(), comment));
-        if (before.substr(std::min(start, before.size())).starts_with(marker)) {
+        const std::string_view opening = before.substr(std::min(start, before.size()));
+        if (opening.starts_with(marker) && !isLongComment(opening, *info)) {
             const std::string_view content = before.substr(start + marker.size());
             const std::string spacing(content.substr(0, content.size() - withoutLeadingSpaces(content).size()));
             const bool isAlone = start == line.indent();
@@ -427,17 +432,22 @@ DocumentView::Typed DocumentView::newlineAt(Surroundings& around, const Selectio
     const std::string_view beforeSpaces = withoutTrailingSpaces(before);
     const std::string outer = ending + around.indentText(std::max(columns - indenter.step(), 0));
     if (closer && !closer->isOpening) {
+        const ByteOffset place = lastLine.start + static_cast<std::int64_t>(lastLine.text.size() - rest.size());
+        const std::optional<ByteOffset> match = around.matchingBracket(place);
+        if (match && *match < range.start && indenter.isInBlock(*match, range.start)) {
+            return withBelow(inner, {});
+        }
         if (open && line.text[*open] == closer->partner) {
             const bool isBetween = *open + 1 == beforeSpaces.size();
             return isBetween ? withBelow(inner, outer) : withBelow(outer, {});
         }
-        const ByteOffset place = lastLine.start + static_cast<std::int64_t>(lastLine.text.size() - rest.size());
-        if (const std::optional<ByteOffset> match = around.matchingBracket(place); match && range.isEmpty()) {
+        if (match && range.isEmpty()) {
             return withBelow(ending + around.indentText(around.indentColumns(around.lineOf(*match))), {});
         }
     }
-    if (contains(info->outdentWords, firstWord(rest)) && rest.starts_with("{%") &&
-        columns > around.indentColumns(line)) {
+    const bool endsBlock = (contains(info->outdentWords, firstWord(rest)) && rest.starts_with("{%")) ||
+                           contains(info->blockEnds, firstWord(rest));
+    if (endsBlock && columns > around.indentColumns(line)) {
         return withBelow(outer, {});
     }
     if (rest.starts_with("</") && indenter.hasOpenTag(range.start)) {

@@ -48,6 +48,29 @@ std::string_view tagName(std::string_view text) {
     return text.substr(0, static_cast<std::size_t>(std::distance(text.begin(), last)));
 }
 
+struct CodeWord {
+    std::string_view text;
+    std::size_t column = 0;
+};
+
+// The words before `end` that aren't in a string or a comment.
+std::vector<CodeWord> codeWords(const SurroundingLine& line, std::size_t end) {
+    std::vector<CodeWord> words;
+    for (std::size_t column = 0; column < end;) {
+        if (line.kinds[column] != TextKind::Code || !isWordCharacter(line.text[column])) {
+            ++column;
+            continue;
+        }
+        const std::string_view word = firstWord(std::string_view(line.text).substr(column, end - column));
+        words.push_back({.text = word, .column = column});
+        column += word.size();
+    }
+    return words;
+}
+
+// What `then` and `do` belong to.
+constexpr std::array<std::string_view, 4> kBlockHeaders = {"elseif", "for", "if", "while"};
+
 // As in a chain of calls, or a condition over several lines.
 bool continuesLineAbove(std::string_view line) {
     constexpr std::array<std::string_view, 9> kOperators = {"->", "?->", "?.", "&&", "||", "?", ":", "+", "|"};
@@ -409,6 +432,9 @@ int Indenter::after(ByteOffset offset) {
     if (opensBlock(code, *info)) {
         return base + step_;
     }
+    if (const std::optional<int> inside = insideBlock(line, codeEnd, base, *info)) {
+        return *inside;
+    }
     // What follows in a list's item lines up with it.
     if (info->id == "yaml" && code.starts_with("- ") && code.find(": ") != std::string_view::npos) {
         return base + 2;
@@ -429,7 +455,124 @@ int Indenter::after(ByteOffset offset) {
     return base;
 }
 
-int Indenter::outdented(LineIndex index, std::string_view word, int columns) {
+Indenter::Blocks Indenter::blocks(const SurroundingLine& line, std::size_t end, const LanguageInfo& info) {
+    Blocks found;
+    for (const CodeWord& word : codeWords(line, end)) {
+        if (contains(info.blockEnds, word.text)) {
+            if (found.open.empty()) {
+                ++found.closed;
+            } else {
+                found.open.pop_back();
+            }
+        }
+        if (contains(info.blockStarts, word.text)) {
+            found.open.push_back(word.column);
+        }
+    }
+    return found;
+}
+
+bool Indenter::isInBlock(ByteOffset bracket, ByteOffset offset) {
+    const LanguageInfo* info = around_.language(bracket);
+    if (info == nullptr || info->blockStarts.empty()) {
+        return false;
+    }
+    const SurroundingLine& first = around_.lineOf(bracket);
+    const SurroundingLine& last = around_.lineOf(offset);
+    int open = -static_cast<int>(blocks(first, first.column(bracket), *info).open.size());
+    for (LineIndex index = first.index; index <= last.index; index = index + 1) {
+        if (around_.isTooLong(index)) {
+            return false;
+        }
+        const SurroundingLine& line = around_.line(index);
+        const Blocks found = blocks(line, index == last.index ? line.column(offset) : line.text.size(), *info);
+        open += static_cast<int>(found.open.size()) - (index == first.index ? 0 : found.closed);
+    }
+    return open > 0;
+}
+
+std::optional<int> Indenter::insideBlock(const SurroundingLine& line, std::size_t end, int base,
+                                         const LanguageInfo& info) {
+    if (info.blockStarts.empty()) {
+        return std::nullopt;
+    }
+    const Blocks found = blocks(line, end, info);
+    if (!found.open.empty()) {
+        return startOfHeader(line, found.open.back(), info).value_or(base) + step_;
+    }
+    const std::vector<CodeWord> words = codeWords(line, end);
+    for (const CodeWord& word : words | std::views::reverse) {
+        if (contains(kBlockHeaders, word.text)) {
+            return base + step_;
+        }
+        if (contains(info.blockStarts, word.text) || contains(info.blockEnds, word.text)) {
+            break;
+        }
+    }
+    // The end of a function's parameters, when they're over several lines.
+    const Brackets closed = brackets(line, end);
+    if (closed.closing.empty()) {
+        return std::nullopt;
+    }
+    const std::optional<ByteOffset> open =
+        around_.matchingBracket(line.start + static_cast<std::int64_t>(closed.closing.back()));
+    if (!open) {
+        return std::nullopt;
+    }
+    const SurroundingLine& opening = around_.lineOf(*open);
+    const bool isInside = std::ssize(blocks(opening, opening.column(*open), info).open) > found.closed;
+    return isInside ? std::optional(around_.indentColumns(opening) + step_) : std::nullopt;
+}
+
+std::optional<int> Indenter::startOfHeader(const SurroundingLine& line, std::size_t end, const LanguageInfo& info) {
+    const std::string_view waiting = firstWord(std::string_view(line.text).substr(end));
+    if (waiting != "then" && waiting != "do") {
+        return std::nullopt;
+    }
+    const SurroundingLine* above = &line;
+    for (std::int64_t searched = 0; searched < kLinesSearched && above != nullptr; ++searched) {
+        const std::size_t last = above == &line ? end : above->text.size();
+        const std::vector<CodeWord> words = codeWords(*above, isIn(info, *above) ? last : 0);
+        for (const CodeWord& word : words | std::views::reverse) {
+            if (contains(kBlockHeaders, word.text)) {
+                return around_.indentColumns(*above);
+            }
+            if (contains(info.blockStarts, word.text) || contains(info.blockEnds, word.text)) {
+                return std::nullopt;
+            }
+        }
+        above = lineAbove(above->index);
+    }
+    return std::nullopt;
+}
+
+std::optional<int> Indenter::startOfBlock(LineIndex index, const LanguageInfo& info) {
+    int closed = 0;
+    const SurroundingLine* above = lineAbove(index);
+    for (std::int64_t searched = 0; searched < kLinesSearched && above != nullptr; ++searched) {
+        if (isIn(info, *above)) {
+            const Blocks found = blocks(*above, above->text.size(), info);
+            const int open = static_cast<int>(found.open.size());
+            if (open > closed) {
+                const std::size_t opener = found.open[static_cast<std::size_t>(open - closed - 1)];
+                return startOfHeader(*above, opener, info).value_or(around_.indentColumns(*above));
+            }
+            closed += found.closed - open;
+        }
+        above = lineAbove(above->index);
+    }
+    return std::nullopt;
+}
+
+int Indenter::outdented(LineIndex index, std::string_view word, int columns, const LanguageInfo& info) {
+    if (contains(info.blockEnds, word)) {
+        if (const std::optional<int> start = startOfBlock(index, info)) {
+            return *start;
+        }
+    } else if (contains(info.blockStarts, word)) {
+        const SurroundingLine& line = around_.line(index);
+        return startOfHeader(line, line.indent(), info).value_or(columns);
+    }
     // An object can have a key named `default`, so these only count after another one.
     const bool isCase = word == "case" || word == "default";
     const SurroundingLine* above = lineAbove(index);
@@ -475,7 +618,7 @@ int Indenter::expected(LineIndex index) {
         return std::max(columns - step_, 0);
     }
     const std::string_view word = firstWord(line.trimmed());
-    return contains(info->outdentWords, word) ? outdented(index, word, columns) : columns;
+    return contains(info->outdentWords, word) ? outdented(index, word, columns, *info) : columns;
 }
 
 } // namespace transom

@@ -1,0 +1,14 @@
+{
+  "name": "Lua",
+  "extensions": ["lua", "wlua", "rockspec", "nse"],
+  "fileNames": [".luacheckrc", ".luacov", ".busted"],
+  "interpreters": ["lua", "luajit", "texlua"],
+  "grammar": "lua",
+  "lineComment": "--",
+  "blockComment": ["--[[", "]]"],
+  "brackets": [["(", ")"], ["[", "]"], ["{", "}"]],
+  "quotes": ["'", "\""],
+  "outdentWords": ["do", "else", "elseif", "end", "then", "until"],
+  "blockStarts": ["do", "else", "function", "repeat", "then"],
+  "blockEnds": ["else", "elseif", "end", "until"]
+}

@@ -21,6 +21,7 @@ const TSLanguage* tree_sitter_ini(void);
 const TSLanguage* tree_sitter_javascript(void);
 const TSLanguage* tree_sitter_json(void);
 const TSLanguage* tree_sitter_less(void);
+const TSLanguage* tree_sitter_lua(void);
 const TSLanguage* tree_sitter_markdown(void);
 const TSLanguage* tree_sitter_markdown_inline(void);
 const TSLanguage* tree_sitter_objc(void);

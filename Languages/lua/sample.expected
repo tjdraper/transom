@@ -1,0 +1,178 @@
+| #!/usr/bin/env lua
+  cccccccccccccccccc
+| -- A sample of Lua, for the tests.
+  cccccccccccccccccccccccccccccccccc
+| --[[ A comment
+  cccccccccccccc
+| over several lines, with ]=] in it. ]]
+  cccccccccccccccccccccccccccccccccccccc
+| --[==[ And one with [[ and ]] in it. ]==]
+  ccccccccccccccccccccccccccccccccccccccccc
+| local json = require "json"
+  kkkkk vvvv o fffffff ssssss
+| local ffi = require("ffi")
+  kkkkk vvv o fffffff.sssss.
+| local insert, format = table.insert, string.format
+  kkkkk vvvvvv. vvvvvv o vvvvvommmmmm. vvvvvvommmmmm
+| local MAX_ORDERS <const> = 50
+  kkkkk CCCCCCCCCC .@@@@@. o nn
+| local file <close> = io.open("orders.txt", 'r')
+  kkkkk vvvv .@@@@@. o vvoffff.ssssssssssss. sss.
+|
+| local Order = { count = 0, ["in stock"] = true; [MAX_ORDERS] = nil, [insert] = 1 }
+  kkkkk vvvvv o . mmmmm o n. .ssssssssss. o kkkk. .CCCCCCCCCC. o kkk. .vvvvvv. o n .
+| Order.__index = Order
+  vvvvvommmmmmm o vvvvv
+|
+| ---@param name string
+  ccccccccccccccccccccc
+| function Order.new(name, ...)
+  kkkkkkkk vvvvvofff.pppp. ooo.
+|     local self = setmetatable({}, Order)
+      kkkkk kkkk o ffffffffffff.... vvvvv.
+|     self.name, self.tags = name or "none", { ... }
+      kkkkommmm. kkkkommmm o vvvv kk ssssss. . ooo .
+|     self.total = select('#', ...)
+      kkkkommmmm o ffffff.sss. ooo.
+|     return self
+      kkkkkk kkkk
+| end
+  kkk
+|
+| function Order:add(item, amount)
+  kkkkkkkk vvvvvofff.pppp. pppppp.
+|     if not item or amount <= 0 then
+      kk kkk vvvv kk vvvvvv oo n kkkk
+|         return nil, "nothing to add"
+          kkkkkk kkk. ssssssssssssssss
+|     elseif amount == 1 and item ~= 'gift' then
+      kkkkkk vvvvvv oo n kkk vvvv oo ssssss kkkk
+|         self.total = self.total + 1
+          kkkkommmmm o kkkkommmmm o n
+|     else
+      kkkk
+|         -- Two at a time.
+          ccccccccccccccccc
+|         for i = amount, 1, -2 do
+          kkk v o vvvvvv. n. on kk
+|             self.total = self.total + i * 2 ^ 3 % 4 / 5
+              kkkkommmmm o kkkkommmmm o v o n o n o n o n
+|         end
+          kkk
+|     end
+      kkk
+|     Order.count = #self.tags // 2
+      vvvvvommmmm o okkkkommmm oo n
+|     return self
+      kkkkkk kkkk
+| end
+  kkk
+|
+| local function each(list, callback)
+  kkkkk kkkkkkkk ffff.pppp. pppppppp.
+|     for index, value in ipairs(list) do
+      kkk vvvvv. vvvvv kk ffffff.vvvv. kk
+|         if value == false then goto continue end
+          kk vvvvv oo kkkkk kkkk kkkk NNNNNNNN kkk
+|         callback(index, value)
+          ffffffff.vvvvv. vvvvv.
+|         ::continue::
+          ..NNNNNNNN..
+|     end
+      kkk
+| end
+  kkk
+|
+| each({ 1, 0xFF, 3.14, 1e-10, .5, 0x1p4, 0xA.8 }, function(index, value)
+  ffff.. n. nnnn. nnnn. nnnnn. nn. nnnnn. nnnnn .. kkkkkkkk.ppppp. ppppp.
+|     print(index .. ": " .. value, format("%d\t%s\n", index, "\65\x41\u{48}\z
+      fffff.vvvvv oo ssss oo vvvvv. ffffff.ssseessees. vvvvv. seeeeeeeeeeeeeee
+|         end"))
+  eeeeeeeessss..
+| end)
+  kkk.
+|
+| local escaped = 'It\'s "quoted"' .. "--[[ not a comment"
+  kkkkk vvvvvvv o ssseesssssssssss oo ssssssssssssssssssss
+| local long = [==[
+  kkkkk vvvv o ssss
+| if a[b[1]] then "nothing" end \n
+  ssssssssssssssssssssssssssssssss
+| ]==]
+  ssss
+|
+| while true do
+  kkkkk kkkk kk
+|     local count = 0
+      kkkkk vvvvv o n
+|     repeat
+      kkkkkk
+|         count = count + 1
+          vvvvv o vvvvv o n
+|         local bits = (count & 0xF | 1 ~ 2) << 1 >> 2
+          kkkkk vvvv o .vvvvv o nnn o n o n. oo n oo n
+|     until count >= 10 or ~bits == 0
+      kkkkk vvvvv oo nn kk ovvvv oo n
+|     do break end
+      kk kkkkk kkk
+| end
+  kkk
+|
+| -- language=SQL
+  ccccccccccccccc
+| local query = [[
+  kkkkk vvvvv o ss
+|     SELECT id, name FROM orders WHERE total > 10
+      kkkkkk mm. mmmm kkkk TTTTTT kkkkk mmmmm o nn
+| ]]
+  ss
+| Order.handlers = {
+  vvvvvommmmmmmm o .
+|     save = function(order) return json.encode(order):gsub("%s+", "") end,
+      ffff o kkkkkkkk.ppppp. kkkkkk vvvvoffffff.vvvvv.offff.sssss. ss. kkk.
+|     query = query,
+      mmmmm o vvvvv.
+| }
+  .
+| Order.print = function(...) print(...) end
+  vvvvvofffff o kkkkkkkk.ooo. fffff.ooo. kkk
+|
+| -- LuaJIT
+  ccccccccc
+| ffi.cdef[[
+  vvvoffffss
+|     int printf(const char *fmt, ...);
+      kkk ffffff.kkkkk kkkk oppp. ooo..
+|     typedef struct { uint8_t red, green; } pixel;
+      kkkkkkk kkkkkk . kkkkkkk mmm. mmmmm. . TTTTT.
+| ]]
+  ss
+| local big, unsigned, imaginary, binary = 42LL, 0x2aULL, 12.5i, 0b1010
+  kkkkk vvv. vvvvvvvv. vvvvvvvvv. vvvvvv o nnnn. nnnnnnn. nnnnn. nnnnnn
+| const limit = 1_000
+  kkkkk vvvvv o nnnnn
+| for _, order in ipairs(orders) do
+  kkk v. vvvvv kk ffffff.vvvvvv. kk
+|     if order?.total == nil || order.total != limit then continue end
+      kk vvvvvoommmmm oo kkk oo vvvvvommmmm oo vvvvv kkkk kkkkkkkk kkk
+|     order.total += big > 1 ? 1 : 2
+      vvvvvommmmm oo vvv o n o n o n
+|     order.sort(|a, b| -> a.total < b.total)
+      vvvvvoffff..p. p. oo vommmmm o vommmmm.
+| end
+  kkk
+| local const = limit ?? 5
+  kkkkk vvvvv o vvvvv oo n
+|
+| -- Lua 5.5
+  cccccccccc
+| global <const> *
+  kkkkkk .@@@@@. o
+| global print, count = print, 1
+  kkkkkk vvvvv. vvvvv o vvvvv. n
+| global function total(...list) return #list end
+  kkkkkk kkkkkkkk fffff.ooopppp. kkkkkk ovvvv kkk
+| return Order
+  kkkkkk vvvvv
+|
+Folds: 16-20 23-35 24-25 26-27 28-32 30-31 38-43 39-42 46-48 52-53 56-62 58-60 66-67 69-71 76-78 82-85

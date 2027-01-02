@@ -126,6 +126,19 @@ std::string_view languageMarkedIn(std::string_view text) {
 
 } // namespace
 
+bool hasLongComments(const LanguageInfo& info) {
+    return info.blockComment.close == "]]";
+}
+
+bool isLongComment(std::string_view text, const LanguageInfo& info) {
+    if (!hasLongComments(info) || !text.starts_with(info.lineComment)) {
+        return false;
+    }
+    text.remove_prefix(info.lineComment.size());
+    const std::size_t second = text.starts_with('[') ? text.find_first_not_of('=', 1) : std::string_view::npos;
+    return second != std::string_view::npos && text[second] == '[';
+}
+
 Language Language::ofFile(const std::string& name, const std::string& firstLine) {
     const std::string lower = lowercase(name);
     for (const std::string_view known : {std::string_view(lower), withoutCopyEnding(lower)}) {

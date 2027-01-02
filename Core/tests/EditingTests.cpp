@@ -125,6 +125,37 @@ void testNewlines() {
     types("python", "if a:¦\n", "\nb\n", "if a:\n    b\n    ¦\n");
     types("bash", "if a; then¦\n", "\nb\nelse\nc\nfi\n", "if a; then\n    b\nelse\n    c\nfi\n¦\n");
     types("fish", "¦\n", "if a\nb\nelse\nc\nend\n", "if a\n    b\nelse\n    c\nend\n¦\n");
+    types("lua", "¦\n", "if a then\nb()\nelseif c then\nd()\nelse\ne()\nend\n",
+          "if a then\n    b()\nelseif c then\n    d()\nelse\n    e()\nend\n¦\n");
+    types("lua", "¦\n", "local function a(b)\nrepeat\nb = b + 1\nuntil b > 2\nreturn b\nend\n",
+          "local function a(b)\n    repeat\n        b = b + 1\n    until b > 2\n    return b\nend\n¦\n");
+    types("lua", "¦\n", "for a in b() do\nwhile a do\nc()\nend\nend\n",
+          "for a in b() do\n    while a do\n        c()\n    end\nend\n¦\n");
+    types("lua", "¦\n", "a(function()\nb()\nend)\n", "a(function()\n    b()\nend)\n¦\n");
+    types("lua", "¦\n", "a({ b = function()\nc()\nd()\nend, e = function()\nf()\nend",
+          "a({ b = function()\n    c()\n    d()\nend, e = function()\n    f()\nend¦})\n");
+    types("lua", "a(¦)\n", "function()\nb()\nend", "a(function()\n    b()\nend¦)\n");
+    types("lua", "local a = {\n    b = function(c)¦\n}\n", "\nc()\nend,\n",
+          "local a = {\n    b = function(c)\n        c()\n    end,\n    ¦\n}\n");
+    types("lua", "local function a(\n    b,\n    c\n)¦\n", "\n", "local function a(\n    b,\n    c\n)\n    ¦\n");
+    types("lua", "if a then return b end¦\n", "\n", "if a then return b end\n¦\n");
+    types("lua", "if a then b() else c() end¦\n", "\n", "if a then b() else c() end\n¦\n");
+    types("lua", "a('if b then')¦\n", "\n", "a('if b then')\n¦\n");
+    types("lua", "a() -- and then¦\n", "\n", "a() -- and then\n¦\n");
+    types("lua", "a(function()¦ end)\n", "\n", "a(function()\n¦end)\n");
+    // A condition over several lines, in each of the two ways it's written.
+    types("lua", "do\n    if a¦\n", "\nand b then\nc()\nend\n",
+          "do\n    if a\n        and b then\n        c()\n    end\n    ¦\n");
+    types("lua", "do\n    if¦\n", "\na\nthen\nc()\nend\n",
+          "do\n    if\n        a\n    then\n        c()\n    end\n    ¦\n");
+    types("lua", "a()\n    ¦\n", "do\n", "a()\n    do\n        ¦\n");
+    types("lua", "if a then\n    b = {\n    }\n    ¦\n", "else", "if a then\n    b = {\n    }\nelse¦\n");
+    types("lua", "if a then\n    b = c\n        + d\n        ¦\n", "end", "if a then\n    b = c\n        + d\nend¦\n");
+    types("lua", "-- one ¦two\n", "\n", "-- one \n-- ¦two\n");
+    types("lua", "--[[ one ¦two ]]\n", "\n", "--[[ one \n¦two ]]\n");
+    types("markdown", "```lua\n¦\n```\n", "if a then\nb()\nend", "```lua\nif a then\n    b()\nend¦\n```\n");
+    types("markdown", "- a\n  for b\n\n```lua\ndo¦\n```\n", "\nc()\nend",
+          "- a\n  for b\n\n```lua\ndo\n    c()\nend¦\n```\n");
     types("cmake", "¦\n", "if(a)\nb()\nendif()\n", "if(a)\n    b()\nendif()\n¦\n");
     types("yaml", "a:¦\n", "\nb: 1\nc:\n", "a:\n    b: 1\n    c:\n        ¦\n");
     types("yaml", "- a: 1¦\n", "\nb", "- a: 1\n  b¦\n");
@@ -347,6 +378,10 @@ void testIndenting() {
            "<?php\n«if ($a) {\n    foo(\n        $b\n    );\n} else {\n    c();\n}»\n");
     expect("javascript", "«switch (a) {\ncase 1:\nb();\nbreak;\ndefault:\nc();\n}»\n", automatic,
            "«switch (a) {\n    case 1:\n        b();\n        break;\n    default:\n        c();\n}»\n");
+    expect("lua", "«local a = {\nb = function(c)\nif c\nand d then\nreturn [[\nend\n]]\nelse\ne()\nend\nend,\n}»\n",
+           automatic,
+           "«local a = {\n    b = function(c)\n        if c\n            and d then\n            return [[\nend\n]]\n"
+           "        else\n            e()\n        end\n    end,\n}»\n");
     expect("python", "«if a:\nb»\n", automatic, "«if a:\nb»\n");
     expect("php", "<?php\n«/**\n* A\n*/\nclass A\n{\nfunction b()\n{\n}\n}»\n", automatic,
            "<?php\n«/**\n * A\n */\nclass A\n{\n    function b()\n    {\n    }\n}»\n");
@@ -368,6 +403,10 @@ void testComments() {
            "<?php\n«// if ($a) {\n//\n//     b();\n// }\n»c();\n");
     expect("php", "<?php\n«// if ($a) {\n\n//     b();\n// }\n»c();\n", line,
            "<?php\n«if ($a) {\n\n    b();\n}\n»c();\n");
+    expect("lua", "«a()\nb()»\n", line, "«-- a()\n-- b()»\n");
+    expect("lua", "«-- a()\n-- b()»\n", line, "«a()\nb()»\n");
+    expect("lua", "«--[=[ a() ]=]»\n", line, "«a()»\n");
+    expect("lua", "«--[[ a() ]] b(c[d[1]])»\n", line, "«-- --[[ a() ]] b(c[d[1]])»\n");
     expect("css", "a¦ {\n}\n", line, "/* a { */\n}¦\n");
     expect("css", "«/* a { */»\n", line, "«a {»\n");
     expect("html", "<p>¦</p>\n<b></b>\n", line, "<!-- <p></p> -->\n<b></b>¦\n");
@@ -382,6 +421,10 @@ void testComments() {
     expect("php", "<?php\nfoo(/* «$a» */);\n", block, "<?php\nfoo(«$a»);\n");
     expect("php", "<?php\nfoo(«/* $a */»);\n", block, "<?php\nfoo(«$a»);\n");
     expect("php", "<?php\nfoo(/* $¦a */);\n", block, "<?php\nfoo($¦a);\n");
+    expect("lua", "a(«b»)\n", block, "a(«--[[ b ]]»)\n");
+    expect("lua", "a(--[[ «b» ]])\n", block, "a(«b»)\n");
+    expect("lua", "a(«b[c[1]]»)\n", block, "a(«--[=[ b[c[1]] ]=]»)\n");
+    expect("lua", "a(«--[=[ b[c[1]] ]=]»)\n", block, "a(«b[c[1]]»)\n");
     expect("php", "<?php\nfoo(¦);\n", block, "<?php\nfoo(/* ¦ */);\n");
     expect("php", "<?php\n«foo();\n»", block, "<?php\n«/* foo(); */\n»");
     expect("html", "<div>\n    ¦\n</div>\n", line, "<div>\n    <!-- ¦ -->\n</div>\n");
@@ -610,7 +653,7 @@ void testSavingAutomatically() {
 // Every command, at random, on code that's often broken. Whatever they do, what's sent on makes the same text, and
 // undo brings back every byte.
 void testCommandsAtRandom() {
-    static constexpr std::array<const char*, 30> kPieces = {"{",      "}",
+    static constexpr std::array<const char*, 32> kPieces = {"{",      "}",
                                                             "(",      ")",
                                                             "[",      "]",
                                                             "\n",     "\n",
@@ -624,9 +667,10 @@ void testCommandsAtRandom() {
                                                             "</div>", ";",
                                                             "\r\n",   "👩‍👩‍👧",
                                                             "->",     "<a",
-                                                            "- ",     "="};
-    static constexpr std::array<const char*, 9> kLanguages = {"markdown", "php",  "javascript", "python", "html",
-                                                              "tsx",      "twig", "bash",       ""};
+                                                            "- ",     "=",
+                                                            "do ",    "end"};
+    static constexpr std::array<const char*, 10> kLanguages = {"markdown", "php",  "javascript", "python", "html",
+                                                               "tsx",      "twig", "bash",       "lua",    ""};
     const std::vector<std::function<void(DocumentView&)>> commands = {
         [](DocumentView& view) { view.typeText("("); },
         [](DocumentView& view) { view.typeText("}"); },

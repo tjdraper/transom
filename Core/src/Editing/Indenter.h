@@ -37,6 +37,8 @@ public:
     [[nodiscard]] bool hasOpenTag(ByteOffset offset);
     // Whether the lines below have what closes a bracket or a tag at the end of `line`, going by how they're indented.
     [[nodiscard]] bool isClosedBelow(const SurroundingLine& line, std::string_view closer);
+    // Whether a block that's opened after the bracket at `bracket` is still open at `offset`, as in `f(function()`.
+    [[nodiscard]] bool isInBlock(ByteOffset bracket, ByteOffset offset);
     [[nodiscard]] const SurroundingLine* lineAbove(LineIndex index);
 
 private:
@@ -49,6 +51,12 @@ private:
         // Ends with a tag that starts on a line above.
         bool endsEarlierTag = false;
         bool isLastSelfClosing = false;
+    };
+
+    // The words of a line that open and close blocks, for a language whose `module.json` names them.
+    struct Blocks {
+        std::vector<std::size_t> open;
+        int closed = 0;
     };
 
     [[nodiscard]] static Brackets brackets(const SurroundingLine& line, std::size_t end);
@@ -64,7 +72,20 @@ private:
         bool isInTag = false;
     };
     [[nodiscard]] OpenTags openTags(ByteOffset offset);
-    [[nodiscard]] int outdented(LineIndex index, std::string_view word, int columns);
+    [[nodiscard]] int outdented(LineIndex index, std::string_view word, int columns, const LanguageInfo& info);
+    [[nodiscard]] static Blocks blocks(const SurroundingLine& line, std::size_t end, const LanguageInfo& info);
+    // How far in what follows `line` is because of the blocks on it, and nothing when it opens none.
+    [[nodiscard]] std::optional<int> insideBlock(const SurroundingLine& line, std::size_t end, int base,
+                                                 const LanguageInfo& info);
+    // Where the `if` or the loop starts that still waits for its `then` or `do` at `end`.
+    [[nodiscard]] std::optional<int> startOfHeader(const SurroundingLine& line, std::size_t end,
+                                                   const LanguageInfo& info);
+    // Whether a line is in this language, since what's around it in Markdown isn't.
+    [[nodiscard]] bool isIn(const LanguageInfo& info, const SurroundingLine& line) {
+        return around_.language(line.start + static_cast<std::int64_t>(line.indent())) == &info;
+    }
+    // Where the block starts that's still open above a line.
+    [[nodiscard]] std::optional<int> startOfBlock(LineIndex index, const LanguageInfo& info);
 
     Surroundings& around_;
     int step_;

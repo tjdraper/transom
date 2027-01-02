@@ -33,6 +33,8 @@ type Editing struct {
 	StatementEnd string            `json:"statementEnd"`
 	IndentWords  []string          `json:"indentWords"`
 	OutdentWords []string          `json:"outdentWords"`
+	BlockStarts  []string          `json:"blockStarts"`
+	BlockEnds    []string          `json:"blockEnds"`
 	HasTags      bool              `json:"hasTags"`
 	// IndentationMatters is whether a line's indentation changes what it means.
 	IndentationMatters bool `json:"indentationMatters"`

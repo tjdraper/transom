@@ -43,7 +43,7 @@ Check off a slice here when its "done when" is true.
 - [x] [C15. Opening files from outside Transom](25-C15-OpeningFilesFromOutside.md): Mixed, 1–2 sessions, installed build
 - [ ] [C16. Markdown preview](26-C16-MarkdownPreview.md): UI, 4–5 sessions, needs you
 - [ ] [C17. Automatic saving](27-C17-AutomaticSaving.md): Mixed, 1 session, needs you
-- [ ] [C18. Lua highlighting](28-C18-LuaHighlighting.md): Engine, 1 session
+- [x] [C18. Lua highlighting](28-C18-LuaHighlighting.md): Engine, 1 session
 - [ ] [C19. First run, release, and updates](29-C19-FirstRunReleaseAndUpdates.md): Mixed, 2 sessions, installed build, needs you
 
 ### Phase D: Languages

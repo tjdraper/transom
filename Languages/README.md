@@ -32,6 +32,8 @@ The apps can't read these when they run, so **`Scripts/embed-languages.py` puts 
 | `indentAfter` | What makes the next line indented when a line ends with it, apart from an open bracket |
 | `indentWords` | The words that start an indented block when a line starts with one, for a language where nothing at the line's end says so |
 | `outdentWords` | The words that end an indented block when a line starts with one |
+| `blockStarts` | The words that open a block wherever they are in a line, for a language such as Lua, where `f(function()` opens one |
+| `blockEnds` | The words that close one. A word that does both, such as `else`, is in each |
 | `hasTags` | `true` when it has tags such as HTML's, whose contents are indented |
 | `indentationMatters` | `true` when a line's indentation changes what it means, so it's never worked out from the lines above it |
 

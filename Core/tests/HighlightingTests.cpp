@@ -92,6 +92,8 @@ void testFilesTellTheirLanguage() {
     check(name("a.unknown", "#!/usr/bin/php") == "PHP", "an extension nobody knows");
     check(name("build", "#!/usr/bin/env node") == "JavaScript", "a program found by env");
     check(name("build", "#!/usr/bin/env -S LEVEL=1 php8.4 -d x") == "PHP", "a program with settings and a version");
+    check(name("build", "#!/usr/bin/env luajit") == "Lua" && name("build", "#!/usr/bin/lua5.4") == "Lua",
+          "a program that runs Lua");
     check(name("build", "#!/opt/bin/node\r") == "JavaScript", "a program in a file with Windows line endings");
     check(name("build", "#!").empty(), "a first line with no program");
     check(name("a.ts", "#!/usr/bin/env php") == "TypeScript", "a name counts before a program");
@@ -136,6 +138,15 @@ void testAMarkBeforeAStringCounts() {
 
     const Opened shell = open("a.bash", "mysql <<'SQL'\nSELECT 1;\nSQL\n");
     check(styleOf(*shell.document, "SELECT") == StyleId::Keyword, "a heredoc whose marker is in quotes");
+}
+
+void testLua() {
+    const Opened markdown = open("a.md", "one\n\n```lua\nlocal a = 'b'\n```\n");
+    check(styleOf(*markdown.document, "local") == StyleId::Keyword, "Lua in a Markdown code block");
+
+    const Opened quoted = open("a.lua", "local a = '--[[ b'\nlocal c = 1\n");
+    check(styleOf(*quoted.document, "--[[") == StyleId::String, "a comment's marks at the start of a string");
+    check(styleOf(*quoted.document, "1") == StyleId::Number, "what comes after them");
 }
 
 void testStylesReachEveryView() {
@@ -211,6 +222,7 @@ void testHighlighting() {
     testFilesTellTheirLanguage();
     testLanguagesInsideOthers();
     testAMarkBeforeAStringCounts();
+    testLua();
     testStylesReachEveryView();
     testEditsDuringAJobAreKept();
     testFilesTooLargeAreLeftPlain();

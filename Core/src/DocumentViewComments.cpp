@@ -24,6 +24,23 @@ struct Marks {
     [[nodiscard]] bool isEmpty() const { return open.empty(); }
 };
 
+// Lua's marks with this many `=` in them, as in `--[=[` and `]=]`.
+Marks longMarks(const LanguageInfo& info, std::size_t level) {
+    Marks marks{.open = std::string(info.blockComment.open), .close = std::string(info.blockComment.close)};
+    marks.open.insert(marks.open.size() - 1, level, '=');
+    marks.close.insert(marks.close.size() - 1, level, '=');
+    return marks;
+}
+
+// The first ones that the code itself doesn't end, as `a[b[1]]` would end `--[[`.
+Marks longMarksAround(const LanguageInfo& info, std::string_view code) {
+    std::size_t level = 0;
+    while (code.find(longMarks(info, level).close) != std::string_view::npos) {
+        ++level;
+    }
+    return longMarks(info, level);
+}
+
 // Whose comments code gets. The HTML in a template is commented out as the template, so what it holds isn't run
 // either.
 const LanguageInfo* languageToComment(const Document& document, Surroundings& around, ByteOffset offset) {
@@ -40,6 +57,14 @@ Marks marksFor(Document& document, Surroundings& around, const SurroundingLine& 
     }
     if (!line.isBlank() && document.isBetweenJsxTags(start)) {
         return {.open = "{/*", .close = "*/}"};
+    }
+    const std::string_view text = line.trimmed();
+    if (isLongComment(text, *info)) {
+        const std::size_t level = text.find('[', text.find('[') + 1) - text.find('[') - 1;
+        Marks marks = longMarks(*info, level);
+        if (text.find(marks.close) == text.size() - marks.close.size()) {
+            return marks;
+        }
     }
     if (!info->lineComment.empty()) {
         return {.open = std::string(info->lineComment), .close = {}};
@@ -90,6 +115,10 @@ void DocumentView::toggleLineComment() {
             }
             found.isCommented =
                 line.trimmed().starts_with(found.marks.open) && line.trimmed().ends_with(found.marks.close);
+            // With more after it, taking its first dashes off would leave a string.
+            if (found.marks.close.empty() && isLongComment(line.trimmed(), *around.language(line.start))) {
+                found.isCommented = false;
+            }
             areAllCommented = areAllCommented && found.isCommented;
             least = std::min(least, found.columns);
             lines.push_back(std::move(found));
@@ -180,6 +209,22 @@ void DocumentView::toggleBlockComment() {
             continue;
         }
         std::optional<ByteRange> comment = blockCommentAt(range, open, close);
+        if (!comment && info != nullptr && hasLongComments(*info)) {
+            constexpr std::size_t kMostLevels = 8;
+            for (std::size_t level = 1; level <= kMostLevels && !comment; ++level) {
+                const Marks marks = longMarks(*info, level);
+                comment = blockCommentAt(range, marks.open, marks.close);
+                if (comment) {
+                    open = marks.open;
+                    close = marks.close;
+                }
+            }
+            if (!comment) {
+                const Marks marks = longMarksAround(*info, rope().string(commented));
+                open = marks.open;
+                close = marks.close;
+            }
+        }
         // One that's there already may have the marks of the HTML itself.
         const LanguageInfo* inner = around.language(commented.start);
         if (!comment && !isJsx && inner != info && inner != nullptr) {

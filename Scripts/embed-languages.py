@@ -22,6 +22,7 @@ QUERIES = ["highlights", "injections", "folds"]
 FIELDS = {
     "name", "extensions", "fileNames", "interpreters", "aliases", "grammar", "parts", "lineComment", "blockComment",
     "brackets", "quotes", "indentAfter", "indentWords", "outdentWords", "hasTags", "indentationMatters", "statementEnd",
+    "blockStarts", "blockEnds",
 }
 
 
@@ -79,7 +80,7 @@ def main():
                  for field in ["extensions", "fileNames", "interpreters", "aliases"]]
         pairs = listed([pair(value) for value in module.get("brackets", [])], "Pair")
         words = [listed([quoted(value) for value in module.get(field, [])])
-                 for field in ["quotes", "indentAfter", "indentWords", "outdentWords"]]
+                 for field in ["quotes", "indentAfter", "indentWords", "outdentWords", "blockStarts", "blockEnds"]]
         flags = ["true" if module.get(field) else "false" for field in ["hasTags", "indentationMatters"]]
         languages.append("    {" + ", ".join([
             quoted(folder.name), quoted(module["name"]), *names,
