@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+    <channel>
+        <title>Transom’s runner for Linux</title>
+        <item>
+            <title>2027.1</title>
+            <pubDate>Sat, 02 Jan 2027 04:07:26 GMT</pubDate>
+            <sparkle:version>2027.1</sparkle:version>
+            <enclosure sparkle:os="linux-x86_64" url="https://github.com/tjdraper/transom/releases/download/v2027.1/transom-runner-2027.1-x86_64.tar.gz" length="9270579" type="application/octet-stream" sparkle:edSignature="TPUCjdbZD8LRGj4QJeF/ZjKcIlHCLU1dWxdUTDC8/8pQJUhzUhrwHo/Wt1CG5onRTTObP6z/ePQjjKdY+3oGCA=="/>
+            <enclosure sparkle:os="linux-aarch64" url="https://github.com/tjdraper/transom/releases/download/v2027.1/transom-runner-2027.1-aarch64.tar.gz" length="8470189" type="application/octet-stream" sparkle:edSignature="FJcsAWY1E7n1N0T0QJjQ8+uHtJVPaDz2XqcykVdVkMvy93nJ2WFW1zs8tlborGOVVeQyBKeEHRvXKK2cHGkiBA=="/>
+        </item>
+    </channel>
+</rss>
+<!-- sparkle-signatures:
+edSignature: ZHWBt0efzBwrhWJITqDKv3/fGTaGNL4wpyOE3Sig9I/3aS04ZbT9qCW+cSUVvz2DPWIKfgudEb2oxQPsKC4nDQ==
+length: 1027
+-->

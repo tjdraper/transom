@@ -1,0 +1,60 @@
+<?xml version="1.0" standalone="yes"?><!-- sparkle-sign-warning:
+IMPORTANT: This file was signed by Sparkle. Any modifications to this file requires re-signing this file with generate_appcast or sign_update! The signed signature will be embedded at the end of this file.
+--><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+    <channel>
+        <title>Transom</title>
+        <item>
+            <title>2027.1</title>
+            <pubDate>Fri, 01 Jan 2027 22:07:25 -0600</pubDate>
+            <link>https://github.com/tjdraper/transom</link>
+            <sparkle:version>2027.1</sparkle:version>
+            <sparkle:shortVersionString>2027.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[The first release of Transom, a native code editor for the Mac (and soon Linux). A small runner stays in the background on each computer that holds your projects, and the app connects to those runners from any of your computers.
+
+### Editing
+
+- Syntax highlighting, folding, and indentation for more than 30 languages, from PHP, TypeScript, and Swift to Dockerfiles and YAML.
+- Several cursors, column selection, and commands for moving, duplicating, joining, and commenting lines. Shortcuts start from PHPStorm's, and can be changed.
+- EditorConfig support.
+- Files of any size your computers have the memory for. Files over 250 MB will prompt before opening.
+- A Markdown preview beside the code or in place of it, which you can also type in.
+- Previews of SVGs, and tabs for images and PDFs.
+- Scratch files, which are kept until you delete them.
+
+### Projects
+
+- Project windows with tab or multi-window support, file tabs, split editors, and files in windows of their own.
+- Go to File, and find and replace across a project, with a preview first.
+- Git change marks beside the lines and in the file tree.
+- A command palette with every command, on ⌘P.
+- The `transom` command, which opens files and folders from a terminal, and can be Git's editor.
+
+### Keeping your work
+
+- Unsaved edits survive quitting, a crash, or a lost connection, and show up on your other Macs.
+- When another program changes a file you're editing, both sets of changes are merged. If they touch the same lines, you choose between them side by side.
+- Saving automatically is a setting, and off unless you turn it on.
+
+### Settings
+
+- Light and dark themes, your own themes, and a list of fonts in order of preference.
+- A settings folder that can be in iCloud Drive or Dropbox (or wherever you want), so your Macs share settings, shortcuts, themes, and fonts.
+
+### Other computers
+
+- Pair with a runner on another Mac or a Linux server, over your network or a VPN such as Tailscale. Every connection is encrypted, and pairing needs a person at the runner's computer.
+- The runner for Linux is a download of its own, for x86_64 and arm64. It can be set up entirely over SSH, and `transom update` updates it.
+
+### Good to know
+
+- The Mac app needs macOS 26 or later. It looks for updates once a day, which you can turn off in Settings.
+- There's no code completion, linting, or debugging yet, and no app for Linux, iPad, or iPhone. Those are planned.
+]]></description>
+            <enclosure url="https://github.com/tjdraper/transom/releases/download/v2027.1/Transom-2027.1.zip" length="35726502" type="application/octet-stream" sparkle:edSignature="7ae7NHwYX+Wx088zKgJlbATbNhk6Al0sOcB332GJ0KtrxwIBPC1FI/BMalMsE3B9KEFbF4gPw9p7JjEGjnGdCQ=="></enclosure>
+        </item>
+    </channel>
+</rss><!-- sparkle-signatures:
+edSignature: keR+pb3eTPle4l/ARMMCe3a+p4afZZeX23iXtDSlilunjLQxaCm+3pT/opOJBd7QT5p3wnF/vP6dCLmrx8KVCw==
+length: 3620
+-->
