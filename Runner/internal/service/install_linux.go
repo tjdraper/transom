@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/tjdraper/transom/Runner/internal/presence"
@@ -19,12 +20,9 @@ const unitName = "transom-runner.service"
 // and starts it. Over an older one, it restarts it into this binary. Everything that can refuse, or
 // needs a person, comes before the service is changed.
 func Install(ctx context.Context, terminal presence.Terminal) error {
-	program, err := os.Executable()
+	program, err := Program()
 	if err != nil {
-		return fmt.Errorf("finding this program: %w", err)
-	}
-	if program, err = filepath.EvalSymlinks(program); err != nil {
-		return fmt.Errorf("finding this program: %w", err)
+		return err
 	}
 	unit, err := unitFor(program)
 	if err != nil {
@@ -61,6 +59,35 @@ func Install(ctx context.Context, terminal presence.Terminal) error {
 		}
 	}
 	return nil
+}
+
+// Restart has the installed service start again, if program is what it runs. It waits until the runner
+// can be reached, and fails if it can't start.
+func Restart(ctx context.Context, program string) (bool, error) {
+	path, err := unitPath()
+	if err != nil {
+		return false, err
+	}
+	unit, err := os.ReadFile(path) //nolint:gosec // G304: the service's own file.
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("reading the service: %w", err)
+	}
+	if !slices.Contains(strings.Split(string(unit), "\n"), startLine(program)) {
+		return false, nil
+	}
+	manager, err := findUserManager()
+	if err != nil {
+		return false, err
+	}
+	return true, manager.systemctl(ctx, "restart", unitName)
+}
+
+// startLine is how the service's file says what to run.
+func startLine(program string) string {
+	return "ExecStart=" + program + " runner"
 }
 
 func setUpPairing(ctx context.Context, terminal presence.Terminal) error {
@@ -116,7 +143,7 @@ StartLimitIntervalSec=0
 
 [Service]
 Type=notify
-ExecStart=` + program + ` runner
+` + startLine(program) + `
 Restart=always
 RestartSec=5
 

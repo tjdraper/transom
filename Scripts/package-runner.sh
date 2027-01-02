@@ -5,7 +5,7 @@
 #
 #   build/runner-linux/transom-runner-<version>-<x86_64|aarch64>.tar.gz
 #
-# Each has one folder, transom, with the static binary, Languages/, and the license. To install one,
+# Each has one folder, transom, with the static binary, Languages/, and the licenses. To install one,
 # or a newer one over it, on the server:
 #
 #   rm -rf ~/.local/lib/transom
@@ -14,10 +14,14 @@
 #   ln -sf ~/.local/lib/transom/transom ~/.local/bin/transom
 #   ~/.local/lib/transom/transom runner install
 #
+# A release does the same with `transom update`. What `shipped` lists in Runner/internal/updating has to
+# be everything in the folder, or that refuses to replace it.
+#
 # What the runner keeps is in ~/.local/state/transom, which none of that touches.
 #
 # Usage: Scripts/package-runner.sh [version]
-#   The version defaults to Git's description of the working tree.
+#   The version defaults to Git's description of the working tree. Scripts/release.sh sets
+#   TRANSOM_UPDATE_FEED and TRANSOM_UPDATE_KEY. Without them, what's made never updates itself.
 
 set -euo pipefail
 
@@ -49,14 +53,15 @@ package() {
     local goarch="$1" arch="$2"
     local folder="$out/$arch/transom"
     mkdir -p "$folder"
-    (cd Runner && GOARCH="$goarch" go build -trimpath -buildvcs=false -ldflags "-X main.version=$version" \
+    (cd Runner && GOARCH="$goarch" go build -trimpath -buildvcs=false \
+        -ldflags "-X main.version=$version -X main.updateFeed=${TRANSOM_UPDATE_FEED:-} -X main.updateKey=${TRANSOM_UPDATE_KEY:-}" \
         -o "$folder/transom" ./cmd/transom)
     # A binary that links anything names an interpreter, which a static one doesn't have.
     if LC_ALL=C grep -qa '/ld-\(linux\|musl\)' "$folder/transom"; then
         echo "error: the $arch binary isn't static" >&2
         return 1
     fi
-    cp -R Languages LICENSE "$folder/"
+    cp -R Languages LICENSE Runner/ThirdPartyNotices.txt "$folder/"
     find "$folder" -name .DS_Store -delete
     chmod -R u=rwX,go=rX "$folder"
     "${tar_as_root[@]}" -czf "$out/transom-runner-$version-$arch.tar.gz" -C "$out/$arch" transom

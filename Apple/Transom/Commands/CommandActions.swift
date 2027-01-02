@@ -12,7 +12,8 @@ enum CommandActions {
         .reduce(into: [:]) { $0.merge($1) { first, _ in first } }
 
     private static let app: [String: Selector] = [
-        "about": #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
+        "about": #selector(AppDelegate.showAbout(_:)),
+        "checkForUpdates": #selector(AppDelegate.checkForUpdates(_:)),
         "showSettings": #selector(AppDelegate.showSettings(_:)),
         "showSettingsFolder": #selector(AppDelegate.showSettingsFolder(_:)),
         "installCommandLineTool": #selector(AppDelegate.installCommandLineTool(_:)),

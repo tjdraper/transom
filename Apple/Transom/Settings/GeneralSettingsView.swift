@@ -4,6 +4,7 @@ import SwiftUI
 
 /// Where the settings are kept, and whether anything is wrong there.
 struct GeneralSettingsView: View {
+    @Bindable var updater: AppUpdater
     @State private var choosing = ChoosingSettingsFolder()
 
     private var commandLineTool: CommandLineTool {
@@ -51,6 +52,11 @@ struct GeneralSettingsView: View {
                 .foregroundStyle(.secondary)
             }
             commandLine
+            if updater.updatesItself {
+                Section("Updates") {
+                    Toggle("Look for updates once a day", isOn: $updater.checksByItself)
+                }
+            }
             if folder.isShared {
                 Section {
                     sign("laptopcomputer.and.iphone", "Your devices share this one", .secondary)

@@ -132,7 +132,7 @@ The editor is never a web view.
 
 **Headless servers.** The runner never needs a desktop, or the app on the same computer:
 
-- **Its own download:** a tarball for x86_64 and arm64 with the static `transom` binary and the language modules, separate from the app. It updates with `transom update` (C19).
+- **Its own download:** a tarball for x86_64 and arm64 with the static `transom` binary and the language modules, separate from the app. It updates with `transom update` (C19), and so never by itself.
 - **Everything can be set up over SSH:** installing, choosing listen addresses, pairing, listing and revoking devices, and checking status.
 - **It starts at boot** as a `systemd --user` service with lingering, with its keys in `0600` files, since a server has no unlocked keyring.
 - **Questions go to the app.** Trusting a project (§4) and downloading a tool (§8) are asked on the connected device, never on the server's screen.

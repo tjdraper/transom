@@ -36,4 +36,4 @@ References like §3 point to [00-Info.md](00-Info.md).
 
 - **D1:** `questions.Board`, in `Options.Questions` of `connections`, has `Ask`, which returns the option someone chose, or an error when its context ends. An error is never a yes. Nothing keeps two identical questions from being asked at once.
 - **D1:** `Languages/` is beside the binary in the tarball, and nothing reads it yet.
-- **C19:** the tarballs don't carry the licenses of the Go modules in the binary, which a published download needs. `transom update` has to replace the whole folder.
+- **C19** added the licenses of the Go modules to the tarballs, and `transom update`, which replaces the whole folder.

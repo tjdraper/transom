@@ -16,7 +16,8 @@ Transom is organized by what people do with it, such as opening a project or sea
 | `Languages/` | A module for each language | The runner, and the core, which has a copy built in |
 | `Grammars/` | Tree-sitter and its parsers, exactly as their authors released them | The core |
 | `RE2/` | Google's regular expressions, exactly as released | The core |
-| `Scripts/` | Building, testing, and the Git hooks | |
+| `Scripts/` | Building, testing, releasing, and the Git hooks | |
+| `docs/` | The update feeds and release notes, which GitHub Pages serves | The Mac app, and `transom update` |
 
 `Prototype/` is throwaway code from slice A2. Nothing builds on it, and `Scripts/build-and-test.sh` leaves it out.
 
@@ -172,6 +173,12 @@ The runner finds the `.editorconfig` files that cover a file, and says when they
 2. **`CopySurvey`** looks at everything first, and refuses any name that isn't one. What's in the way is asked about next, and only then is anything written.
 3. **`FileCopies`** has what a project is copying, over a connection that `RunnerClient.connectForCopying()` makes for it alone.
 4. **The runner's `files` package** writes beside the place a file is for, puts it there once it's whole, and remembers what was copied together, for undo.
+
+## Updates
+
+1. **`Scripts/release.sh`** builds a release, and signs it and the two feeds in `docs/`. `Scripts/README.md` has the rest.
+2. **`AppUpdater`** has Sparkle update the Mac app. `OutdatedRunner` then restarts the runner, as after any other way of replacing the app.
+3. **The runner's `updating` package** is `transom update`, for a runner from the tarball. It trades the whole folder for the new one, restarts the service, and puts the old folder back if the new runner can't start.
 
 ## Shared code
 

@@ -16,10 +16,15 @@ import (
 	"github.com/tjdraper/transom/Runner/internal/protocol"
 	"github.com/tjdraper/transom/Runner/internal/secrets"
 	"github.com/tjdraper/transom/Runner/internal/service"
+	"github.com/tjdraper/transom/Runner/internal/updating"
 )
 
-// version is set when a release is built.
-var version = "dev"
+// These are set when a release is built. Without the last two, a copy never updates itself.
+var (
+	version    = "dev"
+	updateFeed string
+	updateKey  string
+)
 
 const usage = `Usage: transom [--wait] <file>[:<line>[:<column>]]...
        transom <folder>
@@ -47,6 +52,8 @@ A file with the name of a command needs its folder, as in ./status. The commands
   runner install             run the runner in the background from now on, on Linux
   runner uninstall           stop doing that
   runner password            change the pairing password, on Linux
+  update                     install the newest release, and restart the runner, on Linux
+  update check               only say whether there is one
   version                    print the version of transom, and of the protocol it speaks
   help                       print this
 `
@@ -82,6 +89,8 @@ func run(ctx context.Context, arguments []string, output, errorOutput io.Writer)
 		return runner(ctx, rest, terminal, output, errorOutput)
 	case first == "status" && len(rest) == 0:
 		return status(ctx, output, errorOutput)
+	case first == "update":
+		return update(ctx, rest, terminal, output, errorOutput)
 	case first == "listen" || first == "pair" || first == "devices" || first == "runners" || first == "status":
 		return ask(ctx, arguments, terminal, output, errorOutput)
 	}
@@ -153,6 +162,29 @@ func runner(ctx context.Context, arguments []string, terminal command.Console, o
 	default:
 		return refuse(errorOutput, usage)
 	}
+}
+
+func update(ctx context.Context, arguments []string, terminal command.Console, output, errorOutput io.Writer) int {
+	onlyCheck := slices.Equal(arguments, []string{"check"})
+	if len(arguments) > 0 && !onlyCheck {
+		return refuse(errorOutput, usage)
+	}
+	if service.AppUpdates != "" {
+		return report(errors.New(service.AppUpdates), "", output, errorOutput)
+	}
+	program, err := service.Program()
+	if err != nil {
+		return report(err, "", output, errorOutput)
+	}
+	updater := updating.Updater{
+		Feed: updateFeed, PublicKey: updateKey, Version: version, Program: program, Restart: service.Restart, Say: terminal.Say,
+	}
+	act := updater.Update
+	if onlyCheck {
+		act = updater.Check
+	}
+	text, err := act(ctx)
+	return report(err, text, output, errorOutput)
 }
 
 // ask is for what's asked of a runner.

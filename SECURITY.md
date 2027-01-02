@@ -24,6 +24,8 @@ A runner lets a paired device edit files that later run, so pairing a device is 
 
 **Keys.** They're kept in the Keychain or the Secure Enclave on Apple devices, the Secret Service in the Linux app, and files only your account can read for the runner on Linux. Logs never hold a key, a token, a pairing code, a password, a path, or anything from your files.
 
+**Updates.** One key signs every release, and the lists of releases too. The Mac app and `transom update` refuse whatever it didn't sign. The app looks for updates once a day, which a setting turns off. A runner on Linux only looks when someone runs `transom update`, over TLS 1.3.
+
 **Debugging PHP.** Xdebug's connection isn't encrypted. The runner listens for it only while debugging is on, and only accepts it from its own computer and that computer's containers.
 
 ## What it doesn't protect

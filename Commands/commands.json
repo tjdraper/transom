@@ -2,7 +2,8 @@
   "menus": [
     {"id": "app", "title": "Transom", "groups": [
       [
-        {"id": "about", "title": "About Transom"}
+        {"id": "about", "title": "About Transom"},
+        {"id": "checkForUpdates", "title": "Check for Updates…"}
       ],
       [
         {"id": "showSettings", "title": "Settings…", "apple": ["cmd+,"]},

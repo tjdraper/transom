@@ -13,3 +13,11 @@ CODE_SIGN_IDENTITY[sdk=macosx*] = Apple Development
 // Gives the Mac app a keychain group of its own, which it needs to pair with another computer's
 // runner. Only a build signed for a team can have one, so leave this out with an empty team.
 CODE_SIGN_ENTITLEMENTS[sdk=macosx*] = Configuration/Transom.entitlements
+
+// Where releases look for updates, without https://, such as example.github.io/transom. Leave this and
+// the key out, and your copies never update themselves, so none is replaced by one somebody else signed.
+// UPDATES_SITE =
+
+// The public half of the key that updates are signed with, as `Scripts/sparkle-tools.sh generate_keys -p`
+// prints it.
+// UPDATES_PUBLIC_KEY =

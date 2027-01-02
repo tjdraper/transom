@@ -25,6 +25,7 @@ func TestRun(t *testing.T) {
 		"two pairing codes":          {[]string{"pair", "one", "two"}, 2, "", usage},
 		"no device to revoke":        {[]string{"devices", "revoke"}, 2, "", usage},
 		"no runner to forget":        {[]string{"runners", "forget"}, 2, "", usage},
+		"an unknown update":          {[]string{"update", "sideways"}, 2, "", usage},
 		"half a pairing code":        {[]string{"pair", "transom-pair-1.e30"}, 1, "", "transom: that isn't a whole pairing code\n"},
 	}
 	for name, test := range tests {

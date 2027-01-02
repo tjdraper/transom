@@ -28,6 +28,18 @@ func CommandFolder() (string, error) {
 	return filepath.Join(home, commandFolder), nil
 }
 
+// Program is the path to this copy of transom, without links.
+func Program() (string, error) {
+	program, err := os.Executable()
+	if err != nil {
+		return "", fmt.Errorf("finding this program: %w", err)
+	}
+	if program, err = filepath.EvalSymlinks(program); err != nil {
+		return "", fmt.Errorf("finding this program: %w", err)
+	}
+	return program, nil
+}
+
 // SocketPath is the runner's Unix socket in its data folder.
 func SocketPath(dataFolder string) string {
 	return filepath.Join(dataFolder, "runner.sock")

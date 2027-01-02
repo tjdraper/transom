@@ -4,13 +4,14 @@ import TransomKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let runners = Runners()
+    private let updater = AppUpdater()
     private lazy var projects = ProjectsWindow(runners: runners)
     private lazy var runnersWindow = RunnersWindow(runners: runners)
     private lazy var recentProjects = RecentProjectsMenu(runners: runners)
     private lazy var scratchFiles = ScratchFilesMenu(runners: runners)
     private(set) lazy var outside = OutsideOpening(runners: runners)
     private lazy var palette = CommandPalette()
-    private lazy var settingsWindow = SettingsWindow(runners: runners)
+    private lazy var settingsWindow = SettingsWindow(runners: runners, updater: updater)
     private var fontWatching: Task<Void, Never>?
 
     func applicationWillFinishLaunching(_: Notification) {
@@ -45,6 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ProjectWindows.shared.finishRestoring()
             outside.start()
         }
+        updater.start()
     }
 
     func applicationDidBecomeActive(_: Notification) {
@@ -106,6 +108,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             application.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater
+    }
+
+    @objc func showAbout(_: Any?) {
+        AboutPanel.show()
+    }
+
+    @objc func checkForUpdates(_: Any?) {
+        updater.check()
     }
 
     @objc func showProjects(_: Any?) {
@@ -181,6 +191,8 @@ extension AppDelegate: NSMenuItemValidation {
             return validateFontCommand(item)
         case #selector(installCommandLineTool(_:)):
             return !CommandLineTool.shared.isInstalled
+        case #selector(checkForUpdates(_:)):
+            return updater.canCheck
         case #selector(closeWindow(_:)):
             return NSApp.keyWindow != nil
         case #selector(closeTab(_:)):

@@ -2,4 +2,5 @@
 BUNDLE_ID_PREFIX = org.example
 CODE_SIGN_IDENTITY[sdk=macosx*] = -
 
+#include "Version.xcconfig"
 #include? "Signing.local.xcconfig"

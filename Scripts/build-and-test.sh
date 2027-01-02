@@ -105,6 +105,7 @@ test_runner() {
     # -count=1, since Go caches results without noticing changes outside its module, such as fixtures.
     run_step runner-test Runner go test -race -count=1 ./... || failed=1
     run_step runner-lint-linux Runner env GOOS=linux CGO_ENABLED=0 golangci-lint run ./... || failed=1
+    run_step runner-notices . Scripts/write-third-party-notices.py --check runner || failed=1
     run_step runner-tarballs . Scripts/package-runner.sh || failed=1
     if [[ $platform == mac ]]; then
         run_step runner-lint-macos Runner golangci-lint run ./... || failed=1
@@ -160,6 +161,8 @@ test_apple() {
     # tests, so this lints everything with the copy that build downloaded.
     run_step swift-lint . "$logs/DerivedData/SourcePackages/artifacts/swiftlintplugins/SwiftLintBinary/SwiftLintBinary.artifactbundle/macos/swiftlint" \
         lint --strict --quiet --config Apple/.swiftlint.yml || failed=1
+    # It reads the copy of Sparkle that the build above downloaded.
+    run_step app-notices . Scripts/write-third-party-notices.py --check apple || failed=1
     run_xcode_step app-ios build "generic/platform=iOS" || failed=1
     wait "$transomkit" || failed=1
     return $failed

@@ -33,13 +33,14 @@ part_title() {
 set_part_paths() {
     case "$1" in
         scripts) part_paths=(Scripts) ;;
-        runner) part_paths=(Runner Protocol Languages Scripts/package-runner.sh) ;;
+        runner) part_paths=(Runner Protocol Languages Scripts/package-runner.sh Scripts/write-third-party-notices.py) ;;
         core) part_paths=(Core Grammars Languages RE2) ;;
-        apple) part_paths=(Apple Core Grammars Languages RE2 Protocol Commands Themes Icons/Transom.icon Scripts/bundle-runner.sh) ;;
+        apple) part_paths=(Apple Core Grammars Languages RE2 Protocol Commands Themes Icons/Transom.icon Scripts/bundle-runner.sh Scripts/write-third-party-notices.py Runner/go.mod) ;;
         linux) part_paths=(Linux Core Grammars Languages RE2 Protocol .clang-format .clang-tidy) ;;
         *) echo "error: no part named $1" >&2; return 1 ;;
     esac
-    part_paths+=(Scripts/build-and-test.sh ':(exclude)*.md')
+    # A release writes its version there, and is then committed without testing everything again.
+    part_paths+=(Scripts/build-and-test.sh ':(exclude)*.md' ':(exclude)Apple/Configuration/Version.xcconfig')
 }
 
 # Prints the hash of a part's code, given the part and where to read it: `worktree` (tracked or not,

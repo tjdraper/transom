@@ -1,6 +1,9 @@
 package service
 
 import (
+	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -20,6 +23,28 @@ func TestTheUnitStartsThisProgramAndKeepsItRunning(t *testing.T) {
 		if !strings.Contains(string(unit), "\n"+line) {
 			t.Errorf("the unit lacks %q:\n%s", line, unit)
 		}
+	}
+}
+
+func TestRestartLeavesAServiceThatRunsAnotherCopyAlone(t *testing.T) {
+	// Arrange
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	folder := filepath.Join(home, ".config", "systemd", "user")
+	unit, err := unitFor("/opt/transom/transom")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(os.MkdirAll(folder, 0o700), os.WriteFile(filepath.Join(folder, unitName), unit, 0o600)); err != nil {
+		t.Fatal(err)
+	}
+
+	// Act
+	restarted, err := Restart(t.Context(), "/home/sam/.local/lib/transom/transom")
+
+	// Assert
+	if restarted || err != nil {
+		t.Errorf("got %v, %v", restarted, err)
 	}
 }
 

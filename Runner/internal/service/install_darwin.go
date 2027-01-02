@@ -16,3 +16,6 @@ func Install(context.Context, presence.Terminal) error { return errAppRunsRunner
 
 // Uninstall refuses on a Mac.
 func Uninstall(context.Context) error { return errAppRunsRunner }
+
+// Restart finds no service here, since the app restarts the runner it brought.
+func Restart(context.Context, string) (bool, error) { return false, nil }

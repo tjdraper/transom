@@ -9,11 +9,13 @@ final class SettingsWindow {
     }
 
     private let runners: Runners
+    private let updater: AppUpdater
     private let tabs = NSTabViewController()
     private var window: NSWindow?
 
-    init(runners: Runners) {
+    init(runners: Runners, updater: AppUpdater) {
         self.runners = runners
+        self.updater = updater
     }
 
     /// Shows the pane it's asked for, or the one that was in front last.
@@ -44,7 +46,7 @@ final class SettingsWindow {
 
     private func tab(for pane: Pane) -> NSTabViewItem {
         switch pane {
-        case .general: tab(String(localized: "General"), symbol: "gearshape", GeneralSettingsView())
+        case .general: tab(String(localized: "General"), symbol: "gearshape", GeneralSettingsView(updater: updater))
         case .editor: tab(String(localized: "Editor"), symbol: "text.alignleft", EditorSettingsView())
         case .themes: tab(String(localized: "Themes"), symbol: "paintpalette", ThemeSettingsView())
         case .fonts: tab(String(localized: "Fonts"), symbol: "textformat", FontSettingsView())
